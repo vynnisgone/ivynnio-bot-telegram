@@ -140,10 +140,6 @@ bot.command('send', async (ctx) => {
 
 
 
-const { exec } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const axios = require('axios');
 
 // Assuming bot is already defined and set up
 bot.command('obfus', async (ctx) => {
