@@ -140,7 +140,12 @@ bot.command('send', async (ctx) => {
 
 
 
-// Bot command for obfuscation
+const { exec } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+
+// Assuming bot is already defined and set up
 bot.command('obfus', async (ctx) => {
     // Check if the user is premium
     const isPremium = await isPremiumUser(ctx.from.id);
@@ -172,7 +177,7 @@ bot.command('obfus', async (ctx) => {
         // Sanitize the file name to ensure it's valid
         const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
 
-        // Run the obfuscation process with dynamic paths
+        // Run the obfuscation process with dynamic paths and capture stdout
         const obfuscatedFileName = `Obfuscated_${sanitizedFileName}`;
         const obfuscatedFilePath = path.join(__dirname, obfuscatedFileName);
 
@@ -182,17 +187,19 @@ bot.command('obfus', async (ctx) => {
                 return ctx.reply('Failed to obfuscate the Lua file.');
             }
 
-            // Assuming stdout contains the obfuscated content
-            fs.writeFileSync(obfuscatedFilePath, stdout);  // Save obfuscated output to file
+            // Instead of writing to a file, directly use the stdout (obfuscated content)
+            const obfuscatedCode = stdout;
 
-            // Send the obfuscated file to the user
+            // Create a buffer from the obfuscated code
+            const obfuscatedBuffer = Buffer.from(obfuscatedCode, 'utf-8');
+
+            // Send the obfuscated code as a file
             ctx.replyWithDocument({
-                source: obfuscatedFilePath,
+                source: obfuscatedBuffer,
                 filename: obfuscatedFileName,
             }).then(() => {
-                // Clean up the temporary and obfuscated files after sending the result
-                fs.unlinkSync(tempFilePath); // Remove temp file
-                fs.unlinkSync(obfuscatedFilePath); // Remove obfuscated file
+                // Clean up the temporary file after sending the result
+                fs.unlinkSync(tempFilePath);
             }).catch((sendErr) => {
                 console.error('Error sending obfuscated file:', sendErr);
                 ctx.reply('Failed to send the obfuscated file.');
@@ -204,6 +211,7 @@ bot.command('obfus', async (ctx) => {
         ctx.reply('Failed to process the Lua file.');
     }
 });
+
 
 
 bot.command('command', (ctx) => {
