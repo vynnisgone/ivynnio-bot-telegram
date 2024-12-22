@@ -426,7 +426,7 @@ bot.command('broadcast', async (ctx) => {
         for (const user of users) {
             const chatId = user.user_id;
             try {
-                await ctx.telegram.sendMessage(chatId, "Broadcast From @Reyvinaldo :"\n\n, "Message: ",message);
+                await ctx.telegram.sendMessage(chatId, message);
                 successList.push(${user.first_name || 'N/A'} ${user.last_name || 'N/A'});
             } catch (err) {
                 console.error(Failed to send message to ${chatId}: ${err.message});
