@@ -425,20 +425,10 @@ bot.command('broadcast', async (ctx) => {
 
         let successList = [];
         const sender = ctx.from.username || `${ctx.from.first_name} ${ctx.from.last_name}`; // Mendapatkan username pengirim
-        const broadcastMessage = `
-✨ *Broadcast From @${sender}:* ✨
-
-🎯 *Message:* 
-${message}
-
-📝 _This is an important announcement from the Owner!_ 🚀
-🔊 _Broadcasting to all users..._ 📡
-
----
-
-🚨 *Don't forget to join:* 
-@Ivynnio & @IvynnioScript 🚀
-        `; // Format broadcast dengan tambahan hiasan dan ajakan bergabung
+        const broadcastMessage = `*✨ *Broadcast From:  @${sender} ✨:*\n\n*🎯 Message :*\n${message}\n\n\n🚨 
+        *Don't forget to join:* 
+        @Ivynnio & @IvynnioScript 🚀
+`; // Format broadcast
 
         for (const user of users) {
             const chatId = user.user_id;
@@ -454,14 +444,9 @@ ${message}
 
         if (successList.length > 0) {
             const successMessage = `
-🚀 *Broadcast Completed Successfully!* 🚀
-
-🌟 *Message successfully sent to the following users:* 🌟
-${successList.map(user => `- 🎯 ${user}`).join('\n')}
-
-💬 *Total sent:* ${successList.length} messages! 📬
-
-📍 _Thank you for staying tuned!_ 😎
+🎉 *Message successfully sent to the following users:* 🎉\n
+${successList.map(user => `- ${user}`).join('\n')}\n
+*Total sent:* ${successList.length} messages! 📬
             `;
             ctx.reply(successMessage, { parse_mode: 'MarkdownV2' });
         } else {
@@ -470,9 +455,10 @@ ${successList.map(user => `- 🎯 ${user}`).join('\n')}
 
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`❌ *Failed to send message:* ${err.message} ❌`);
+        ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
+
 
 
 
