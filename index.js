@@ -21,7 +21,7 @@ const db = new sqlite3.Database(DATABASE_FILE, (err) => {
     console.log('Connected to SQLite database.');
 });
 
-db.run(
+db.run(`
     CREATE TABLE IF NOT EXISTS users (
         user_id INTEGER PRIMARY KEY,
         first_name TEXT,
@@ -30,33 +30,33 @@ db.run(
         status_role TEXT,
         message_time TEXT
     )
-);
+`);
 
-db.run(
+db.run(`
     CREATE TABLE IF NOT EXISTS filters (
         filter_text TEXT PRIMARY KEY,
         response_text TEXT
     )
-);
+`);
 
-db.run(CREATE TABLE IF NOT EXISTS premium_users (
+db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
-));
+)`);
 
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
     db.run(
-        
+        `
         INSERT OR REPLACE INTO users (user_id, first_name, last_name, username, status_role, message_time)
         VALUES (?, ?, ?, ?, ?, ?)
-        ,
+        `,
         [id, first_name, last_name, username, status, message_time]
     );
 }
 
 function getAllUsers() {
     return new Promise((resolve, reject) => {
-        db.all(SELECT * FROM users, [], (err, rows) => {
+        db.all(`SELECT * FROM users`, [], (err, rows) => {
             if (err) reject(err);
             else resolve(rows);
         });
@@ -118,7 +118,7 @@ bot.command('send', async (ctx) => {
     }
 
     try {
-        // Assuming getAllUsers fetches the users from your SQLite database
+        // Assuming `getAllUsers` fetches the users from your SQLite database
         const users = await getAllUsers();
 
         if (users.length === 0) {
@@ -143,7 +143,7 @@ bot.command('send', async (ctx) => {
 
     } catch (err) {
         console.error('Error sending data:', err.message);
-        ctx.reply(Failed to send file: ${err.message});
+        ctx.reply(`Failed to send file: ${err.message}`);
     }
 });
 
@@ -189,7 +189,7 @@ bot.command('obfus', async (ctx) => {
         console.log('Sanitized file name:', sanitizedFileName);
 
         // Run the obfuscation process with dynamic paths and capture stdout
-        exec(lua cli.lua ${tempFilePath}, (err, stdout, stderr) => {
+        exec(`lua cli.lua ${tempFilePath}`, (err, stdout, stderr) => {
             if (err || stderr) {
                 console.error('Error during obfuscation:', err || stderr);
                 return ctx.reply('Failed to obfuscate the Lua file.');
@@ -210,7 +210,7 @@ bot.command('obfus', async (ctx) => {
             // Send the obfuscated file to the user
             ctx.replyWithDocument({
                 source: fs.createReadStream(obfuscatedFilePath),
-                filename: Obfuscated_${sanitizedFileName},
+                filename: `Obfuscated_${sanitizedFileName}`,
             }).then(() => {
                 // Clean up the temporary file after sending the result
                 fs.unlinkSync(tempFilePath);
@@ -231,39 +231,39 @@ bot.command('obfus', async (ctx) => {
 
 
 bot.command('command', (ctx) => {
-    let commandList = 
+    let commandList = `
 List Commands :
 - /usercommands
 - /premiumcommands
 - /ownercommands
 - /allcommands
-    ;
+    `;
 
     ctx.reply(commandList);
 });
 
 bot.command('usercommands', (ctx) => {
-    let commandList = 
+    let commandList = `
 User Commands:
 - /start
 - /check
 - /filters
 - /bot
 - /command
-    ;
+    `;
     ctx.reply(commandList);
 });
 
 bot.command('premiumcommands', (ctx) => {
-        let commandList = 
+        let commandList = `
     Premium Commands:
     - /obfus
-        ;
+        `;
     ctx.reply(commandList);
 });
 
 bot.command('ownercommands', (ctx) => {
-    let commandList = 
+    let commandList = `
 Owner Commands:
 - /broadcast
 - /send
@@ -272,12 +272,12 @@ Owner Commands:
 - /addprem
 - /delprem
 - /listprem
-    ;
+    `;
 ctx.reply(commandList);
 });
 
 bot.command('allcommands', (ctx) => {
-    let commandList = 
+    let commandList = `
 User Commands:
 - /start
 - /check
@@ -296,7 +296,7 @@ Owner Commands:
 - /addprem
 - /delprem
 - /istprem
-    ;
+    `;
     ctx.reply(commandList);
 });
 
@@ -307,7 +307,7 @@ bot.command('bot', (ctx) => {
     const minutes = Math.floor(elapsedTime / 60000);
     const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-    ctx.reply(Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio);
+    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`);
 });
 
 bot.command('addprem', async (ctx) => {
@@ -329,7 +329,7 @@ bot.command('addprem', async (ctx) => {
                 return ctx.reply('Failed to add premium user.');
             }
 
-            ctx.reply(User with ID ${userId} has been added to the premium list.);
+            ctx.reply(`User with ID ${userId} has been added to the premium list.`);
         });
     } catch (err) {
         console.error('Error processing addprem command:', err.message);
@@ -356,7 +356,7 @@ bot.command('delprem', async (ctx) => {
                 return ctx.reply('Failed to remove premium user.');
             }
 
-            ctx.reply(User with ID ${userId} has been removed from the premium list.);
+            ctx.reply(`User with ID ${userId} has been removed from the premium list.`);
         });
     } catch (err) {
         console.error('Error processing delprem command:', err.message);
@@ -384,18 +384,18 @@ bot.command('listprem', async (ctx) => {
             for (const [index, row] of rows.entries()) {
                 try {
                     const user = await ctx.telegram.getChat(row.user_id);
-                    premiumList += 
+                    premiumList += `
 ${index + 1}. Username: ${user.username || 'N/A'} | ID: ${user.id}
-                    ;
+                    `;
                 } catch (err) {
                     console.error('Error fetching premium user data:', err.message);
-                    premiumList += 
+                    premiumList += `
 ${index + 1}. User with ID ${row.user_id} (could not fetch data)
-                    ;
+                    `;
                 }
             }
 
-            ctx.reply(Premium Users List:\n${premiumList});
+            ctx.reply(`Premium Users List:\n${premiumList}`);
         });
     } catch (err) {
         console.error('Error processing listprem command:', err.message);
@@ -426,61 +426,37 @@ bot.command('broadcast', async (ctx) => {
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
-
         let successList = [];
-        const sender = ctx.from.username || `${ctx.from.first_name} ${ctx.from.last_name}`; // Mendapatkan username pengirim
-        const broadcastMessage = `
-✨ *Broadcast From @${sender}:* ✨
-
-🎯 *Message:* 
-${message}
-
-📝 _This is an important announcement from the Owner!_ 🚀
-🔊 _Broadcasting to all users..._ 📡
----
-🎉 *Users who received the message:* 🎉
-        `; // Format broadcast dengan tambahan hiasan
-
         for (const user of users) {
             const chatId = user.user_id;
             try {
-                await ctx.telegram.sendMessage(chatId, broadcastMessage, {
-                    parse_mode: 'MarkdownV2' // Menentukan format pesan menggunakan MarkdownV2
-                });
+                await ctx.telegram.sendMessage(chatId, message);
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send message to ${chatId}: ${err.message}`);
             }
         }
-
         if (successList.length > 0) {
-            const successMessage = `
-🚀 *Broadcast Completed Successfully!* 🚀
-🌟 *Message successfully sent to the following users:* 🌟
-${successList.map(user => `- 🎯 ${user}`).join('\n')}
-💬 *Total sent:* ${successList.length} messages! 📬
-📍 _Thank you for staying tuned!_ 😎
-            `;
-            ctx.reply(successMessage, { parse_mode: 'MarkdownV2' });
+            const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
+            ctx.reply(successMessage);
         } else {
             ctx.reply('No users received the message.');
         }
 
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`❌ *Failed to send message:* ${err.message} ❌`);
+        ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
 
-
 bot.command('start', async (ctx) => {
     const username = ctx.from.username || 'N/A';
-    const welcomeMessage = 
+    const welcomeMessage = `
 Hi @${username}!
 To see the list of available commands type
 /command. 
 Use the appropriate command to access the bot's features.
-    ;
+    `;
     ctx.reply(welcomeMessage);
 });
 
@@ -488,7 +464,7 @@ bot.command('check', async (ctx) => {
     const user = ctx.from;
 
     db.get(
-        SELECT * FROM users WHERE user_id = ?,
+        `SELECT * FROM users WHERE user_id = ?`,
         [user.id],
         async (err, row) => {
             if (err) {
@@ -500,7 +476,7 @@ bot.command('check', async (ctx) => {
                 return ctx.reply('User data not found in the database.');
             }
 
-            const userInfo = 
+            const userInfo = `
 **Information of @${row.username || 'N/A'}:**
 User ID: ${row.user_id}
 First Name: ${row.first_name}
@@ -508,7 +484,7 @@ Last Name: ${row.last_name}
 Username: @${row.username || 'N/A'}
 Status: ${row.status_role}
 Last Message Time: ${row.message_time}
-            .trim();
+            `.trim();
 
             try {
                 const photos = await ctx.telegram.getUserProfilePhotos(user.id);
@@ -543,16 +519,16 @@ bot.command('filter', async (ctx) => {
     }
 
     try {
-        db.run(
+        db.run(`
             INSERT OR REPLACE INTO filters (filter_text, response_text)
             VALUES (?, ?)
-        , [filterText, responseText], (err) => {
+        `, [filterText, responseText], (err) => {
             if (err) {
                 console.error('Error adding filter:', err.message);
                 return ctx.reply('Failed to add filter.');
             }
 
-            ctx.reply(Filter "${filterText}" added with response "${responseText}".);
+            ctx.reply(`Filter "${filterText}" added with response "${responseText}".`);
         });
     } catch (err) {
         console.error('Error processing filter command:', err.message);
@@ -572,8 +548,8 @@ bot.command('filters', async (ctx) => {
                 return ctx.reply('No filters registered.');
             }
 
-            let filtersList = rows.map((row, index) => ${index + 1}. ${row.filter_text} => ${row.response_text}).join('\n');
-            ctx.reply(Filters list:\n${filtersList});
+            let filtersList = rows.map((row, index) => `${index + 1}. ${row.filter_text} => ${row.response_text}`).join('\n');
+            ctx.reply(`Filters list:\n${filtersList}`);
         });
     } catch (err) {
         console.error('Error processing filters command:', err.message);
@@ -600,7 +576,7 @@ bot.command('unfilter', async (ctx) => {
                 return ctx.reply('Failed to remove filter.');
             }
 
-            ctx.reply(Filter "${filterText}" removed.);
+            ctx.reply(`Filter "${filterText}" removed.`);
         });
     } catch (err) {
         console.error('Error processing unfilter command:', err.message);
@@ -627,7 +603,7 @@ bot.on('message', async (ctx) => {
     const kicked = await isBotKicked(chatId);
 
     if (kicked) {
-        console.log(Bot was kicked from group ${chatId}. Ignoring message.);
+        console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
 });
