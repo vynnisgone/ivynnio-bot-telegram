@@ -441,7 +441,7 @@ bot.command('broadcast', async (ctx) => {
         console.error('Error sending broadcast message:', err.message);
         ctx.reply(`Failed to send message: ${err.message}`);
     }
-
+});
 
 
 bot.command('check', async (ctx) => {
