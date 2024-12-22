@@ -425,13 +425,13 @@ bot.command('broadcast', async (ctx) => {
             const chatId = user.user_id;
             try {
                 await ctx.telegram.sendMessage(chatId, message);
-                successList.push(${user.first_name || 'N/A'} ${user.last_name || 'N/A'});
+                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
-                console.error(Failed to send message to ${chatId}: ${err.message});
+                console.error(`Failed to send message to ${chatId}: ${err.message}`);
             }
         }
         if (successList.length > 0) {
-            const successMessage = Message successfully sent to:\n\n + successList.join('\n');
+            const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
             ctx.reply(successMessage);
         } else {
             ctx.reply('No users received the message.');
@@ -439,9 +439,9 @@ bot.command('broadcast', async (ctx) => {
 
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
-        ctx.reply(Failed to send message: ${err.message});
+        ctx.reply(`Failed to send message: ${err.message}`);
     }
-});
+
 
 
 bot.command('check', async (ctx) => {
