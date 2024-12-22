@@ -13,13 +13,30 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
 
 const ALLOWED_USER_ID = 5756073668;
-const DATABASE_FILE = 'user_data.db';
+const DATABASE_FILE = 'ivynnio_bot.sql';
 const BOT_START_TIME = Date.now();
 
 const db = new sqlite3.Database(DATABASE_FILE, (err) => {
     if (err) console.error('Database error:', err.message);
     console.log('Connected to SQLite database.');
 });
+
+function createDatabaseDump(callback) {
+    const dumpFilePath = path.join(__dirname, 'ivynnio_bot.sql');
+
+    // Perintah untuk melakukan dump dari SQLite ke file SQL
+    const dumpCommand = `sqlite3 ${DATABASE_FILE} .dump > ${dumpFilePath}`;
+
+    require('child_process').exec(dumpCommand, (err, stdout, stderr) => {
+        if (err || stderr) {
+            console.error('Error creating database dump:', err || stderr);
+            return callback(err || stderr);
+        }
+        console.log('Database dump created successfully');
+        callback(null, dumpFilePath);
+    });
+}
+
 
 db.run(`
     CREATE TABLE IF NOT EXISTS users (
@@ -53,6 +70,8 @@ function saveUserToDB(user) {
         [id, first_name, last_name, username, status, message_time]
     );
 }
+
+
 
 function getAllUsers() {
     return new Promise((resolve, reject) => {
@@ -112,40 +131,39 @@ const isPremiumUser = (userId) => {
 };
 
 bot.command('send', async (ctx) => {
-    // Check if the user is allowed
+    // Periksa apakah pengguna memiliki izin
     if (ctx.from.id !== ALLOWED_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
     try {
-        // Assuming `getAllUsers` fetches the users from your SQLite database
-        const users = await getAllUsers();
+        createDatabaseDump((err, dumpFilePath) => {
+            if (err) {
+                return ctx.reply('Failed to create database dump.');
+            }
 
-        if (users.length === 0) {
-            return ctx.reply('No data available.');
-        }
+            // Pastikan file dump ada
+            if (!fs.existsSync(dumpFilePath)) {
+                return ctx.reply('Dump file does not exist.');
+            }
 
-        // Assuming you have a path for your database file, e.g., 'user_data.db'
-        const dbFilePath = path.join(__dirname, 'user_data.db');
-        
-        // Ensure the database file exists
-        if (!fs.existsSync(dbFilePath)) {
-            return ctx.reply('Database file does not exist.');
-        }
-
-        // Send the SQLite database file
-        await ctx.replyWithDocument({
-            source: fs.createReadStream(dbFilePath),
-            filename: 'user_data.db'
+            // Kirimkan file dump SQL ke pengguna
+            ctx.replyWithDocument({
+                source: fs.createReadStream(dumpFilePath),
+                filename: 'ivynnio_bot.sql'
+            }).then(() => {
+                console.log('Database sent successfully.');
+            }).catch((err) => {
+                console.error('Error sending file:', err);
+                ctx.reply('Failed to send the database file.');
+            });
         });
-        
-        console.log('Database sent successfully.');
-
     } catch (err) {
-        console.error('Error sending data:', err.message);
+        console.error('Error in send command:', err.message);
         ctx.reply(`Failed to send file: ${err.message}`);
     }
 });
+
 
 
 
