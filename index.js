@@ -193,7 +193,7 @@ bot.command('obfus', async (ctx) => {
             const obfuscatedFilePath = path.join(userObfPath, obfuscatedFileName);
 
             // Run the obfuscation process with dynamic paths
-            exec(`lua cli.lua ${path.join(userSrcPath, sanitizedFileName)}`, (err, stdout, stderr) => {
+            exec(`lua cli.lua`, (err, stdout, stderr) => {
                 if (err || stderr) {
                     console.error('Error during obfuscation:', err || stderr);
                     return ctx.reply('Failed to obfuscate the Lua file.');
