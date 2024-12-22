@@ -159,41 +159,27 @@ bot.command('obfus', async (ctx) => {
         // Get the file link from Telegram
         const fileLink = await ctx.telegram.getFileLink(fileId);
 
-        // Get the base path dynamically using __dirname and look for the king folder
-        const basePath = path.join(__dirname);
+        // Define temporary file path (in a directory like /tmp or an in-memory buffer if needed)
+        const tempFilePath = path.join(__dirname, 'tempfile.lua');
 
-        // Define user-specific paths
-        const userSrcPath = path.join(basePath, 'USER_SRC');
-        const userObfPath = path.join(basePath, 'USER_OBF');
-
-        // Ensure user-specific directories exist
-        if (!fs.existsSync(userSrcPath)) {
-            fs.mkdirSync(userSrcPath, { recursive: true });
-        }
-        if (!fs.existsSync(userObfPath)) {
-            fs.mkdirSync(userObfPath, { recursive: true });
-        }
-
-        const filePath = path.join(userSrcPath, fileName);
-
-        // Download the file to the USER_SRC folder
+        // Download the file directly to a temporary location
         const response = await axios({ url: fileLink, responseType: 'stream' });
-        const writer = fs.createWriteStream(filePath);
+        const writer = fs.createWriteStream(tempFilePath);
         response.data.pipe(writer);
 
         writer.on('finish', () => {
             // Remove special characters from the file name (only keep alphanumeric and dot)
             const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
-            const sanitizedFilePath = path.join(userSrcPath, sanitizedFileName);
+            const sanitizedFilePath = path.join(__dirname, sanitizedFileName);
 
             // Rename the file to the sanitized name
-            fs.renameSync(filePath, sanitizedFilePath);
+            fs.renameSync(tempFilePath, sanitizedFilePath);
 
             const obfuscatedFileName = `Obfuscated_${sanitizedFileName}`;
-            const obfuscatedFilePath = path.join(userObfPath, obfuscatedFileName);
+            const obfuscatedFilePath = path.join(__dirname, obfuscatedFileName);
 
             // Run the obfuscation process with dynamic paths
-            exec(`lua cli.lua`, (err, stdout, stderr) => {
+            exec(`lua cli.lua ${sanitizedFilePath}`, (err, stdout, stderr) => {
                 if (err || stderr) {
                     console.error('Error during obfuscation:', err || stderr);
                     return ctx.reply('Failed to obfuscate the Lua file.');
@@ -204,7 +190,7 @@ bot.command('obfus', async (ctx) => {
                     source: obfuscatedFilePath,
                     filename: obfuscatedFileName,
                 }).then(() => {
-                    // Clean up the files after sending the result
+                    // Clean up the temporary and obfuscated files after sending the result
                     fs.unlinkSync(sanitizedFilePath);
                     fs.unlinkSync(obfuscatedFilePath);
                 }).catch((sendErr) => {
@@ -224,6 +210,7 @@ bot.command('obfus', async (ctx) => {
         ctx.reply('Failed to process the Lua file.');
     }
 });
+
 
 
 
