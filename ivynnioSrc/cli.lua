@@ -147,7 +147,7 @@ end
 
 -- Now, concatenate with the directory path only if needed
 local pathh = "USER_OBF/"
-local fullpath = pathh .. outFile
+local fullpath = pathh .."tempfile.lua"
 
 local source = table.concat(lines_from(sourceFile), "\n");
 
