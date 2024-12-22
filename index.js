@@ -404,8 +404,6 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 
-
-
 bot.command('broadcast', async (ctx) => {
     if (ctx.from.id !== ALLOWED_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
@@ -444,10 +442,6 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(Failed to send message: ${err.message});
     }
 });
-
-
-
-
 
 
 bot.command('check', async (ctx) => {
