@@ -193,12 +193,13 @@ bot.command('obfus', async (ctx) => {
                 return ctx.reply('Obfuscation returned empty content.');
             }
 
-            // Create a buffer from the obfuscated code
-            const obfuscatedBuffer = Buffer.from(stdout, 'utf-8');
+            // Assuming the obfuscation command writes the result to "USER_OBF/tempfile.lua"
+            const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
+            console.log('Obfuscated file path:', obfuscatedFilePath);
 
-            // Send the obfuscated code as a file
+            // Send the obfuscated file to the user
             ctx.replyWithDocument({
-                source: obfuscatedBuffer,
+                source: fs.createReadStream(obfuscatedFilePath),
                 filename: `Obfuscated_${sanitizedFileName}`,
             }).then(() => {
                 // Clean up the temporary file after sending the result
