@@ -425,7 +425,18 @@ bot.command('broadcast', async (ctx) => {
 
         let successList = [];
         const sender = ctx.from.username || `${ctx.from.first_name} ${ctx.from.last_name}`; // Mendapatkan username pengirim
-        const broadcastMessage = `*Broadcast From @${sender}:*\n\n*Message:*\n${message}`; // Format broadcast
+         const broadcastMessage = `
+            ✨ *Broadcast From @${sender}:* ✨
+            
+            🎯 *Message:*
+            ${message}
+            
+
+            👉 *Join our community now!* 
+            👥 [@Ivynnio](https://t.me/Ivynnio) & [@IvynnioScript](https://t.me/IvynnioScript)
+            💬 _Stay connected for more exciting content and announcements!_ 📲
+            💪 _Thank you for being part of our community!_ 🙏
+            `;
 
         for (const user of users) {
             const chatId = user.user_id;
