@@ -422,51 +422,28 @@ bot.command('broadcast', async (ctx) => {
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
-
         let successList = [];
-        const sender = ctx.from.username || `${ctx.from.first_name} ${ctx.from.last_name}`; // Mendapatkan username pengirim
-         const broadcastMessage = `
-            ✨ *Broadcast From @${sender}:* ✨
-            
-            🎯 *Message:*
-            ${message}
-            
-
-            👉 *Join our community now!* 
-            👥 [@Ivynnio](https://t.me/Ivynnio) & [@IvynnioScript](https://t.me/IvynnioScript)
-            💬 _Stay connected for more exciting content and announcements!_ 📲
-            💪 _Thank you for being part of our community!_ 🙏
-            `;
-
         for (const user of users) {
             const chatId = user.user_id;
             try {
-                await ctx.telegram.sendMessage(chatId, broadcastMessage, {
-                    parse_mode: 'MarkdownV2' // Menentukan format pesan menggunakan MarkdownV2
-                });
-                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
+                await ctx.telegram.sendMessage(chatId, "Broadcast From @Reyvinaldo :"\n\n, ,"Message: ",message);
+                successList.push(${user.first_name || 'N/A'} ${user.last_name || 'N/A'});
             } catch (err) {
-                console.error(`Failed to send message to ${chatId}: ${err.message}`);
+                console.error(Failed to send message to ${chatId}: ${err.message});
             }
         }
-
         if (successList.length > 0) {
-            const successMessage = `
-🎉 *Message successfully sent to the following users:* 🎉\n
-${successList.map(user => `- ${user}`).join('\n')}\n
-*Total sent:* ${successList.length} messages! 📬
-            `;
-            ctx.reply(successMessage, { parse_mode: 'MarkdownV2' });
+            const successMessage = Message successfully sent to:\n\n + successList.join('\n');
+            ctx.reply(successMessage);
         } else {
             ctx.reply('No users received the message.');
         }
 
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`Failed to send message: ${err.message}`);
+        ctx.reply(Failed to send message: ${err.message});
     }
 });
-
 
 
 
