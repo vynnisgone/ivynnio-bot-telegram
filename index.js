@@ -406,10 +406,6 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 
 
 
-
-
-
-
 bot.command('broadcast', async (ctx) => {
     if (ctx.from.id !== ALLOWED_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
@@ -426,39 +422,64 @@ bot.command('broadcast', async (ctx) => {
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
+
         let successList = [];
+        const sender = ctx.from.username || `${ctx.from.first_name} ${ctx.from.last_name}`; // Mendapatkan username pengirim
+        const broadcastMessage = `
+✨ *Broadcast From @${sender}:* ✨
+
+🎯 *Message:* 
+${message}
+
+📝 _This is an important announcement from the Owner!_ 🚀
+🔊 _Broadcasting to all users..._ 📡
+
+---
+
+🚨 *Don't forget to join:* 
+@Ivynnio & @IvynnioScript 🚀
+        `; // Format broadcast dengan tambahan hiasan dan ajakan bergabung
+
         for (const user of users) {
             const chatId = user.user_id;
             try {
-                await ctx.telegram.sendMessage(chatId, message);
+                await ctx.telegram.sendMessage(chatId, broadcastMessage, {
+                    parse_mode: 'MarkdownV2' // Menentukan format pesan menggunakan MarkdownV2
+                });
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send message to ${chatId}: ${err.message}`);
             }
         }
+
         if (successList.length > 0) {
-            const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
-            ctx.reply(successMessage);
+            const successMessage = `
+🚀 *Broadcast Completed Successfully!* 🚀
+
+🌟 *Message successfully sent to the following users:* 🌟
+${successList.map(user => `- 🎯 ${user}`).join('\n')}
+
+💬 *Total sent:* ${successList.length} messages! 📬
+
+📍 _Thank you for staying tuned!_ 😎
+            `;
+            ctx.reply(successMessage, { parse_mode: 'MarkdownV2' });
         } else {
             ctx.reply('No users received the message.');
         }
 
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`Failed to send message: ${err.message}`);
+        ctx.reply(`❌ *Failed to send message:* ${err.message} ❌`);
     }
 });
 
-bot.command('start', async (ctx) => {
-    const username = ctx.from.username || 'N/A';
-    const welcomeMessage = `
-Hi @${username}!
-To see the list of available commands type
-/command. 
-Use the appropriate command to access the bot's features.
-    `;
-    ctx.reply(welcomeMessage);
-});
+
+
+
+
+
+
 
 bot.command('check', async (ctx) => {
     const user = ctx.from;
