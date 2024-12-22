@@ -6,6 +6,7 @@ const path = require('path');
 const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
+const stream = require('stream');
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -159,57 +160,42 @@ bot.command('obfus', async (ctx) => {
         // Get the file link from Telegram
         const fileLink = await ctx.telegram.getFileLink(fileId);
 
-        // Define temporary file path (in a directory like /tmp or an in-memory buffer if needed)
-        const tempFilePath = path.join(__dirname, 'tempfile.lua');
+        // Download the file directly to a buffer
+        const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
 
-        // Download the file directly to a temporary location
-        const response = await axios({ url: fileLink, responseType: 'stream' });
-        const writer = fs.createWriteStream(tempFilePath);
-        response.data.pipe(writer);
+        // Create a readable stream from the file buffer
+        const bufferStream = new stream.PassThrough();
+        bufferStream.end(response.data);
 
-        writer.on('finish', () => {
-            // Remove special characters from the file name (only keep alphanumeric and dot)
-            const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
-            const sanitizedFilePath = path.join(__dirname, sanitizedFileName);
+        // Sanitize the file name to ensure it's valid
+        const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
 
-            // Rename the file to the sanitized name
-            fs.renameSync(tempFilePath, sanitizedFilePath);
+        // Define a temporary path to pass to Lua for processing (won't save to disk)
+        const tempFilePath = path.join(__dirname, sanitizedFileName);
 
-            const obfuscatedFileName = `Obfuscated_${sanitizedFileName}`;
-            const obfuscatedFilePath = path.join(__dirname, obfuscatedFileName);
+        // Create a writable stream to handle the file data and pass it to cli.lua
+        bufferStream.pipe(exec(`lua cli.lua ${tempFilePath}`, (err, stdout, stderr) => {
+            if (err || stderr) {
+                console.error('Error during obfuscation:', err || stderr);
+                return ctx.reply('Failed to obfuscate the Lua file.');
+            }
 
-            // Run the obfuscation process with dynamic paths
-            exec(`lua cli.lua ${sanitizedFilePath}`, (err, stdout, stderr) => {
-                if (err || stderr) {
-                    console.error('Error during obfuscation:', err || stderr);
-                    return ctx.reply('Failed to obfuscate the Lua file.');
-                }
-
-                // Send the obfuscated file to the user
-                ctx.replyWithDocument({
-                    source: obfuscatedFilePath,
-                    filename: obfuscatedFileName,
-                }).then(() => {
-                    // Clean up the temporary and obfuscated files after sending the result
-                    fs.unlinkSync(sanitizedFilePath);
-                    fs.unlinkSync(obfuscatedFilePath);
-                }).catch((sendErr) => {
-                    console.error('Error sending obfuscated file:', sendErr);
-                    ctx.reply('Failed to send the obfuscated file.');
-                });
+            // After the obfuscation is done, send the result back to the user
+            ctx.replyWithDocument({
+                source: stdout,  // assuming the output of the obfuscation is returned in stdout
+                filename: `Obfuscated_${sanitizedFileName}`,
+            }).catch((sendErr) => {
+                console.error('Error sending obfuscated file:', sendErr);
+                ctx.reply('Failed to send the obfuscated file.');
             });
-        });
-
-        writer.on('error', (err) => {
-            console.error('Error downloading file:', err.message);
-            ctx.reply('Failed to download the Lua file.');
-        });
+        }));
 
     } catch (err) {
         console.error('Error processing obfuscation command:', err.message);
         ctx.reply('Failed to process the Lua file.');
     }
 });
+
 
 
 
