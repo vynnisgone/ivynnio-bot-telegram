@@ -158,7 +158,7 @@ function LogToConsole(x)
 return true
 end
 
-if DDRTeam == "This obfuscator belongs to Ivynnio [ DDR Team:code { IvyC1 } ]" then
+if DDRTeam == "OBFUSCATED WITH @IvynnioBot | This obfuscator belongs to Ivynnio [ DDR Team:code { IvyC1 } ]" then
     local restricted_io = {}
     for k, v in pairs(io) do
         if k ~= "write" and k ~= "close" and k ~= "open" then
@@ -179,7 +179,7 @@ end
 
                 ]===]..source..[===[
 
-elseif DDRTeam ~= "This obfuscator belongs to Ivynnio [ DDR Team:code { IvyC1 } ]" then
+elseif DDRTeam ~= "OBFUSCATED WITH @IvynnioBot | This obfuscator belongs to Ivynnio [ DDR Team:code { IvyC1 } ]" then
     print("KEY ERROR")
     LogToConsole("`4KEY ERROR")
 end
@@ -201,7 +201,7 @@ end
 -- If 'handle' was successfully initialized, continue
 handle:write([===[]===]..skipped..[===[
 
-DDRTeam = "This obfuscator belongs to Ivynnio [ DDR Team:code { IvyC1 } ]"
+DDRTeam = "OBFUSCATED WITH @IvynnioBot | This obfuscator belongs to Ivynnio [ DDR Team:code { IvyC1 } ]"
 ]===]..out..[===[
 
 --IvynnioCommunity
