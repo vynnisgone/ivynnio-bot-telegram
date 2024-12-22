@@ -425,10 +425,7 @@ bot.command('broadcast', async (ctx) => {
 
         let successList = [];
         const sender = ctx.from.username || `${ctx.from.first_name} ${ctx.from.last_name}`; // Mendapatkan username pengirim
-        const broadcastMessage = `*✨ *Broadcast From:  @${sender} ✨:*\n\n*🎯 Message :*\n${message}\n\n\n🚨 
-        *Don't forget to join:* 
-        @Ivynnio & @IvynnioScript 🚀
-`; // Format broadcast
+        const broadcastMessage = `*Broadcast From @${sender}:*\n\n*Message:*\n${message}`; // Format broadcast
 
         for (const user of users) {
             const chatId = user.user_id;
@@ -458,8 +455,6 @@ ${successList.map(user => `- ${user}`).join('\n')}\n
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
-
-
 
 
 
