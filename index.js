@@ -164,42 +164,50 @@ bot.command('obfus', async (ctx) => {
     try {
         // Get the file link from Telegram
         const fileLink = await ctx.telegram.getFileLink(fileId);
+        console.log('File link:', fileLink);
 
-        // Define temporary file path (using __dirname or /tmp folder for temporary storage)
+        // Define a temporary file path (using __dirname or /tmp folder for temporary storage)
         const tempFilePath = path.join(__dirname, 'tempfile.lua');
+        console.log('Temp file path:', tempFilePath);
 
         // Download the file directly to a temporary location
         const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
+        console.log('File downloaded, starting write to temp file.');
 
         // Write the buffer to the temporary file
         fs.writeFileSync(tempFilePath, response.data);
+        console.log('File written to temporary path.');
 
         // Sanitize the file name to ensure it's valid
         const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
+        console.log('Sanitized file name:', sanitizedFileName);
 
         // Run the obfuscation process with dynamic paths and capture stdout
-        const obfuscatedFileName = `Obfuscated_${sanitizedFileName}`;
-        const obfuscatedFilePath = path.join(__dirname, obfuscatedFileName);
-
         exec(`lua cli.lua ${tempFilePath}`, (err, stdout, stderr) => {
             if (err || stderr) {
                 console.error('Error during obfuscation:', err || stderr);
                 return ctx.reply('Failed to obfuscate the Lua file.');
             }
 
-            // Instead of writing to a file, directly use the stdout (obfuscated content)
-            const obfuscatedCode = stdout;
+            // Log the output of the obfuscation process
+            console.log('Obfuscation output:', stdout);
+
+            // Check if the obfuscated output is not empty
+            if (!stdout) {
+                return ctx.reply('Obfuscation returned empty content.');
+            }
 
             // Create a buffer from the obfuscated code
-            const obfuscatedBuffer = Buffer.from(obfuscatedCode, 'utf-8');
+            const obfuscatedBuffer = Buffer.from(stdout, 'utf-8');
 
             // Send the obfuscated code as a file
             ctx.replyWithDocument({
                 source: obfuscatedBuffer,
-                filename: obfuscatedFileName,
+                filename: `Obfuscated_${sanitizedFileName}`,
             }).then(() => {
                 // Clean up the temporary file after sending the result
                 fs.unlinkSync(tempFilePath);
+                console.log('Temporary file deleted.');
             }).catch((sendErr) => {
                 console.error('Error sending obfuscated file:', sendErr);
                 ctx.reply('Failed to send the obfuscated file.');
@@ -211,6 +219,7 @@ bot.command('obfus', async (ctx) => {
         ctx.reply('Failed to process the Lua file.');
     }
 });
+
 
 
 
