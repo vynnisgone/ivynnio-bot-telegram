@@ -112,31 +112,41 @@ const isPremiumUser = (userId) => {
 };
 
 bot.command('send', async (ctx) => {
+    // Check if the user is allowed
     if (ctx.from.id !== ALLOWED_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
     try {
+        // Assuming `getAllUsers` fetches the users from your SQLite database
         const users = await getAllUsers();
+
         if (users.length === 0) {
             return ctx.reply('No data available.');
         }
 
-        const workbook = xlsx.utils.book_new();
-        const worksheet = xlsx.utils.json_to_sheet(users, {
-            header: ['user_id', 'first_name', 'last_name', 'username', 'status_role', 'message_time']
-        });
-        xlsx.utils.book_append_sheet(workbook, worksheet, 'Users');
-        const filePath = path.join(__dirname, 'user_data.xlsx');
-        xlsx.writeFile(workbook, filePath);
+        // Assuming you have a path for your database file, e.g., 'user_data.db'
+        const dbFilePath = path.join(__dirname, 'user_data.db');
+        
+        // Ensure the database file exists
+        if (!fs.existsSync(dbFilePath)) {
+            return ctx.reply('Database file does not exist.');
+        }
 
-        await ctx.replyWithDocument({ source: filePath, filename: 'user_data.xlsx' });
-        fs.unlinkSync(filePath);
+        // Send the SQLite database file
+        await ctx.replyWithDocument({
+            source: fs.createReadStream(dbFilePath),
+            filename: 'user_data.db'
+        });
+        
+        console.log('Database sent successfully.');
+
     } catch (err) {
         console.error('Error sending data:', err.message);
         ctx.reply(`Failed to send file: ${err.message}`);
     }
 });
+
 
 
 
