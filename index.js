@@ -419,7 +419,9 @@ bot.command('broadcast', async (ctx) => {
 ******************************
 📢 *Broadcast by @Reyvinaldo* 📢
 ******************************
-${message}
+
+Message :
+ ${message}
 ******************************
     `.trim();
 
@@ -428,17 +430,16 @@ ${message}
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
-
-        const sendPromises = users.map(user => {
+        let successList = [];
+        for (const user of users) {
             const chatId = user.user_id;
-            return ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' })
-                .then(() => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`)
-                .catch(() => null);
-        });
-
-        const results = await Promise.all(sendPromises);
-        const successList = results.filter(result => result !== null);
-
+            try {
+                await ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' });
+                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
+            } catch (err) {
+                console.error(`Failed to send message to ${chatId}: ${err.message}`);
+            }
+        }
         if (successList.length > 0) {
             const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
             ctx.reply(successMessage);
