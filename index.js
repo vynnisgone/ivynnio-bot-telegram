@@ -415,21 +415,30 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('Please enter a message to send.');
     }
 
+    const decoratedMessage = `
+******************************
+📢 *Broadcast by @Reyvinaldo* 📢
+******************************
+${message}
+******************************
+    `.trim();
+
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
-        let successList = [];
-        for (const user of users) {
+
+        const sendPromises = users.map(user => {
             const chatId = user.user_id;
-            try {
-                await ctx.telegram.sendMessage(chatId, message);
-                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
-            } catch (err) {
-                console.error(`Failed to send message to ${chatId}: ${err.message}`);
-            }
-        }
+            return ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' })
+                .then(() => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`)
+                .catch(() => null);
+        });
+
+        const results = await Promise.all(sendPromises);
+        const successList = results.filter(result => result !== null);
+
         if (successList.length > 0) {
             const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
             ctx.reply(successMessage);
@@ -442,7 +451,6 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
-
 
 bot.command('check', async (ctx) => {
     const user = ctx.from;
