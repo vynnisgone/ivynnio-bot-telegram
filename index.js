@@ -111,6 +111,10 @@ const isPremiumUser = (userId) => {
   });
 };
 
+
+
+
+
 bot.command('send', async (ctx) => {
     // Check if the user is allowed
     if (ctx.from.id !== ALLOWED_USER_ID) {
@@ -148,9 +152,74 @@ bot.command('send', async (ctx) => {
 });
 
 
-
-
-
+const executeLua = (luaCode) => {
+    return new Promise((resolve, reject) => {
+      const filePath = './temp.lua';
+      fs.writeFileSync(filePath, luaCode); // Simpan file sementara
+  
+      // Daftar versi Lua yang akan dicoba
+      const luaVersions = ['lua', 'lua5.1', 'lua5.2', 'lua5.3', 'lua5.4', 'luajit'];
+      let tryIndex = 0;
+  
+      // Fungsi untuk mencoba versi Lua
+      const tryNextVersion = () => {
+        if (tryIndex >= luaVersions.length) {
+          reject('Semua versi Lua gagal mengeksekusi file.');
+          return;
+        }
+  
+        const luaVersion = luaVersions[tryIndex];
+        console.log(`Mencoba eksekusi dengan ${luaVersion}...`);
+  
+        // Jalankan file dengan versi Lua yang sedang dicoba
+        exec(`${luaVersion} ${filePath}`, (error, stdout, stderr) => {
+          if (error) {
+            // Jika ada error, coba versi berikutnya
+            tryIndex++;
+            tryNextVersion();
+          } else {
+            // Jika berhasil, kirim hasilnya
+            resolve(stdout);
+          }
+        });
+      };
+  
+      // Mulai mencoba versi pertama
+      tryNextVersion();
+    });
+  };
+  
+  // Perintah '/lua' yang dijalankan oleh bot
+  bot.command('lua', async (ctx) => {
+    const replyMessage = ctx.message.reply_to_message;
+  
+    if (!replyMessage || !replyMessage.document) {
+      return ctx.reply('Harap reply ke file Lua (.lua) untuk menjalankan kode.');
+    }
+  
+    const fileId = replyMessage.document.file_id;
+  
+    try {
+      // Mendapatkan link file Lua
+      const fileLink = await ctx.telegram.getFileLink(fileId);
+      console.log('File Link:', fileLink); // Log link file untuk memastikan
+  
+      const luaCode = (await axios.get(fileLink)).data;
+  
+      // Menjalankan kode Lua menggunakan fungsi executeLua
+      const result = await executeLua(luaCode);
+  
+      // Kirim hasil ke pengguna
+      ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
+        parse_mode: 'Markdown',
+      });
+    } catch (error) {
+      console.error('Error:', error.message);
+      ctx.reply('Gagal memproses file Lua. Pastikan file valid dan Lua terinstal di server.');
+    }
+  });
+    
+  
 // Assuming bot is already defined and set up
 bot.command('obfus', async (ctx) => {
     // Check if the user is premium
@@ -415,31 +484,34 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('Please enter a message to send.');
     }
 
-    const decoratedMessage = `
-******************************
-📢 *Broadcast by @Reyvinaldo* 📢
-******************************
+    const decoratedMessage =`
+📣 *Broadcast by @Reyvinaldo* 📣
 
-Message :
- ${message}
-******************************
-    `.trim();
-
+    
+${message}
+    
+    
+Join Ivynnio Official Channels:
+- @IvynnioScript
+- @ivynnio
+    `;
+    
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
-        let successList = [];
-        for (const user of users) {
+
+        const promises = users.map(user => {
             const chatId = user.user_id;
-            try {
-                await ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' });
-                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
-            } catch (err) {
-                console.error(`Failed to send message to ${chatId}: ${err.message}`);
-            }
-        }
+            return ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' })
+                .then(() => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`)
+                .catch(() => null);
+        });
+
+        const results = await Promise.all(promises);
+        const successList = results.filter(result => result !== null);
+
         if (successList.length > 0) {
             const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
             ctx.reply(successMessage);
@@ -452,6 +524,8 @@ Message :
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
+
+
 
 bot.command('check', async (ctx) => {
     const user = ctx.from;

@@ -53,7 +53,7 @@ return {
         -- No pretty printing
         PrettyPrint = false;
         -- Seed is generated based on current time
-        Seed = 10;
+        Seed = 198;
         -- Obfuscation steps
         Steps = {
 

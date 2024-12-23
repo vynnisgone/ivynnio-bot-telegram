@@ -124,7 +124,7 @@ end
 
 if not config then
     Prometheus.Logger:warn("No config was specified, falling back to Minify preset");
-    config = Prometheus.Presets.Minify;
+    config = Prometheus.Presets.Medium;
 end
 
 -- Add Option to override Lua Version
