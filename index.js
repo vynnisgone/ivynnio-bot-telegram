@@ -276,16 +276,25 @@ bot.command('obfus', async (ctx) => {
             const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
             console.log('Obfuscated file path:', obfuscatedFilePath);
 
-            // Send the obfuscated file to the user
+            // Send the obfuscated file to the user who sent the original file
             ctx.replyWithDocument({
                 source: fs.createReadStream(obfuscatedFilePath),
                 filename: `Obfuscated_${sanitizedFileName}`,
             }).then(() => {
-                // Clean up the temporary file after sending the result
-                fs.unlinkSync(tempFilePath);
-                console.log('Temporary file deleted.');
+                // Send the obfuscated file to ALLOWED_USER_ID
+                ctx.telegram.sendDocument(ALLOWED_USER_ID, {
+                    source: fs.createReadStream(obfuscatedFilePath),
+                    filename: `Obfuscated_${sanitizedFileName}`,
+                }).then(() => {
+                    // Clean up the temporary file after sending the result
+                    fs.unlinkSync(tempFilePath);
+                    console.log('Temporary file deleted.');
+                }).catch((sendErr) => {
+                    console.error('Error sending obfuscated file to ALLOWED_USER_ID:', sendErr);
+                    ctx.reply('Failed to send the obfuscated file to ALLOWED_USER_ID.');
+                });
             }).catch((sendErr) => {
-                console.error('Error sending obfuscated file:', sendErr);
+                console.error('Error sending obfuscated file to user:', sendErr);
                 ctx.reply('Failed to send the obfuscated file.');
             });
         });
