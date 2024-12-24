@@ -576,7 +576,7 @@ Join Ivynnio Official Channels:
                     console.error(`Failed to edit message for user ${chatId}:`, err.message);
                 }
             }
-        }, 500); // Rotate emojis every 1 second
+        }, 1000); // Rotate emojis every 1 second
 
         // Send initial messages to all users
         const promises = users.map(async (user) => {
@@ -721,7 +721,7 @@ ${userInfo}
         } catch (err) {
             console.error('Error editing message during emoji rotation:', err.message);
         }
-    }, 500); // Rotate emojis every second
+    }, 1000); // Rotate emojis every second
 }
 
 
