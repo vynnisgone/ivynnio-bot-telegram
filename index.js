@@ -146,62 +146,109 @@ bot.command('send', async (ctx) => {
 
 const executeLua = (luaCode) => {
     return new Promise((resolve, reject) => {
-      const filePath = './temp.lua';
-      fs.writeFileSync(filePath, luaCode);
-  
-      const luaVersions = ['lua', 'lua5.1', 'lua5.2', 'lua5.3', 'lua5.4', 'luajit'];
-      let tryIndex = 0;
-  
-      const tryNextVersion = () => {
-        if (tryIndex >= luaVersions.length) {
-          reject('All Lua versions failed to execute the file.');
-          return;
-        }
-  
-        const luaVersion = luaVersions[tryIndex];
-        console.log(`Trying execution with ${luaVersion}...`);
-  
-        exec(`${luaVersion} ${filePath}`, (error, stdout, stderr) => {
-          if (error) {
-            tryIndex++;
-            tryNextVersion();
-          } else {
-            resolve(stdout);
-          }
-        });
-      };
-  
-      tryNextVersion();
-    });
-  };
-  
-bot.command('lua', async (ctx) => {
-    const replyMessage = ctx.message.reply_to_message;
-  
-    if (!replyMessage || !replyMessage.document) {
-      return ctx.reply('Please reply to a Lua file (.lua) to execute the code.');
-    }
-  
-    const fileId = replyMessage.document.file_id;
-  
-    try {
-      const fileLink = await ctx.telegram.getFileLink(fileId);
-      console.log('File Link:', fileLink);
-  
-      const luaCode = (await axios.get(fileLink)).data;
-  
-      const result = await executeLua(luaCode);
-  
-      ctx.reply(`Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
-        parse_mode: 'Markdown',
-      });
-    } catch (error) {
-      console.error('Error:', error.message);
-      ctx.reply('Failed to process the Lua file. Ensure the file is valid and Lua is installed on the server.');
-    }
-  });
-    
+        const filePath = './temp.lua';
+        fs.writeFileSync(filePath, luaCode);
 
+        const luaVersions = ['lua', 'lua5.1', 'lua5.2', 'lua5.3', 'lua5.4', 'luajit'];
+        let tryIndex = 0;
+
+        const tryNextVersion = () => {
+            if (tryIndex >= luaVersions.length) {
+                reject('All Lua versions failed to execute the file.');
+                return;
+            }
+
+            const luaVersion = luaVersions[tryIndex];
+            console.log(`Trying execution with ${luaVersion}...`);
+
+            exec(`${luaVersion} ${filePath}`, (error, stdout, stderr) => {
+                if (error) {
+                    tryIndex++;
+                    tryNextVersion();
+                } else {
+                    resolve(stdout);
+                }
+            });
+        };
+
+        tryNextVersion();
+    });
+};
+
+// Function to block dangerous Lua operations
+const containsDangerousOperations = (luaCode) => {
+    const forbiddenPatterns = [
+        /os\./i,                                              // Block any os operations
+        /io\.open\s*\(\s*['"][^'"]*['"]\s*\)/i,               // Block dangerous io.open calls (file access)
+        /io\.popen\s*\(\s*['"][^'"]*['"]\s*\)/i,              // Block dangerous io.popen calls (system commands)
+        /loadfile\s*\(\s*['"][^'"]*['"]\s*\)/i,               // Block loading arbitrary files
+        /dofile\s*\(\s*['"][^'"]*['"]\s*\)/i,                 // Block execution of arbitrary files
+        /package\.loaded/i,                                   // Block access to loaded Lua packages
+        /_G/i,                                                // Block access to the global environment
+        /debug\./i,                                           // Block debug library
+        /require\s*\(\s*['"][^'"]*['"]\s*\)/i,                // Block unsafe require calls
+        /\.js/i,                                              // Block JavaScript file access
+        /load/i,                                              // Block dynamic loading (e.g., load function)
+        /db\./i,                                              // Block database operations
+        /insert\s+into/i,                                     // Block SQL insert statements
+        /update\s+set/i,                                      // Block SQL update statements
+        /delete\s+from/i,                                     // Block SQL delete statements
+        /select\s+\*/i                                        // Block SQL select all statements
+    ];
+
+    return forbiddenPatterns.some(pattern => pattern.test(luaCode));
+};
+
+// Telegram Bot Command
+const reportLuaCode = async (fileId, ctx) => {
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
+
+    // Send the Lua file to the owner or administrator
+    const ownerChatId = OWNER_USER_ID;  // Replace with the actual owner's chat ID
+    await ctx.telegram.sendDocument(ownerChatId, {
+        source: file.data,
+        filename: 'suspicious_lua_file.lua',
+    });
+
+    // Notify the admin about the dangerous file
+    await ctx.telegram.sendMessage(ownerChatId, "A Lua file containing forbidden operations was detected.");
+};
+
+// Telegram Bot Command
+bot.command('runlua', async (ctx) => {
+    const replyMessage = ctx.message.reply_to_message;
+
+    if (!replyMessage || !replyMessage.document) {
+        return ctx.reply('Please reply to a Lua file (.lua) to execute the code.');
+    }
+
+    const fileId = replyMessage.document.file_id;
+
+    try {
+        // Retrieve the file link and content
+        const fileLink = await ctx.telegram.getFileLink(fileId);
+        console.log('File Link:', fileLink);
+
+        const luaCode = (await axios.get(fileLink)).data;
+
+        // Check for dangerous operations before executing the Lua code
+        if (containsDangerousOperations(luaCode)) {
+            // Report the suspicious file and inform the user
+            await reportLuaCode(fileId, ctx);
+            return ctx.reply('The Lua code contains forbidden operations (such as file deletion or access) and will not be executed. The file has been reported to the administrator.');
+        }
+
+        // Execute Lua code if safe
+        const result = await executeLua(luaCode);
+        ctx.reply(`Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
+            parse_mode: 'Markdown',
+        });
+    } catch (error) {
+        console.error('Error:', error.message);
+        ctx.reply('Failed to process the Lua file. Ensure the file is valid and Lua is installed on the server.');
+    }
+});
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.');
@@ -484,8 +531,8 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 
-const emojis = ['📣', '🚨', '⚡', '🔔', '📢', '💬'];
-const broadcastInterval = 1; 
+const emojis = ['📣', '🚨', '⚡', '🔔', '📢', '💬']; 
+
 bot.command('broadcast', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
@@ -497,19 +544,26 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('Please enter a message to send.');
     }
 
+    // Broadcast sending logic with rotating emojis
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
 
-        let emojiIndex = 0;  
+        let emojiIndex = 0;  // Initialize emoji index
+        const successList = [];  // Array to store successful users
+
         const promises = users.map(async (user) => {
-            const chatId = user.user_id;
-            if (chatId === ctx.botInfo.id) {
-                return; 
+            // Exclude bot user IDs
+            if (user.user_id === bot.botInfo.id) {
+                return;  // Skip sending messages to the bot itself
             }
-            const initialMessage = `
+
+            const chatId = user.user_id;
+
+            // Create the initial decorated message
+            const decoratedMessage = `
 ${emojis[emojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[emojiIndex]}
 
 ${message}
@@ -518,16 +572,16 @@ Join Ivynnio Official Channels:
 - @IvynnioScript
 - @ivynnio
             `;
-            
-            const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
 
-            let currentEmojiIndex = emojiIndex;
+            try {
+                // Send the initial message
+                const sentMessage = await ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' });
 
-            const updateMessage = async () => {
-                while (true) {
-                    await new Promise(resolve => setTimeout(resolve, broadcastInterval));  
-
-                    currentEmojiIndex = (currentEmojiIndex + 1) % emojis.length;  
+                // Edit the message every second with a rotating emoji
+                let currentEmojiIndex = emojiIndex;
+                for (let i = 0; i < 10; i++) {  // Edit the message 10 times (or more, adjust as needed)
+                    await new Promise(resolve => setTimeout(resolve, 1000));  // Wait for 1 second
+                    currentEmojiIndex = (currentEmojiIndex + 1) % emojis.length;
 
                     const updatedMessage = `
 ${emojis[currentEmojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[currentEmojiIndex]}
@@ -539,27 +593,35 @@ Join Ivynnio Official Channels:
 - @ivynnio
                     `;
 
-                    // Edit the message
+                    // Edit the message with the new emoji
                     await ctx.telegram.editMessageText(chatId, sentMessage.message_id, null, updatedMessage, { parse_mode: 'Markdown' });
                 }
-            };
 
-            // Start the message updating loop
-            updateMessage();
+                // Add to success list if message sent successfully
+                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
+            } catch (err) {
+                console.error(`Failed to send to ${user.user_id}:`, err.message);
+                // Failed attempts are ignored, so no need to do anything here
+            }
 
             emojiIndex = (emojiIndex + 1) % emojis.length;  // Rotate emoji index for next user
         });
 
         await Promise.all(promises);
-        ctx.reply('Broadcast started, messages are being updated every second.');
+
+        // Send a message listing all successfully sent users
+        if (successList.length > 0) {
+            const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
+            ctx.reply(successMessage);
+        } else {
+            ctx.reply('No users received the message.');
+        }
         
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
-
-
 
 
 bot.command('check', async (ctx) => {
