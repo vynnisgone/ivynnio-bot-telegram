@@ -123,7 +123,7 @@ if not sourceFile then
 end
 
 if not config then
-    Prometheus.Logger:warn("No config was specified, falling back to Minify preset");
+    Prometheus.Logger:warn("PRESET = Medium")
     config = Prometheus.Presets.Medium;
 end
 

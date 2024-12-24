@@ -1,18 +1,17 @@
 const { Telegraf, Markup } = require('telegraf');
 const sqlite3 = require('sqlite3').verbose();
-const xlsx = require('xlsx');
 const fs = require('fs');
 const path = require('path');
 const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
-const stream = require('stream');
+const express = require('express');
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
 
-const ALLOWED_USER_ID = 5756073668;
+const OWNER_USER_ID = 5756073668;
 const DATABASE_FILE = 'user_data.db';
 const BOT_START_TIME = Date.now();
 
@@ -93,7 +92,10 @@ const commands = [
     { command: 'addprem', description: 'Add a premium user' },
     { command: 'delprem', description: 'Remove a premium user' },
     { command: 'listprem', description: 'List all premium users' },
+    { command: 'obfus', description: 'Obfuscate a Lua file' },  
+    { command: 'lua', description: 'Execute Lua code' }       
 ];
+
 
 bot.telegram.setMyCommands(commands).then(() => {
     console.log('Bot commands set.');
@@ -111,38 +113,29 @@ const isPremiumUser = (userId) => {
   });
 };
 
-
-
-
-
 bot.command('send', async (ctx) => {
-    // Check if the user is allowed
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
     try {
-        // Assuming `getAllUsers` fetches the users from your SQLite database
         const users = await getAllUsers();
 
         if (users.length === 0) {
             return ctx.reply('No data available.');
         }
 
-        // Assuming you have a path for your database file, e.g., 'user_data.db'
         const dbFilePath = path.join(__dirname, 'user_data.db');
         
-        // Ensure the database file exists
         if (!fs.existsSync(dbFilePath)) {
             return ctx.reply('Database file does not exist.');
         }
 
-        // Send the SQLite database file
-        await ctx.replyWithDocument({
+        await bot.telegram.sendDocument(OWNER_USER_ID, {
             source: fs.createReadStream(dbFilePath),
             filename: 'user_data.db'
         });
-        
+
         console.log('Database sent successfully.');
 
     } catch (err) {
@@ -151,149 +144,167 @@ bot.command('send', async (ctx) => {
     }
 });
 
-
 const executeLua = (luaCode) => {
     return new Promise((resolve, reject) => {
       const filePath = './temp.lua';
-      fs.writeFileSync(filePath, luaCode); // Simpan file sementara
+      fs.writeFileSync(filePath, luaCode);
   
-      // Daftar versi Lua yang akan dicoba
       const luaVersions = ['lua', 'lua5.1', 'lua5.2', 'lua5.3', 'lua5.4', 'luajit'];
       let tryIndex = 0;
   
-      // Fungsi untuk mencoba versi Lua
       const tryNextVersion = () => {
         if (tryIndex >= luaVersions.length) {
-          reject('Semua versi Lua gagal mengeksekusi file.');
+          reject('All Lua versions failed to execute the file.');
           return;
         }
   
         const luaVersion = luaVersions[tryIndex];
-        console.log(`Mencoba eksekusi dengan ${luaVersion}...`);
+        console.log(`Trying execution with ${luaVersion}...`);
   
-        // Jalankan file dengan versi Lua yang sedang dicoba
         exec(`${luaVersion} ${filePath}`, (error, stdout, stderr) => {
           if (error) {
-            // Jika ada error, coba versi berikutnya
             tryIndex++;
             tryNextVersion();
           } else {
-            // Jika berhasil, kirim hasilnya
             resolve(stdout);
           }
         });
       };
   
-      // Mulai mencoba versi pertama
       tryNextVersion();
     });
   };
   
-  // Perintah '/lua' yang dijalankan oleh bot
-  bot.command('lua', async (ctx) => {
+bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
   
     if (!replyMessage || !replyMessage.document) {
-      return ctx.reply('Harap reply ke file Lua (.lua) untuk menjalankan kode.');
+      return ctx.reply('Please reply to a Lua file (.lua) to execute the code.');
     }
   
     const fileId = replyMessage.document.file_id;
   
     try {
-      // Mendapatkan link file Lua
       const fileLink = await ctx.telegram.getFileLink(fileId);
-      console.log('File Link:', fileLink); // Log link file untuk memastikan
+      console.log('File Link:', fileLink);
   
       const luaCode = (await axios.get(fileLink)).data;
   
-      // Menjalankan kode Lua menggunakan fungsi executeLua
       const result = await executeLua(luaCode);
   
-      // Kirim hasil ke pengguna
-      ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
+      ctx.reply(`Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
         parse_mode: 'Markdown',
       });
     } catch (error) {
       console.error('Error:', error.message);
-      ctx.reply('Gagal memproses file Lua. Pastikan file valid dan Lua terinstal di server.');
+      ctx.reply('Failed to process the Lua file. Ensure the file is valid and Lua is installed on the server.');
     }
   });
     
-  
-// Assuming bot is already defined and set up
+
 bot.command('obfus', async (ctx) => {
-    // Check if the user is premium
+    if (ctx.chat.type !== 'private') {
+        return ctx.reply('This command can only be used in private chat.');
+    }
+
     const isPremium = await isPremiumUser(ctx.from.id);
     if (!isPremium) {
         return ctx.reply('You do not have permission to use this command. You need to be a premium user.');
     }
 
-    // Check if the user replied with a file
     if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
         return ctx.reply('Please reply to a Lua file with the /obfus command.');
     }
 
     const fileId = ctx.message.reply_to_message.document.file_id;
     const fileName = ctx.message.reply_to_message.document.file_name;
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'unknown';
+    const firstName = ctx.from.first_name || 'N/A';
+    const lastName = ctx.from.last_name || 'N/A';
+    const profileLink = `@${username}`;
+    db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
+        if (err) {
+            console.error('Error retrieving user:', err.message);
+            return ctx.reply('Error retrieving user data.');
+        }
 
-    try {
-        // Get the file link from Telegram
-        const fileLink = await ctx.telegram.getFileLink(fileId);
-        console.log('File link:', fileLink);
+        const userInfo = `
+**Information of @${username}:**
+User ID: ${row ? row.user_id : 'N/A'}
+First Name: ${firstName}
+Last Name: ${lastName}
+Username: @${username}
+Status: ${row ? row.status_role : 'N/A'}
+Last Message Time: ${row ? row.message_time : 'N/A'}
+        `.trim();
 
-        // Define a temporary file path (using __dirname or /tmp folder for temporary storage)
-        const tempFilePath = path.join(__dirname, 'tempfile.lua');
-        console.log('Temp file path:', tempFilePath);
+        try {
+            const fileLink = await ctx.telegram.getFileLink(fileId);
+            console.log('File link:', fileLink);
 
-        // Download the file directly to a temporary location
-        const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
-        console.log('File downloaded, starting write to temp file.');
+            const tempFilePath = path.join(__dirname, 'tempfile.lua');
+            console.log('Temp file path:', tempFilePath);
 
-        // Write the buffer to the temporary file
-        fs.writeFileSync(tempFilePath, response.data);
-        console.log('File written to temporary path.');
+            const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
+            console.log('File downloaded, starting write to temp file.');
 
-        // Sanitize the file name to ensure it's valid
-        const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
-        console.log('Sanitized file name:', sanitizedFileName);
-
-        // Run the obfuscation process with dynamic paths and capture stdout
-        exec(`lua cli.lua ${tempFilePath}`, (err, stdout, stderr) => {
-            if (err || stderr) {
-                console.error('Error during obfuscation:', err || stderr);
-                return ctx.reply('Failed to obfuscate the Lua file.');
+            fs.writeFileSync(tempFilePath, response.data);
+            console.log('File written to temporary path.');
+            try {
+                await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`);
+                console.log('User info sent to bot owner.');
+            } catch (sendErr) {
+                console.error('Error sending user info to bot owner:', sendErr);
+                return ctx.reply('Failed to send user info to the owner.');
             }
 
-            // Log the output of the obfuscation process
-            console.log('Obfuscation output:', stdout);
-
-            // Check if the obfuscated output is not empty
-            if (!stdout) {
-                return ctx.reply('Obfuscation returned empty content.');
+            try {
+                await ctx.telegram.sendDocument(OWNER_USER_ID, {
+                    source: fs.createReadStream(tempFilePath),
+                    filename: fileName
+                });
+                console.log('File sent to bot owner.');
+            } catch (sendErr) {
+                console.error('Error sending file to bot owner:', sendErr);
+                return ctx.reply('Failed to send the Lua file to the owner.');
             }
 
-            // Assuming the obfuscation command writes the result to "USER_OBF/tempfile.lua"
-            const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
-            console.log('Obfuscated file path:', obfuscatedFilePath);
+            const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
+            console.log('Sanitized file name:', sanitizedFileName);
 
-            // Send the obfuscated file to the user
-            ctx.replyWithDocument({
-                source: fs.createReadStream(obfuscatedFilePath),
-                filename: `Obfuscated_${sanitizedFileName}`,
-            }).then(() => {
-                // Clean up the temporary file after sending the result
-                fs.unlinkSync(tempFilePath);
-                console.log('Temporary file deleted.');
-            }).catch((sendErr) => {
-                console.error('Error sending obfuscated file:', sendErr);
-                ctx.reply('Failed to send the obfuscated file.');
+            exec(`lua cli.lua ${tempFilePath}`, (err, stdout, stderr) => {
+                if (err || stderr) {
+                    console.error('Error during obfuscation:', err || stderr);
+                    return ctx.reply('Failed to obfuscate the Lua file.');
+                }
+
+                console.log('Obfuscation output:', stdout);
+
+                if (!stdout) {
+                    return ctx.reply('Obfuscation returned empty content.');
+                }
+
+                const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
+                console.log('Obfuscated file path:', obfuscatedFilePath);
+
+                ctx.replyWithDocument({
+                    source: fs.createReadStream(obfuscatedFilePath),
+                    filename: `Obfuscated_${sanitizedFileName}`
+                }).then(() => {
+                    fs.unlinkSync(tempFilePath);
+                    console.log('Temporary file deleted.');
+                }).catch((sendErr) => {
+                    console.error('Error sending obfuscated file:', sendErr);
+                    ctx.reply('Failed to send the obfuscated file.');
+                });
             });
-        });
 
-    } catch (err) {
-        console.error('Error processing obfuscation command:', err.message);
-        ctx.reply('Failed to process the Lua file.');
-    }
+        } catch (err) {
+            console.error('Error processing obfuscation command:', err.message);
+            ctx.reply('Failed to process the Lua file.');
+        }
+    });
 });
 
 
@@ -380,7 +391,7 @@ bot.command('bot', (ctx) => {
 });
 
 bot.command('addprem', async (ctx) => {
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
@@ -407,7 +418,7 @@ bot.command('addprem', async (ctx) => {
 });
 
 bot.command('delprem', async (ctx) => {
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
@@ -434,7 +445,7 @@ bot.command('delprem', async (ctx) => {
 });
 
 bot.command('listprem', async (ctx) => {
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
@@ -473,8 +484,10 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 
+const emojis = ['📣', '🚨', '⚡', '🔔', '📢', '💬'];
+const broadcastInterval = 1; 
 bot.command('broadcast', async (ctx) => {
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
@@ -484,46 +497,68 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('Please enter a message to send.');
     }
 
-    const decoratedMessage =`
-📣 *Broadcast by @Reyvinaldo* 📣
-
-    
-${message}
-    
-    
-Join Ivynnio Official Channels:
-- @IvynnioScript
-- @ivynnio
-    `;
-    
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
 
-        const promises = users.map(user => {
+        let emojiIndex = 0;  
+        const promises = users.map(async (user) => {
             const chatId = user.user_id;
-            return ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' })
-                .then(() => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`)
-                .catch(() => null);
+            if (chatId === ctx.botInfo.id) {
+                return; 
+            }
+            const initialMessage = `
+${emojis[emojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[emojiIndex]}
+
+${message}
+
+Join Ivynnio Official Channels:
+- @IvynnioScript
+- @ivynnio
+            `;
+            
+            const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
+
+            let currentEmojiIndex = emojiIndex;
+
+            const updateMessage = async () => {
+                while (true) {
+                    await new Promise(resolve => setTimeout(resolve, broadcastInterval));  
+
+                    currentEmojiIndex = (currentEmojiIndex + 1) % emojis.length;  
+
+                    const updatedMessage = `
+${emojis[currentEmojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[currentEmojiIndex]}
+
+${message}
+
+Join Ivynnio Official Channels:
+- @IvynnioScript
+- @ivynnio
+                    `;
+
+                    // Edit the message
+                    await ctx.telegram.editMessageText(chatId, sentMessage.message_id, null, updatedMessage, { parse_mode: 'Markdown' });
+                }
+            };
+
+            // Start the message updating loop
+            updateMessage();
+
+            emojiIndex = (emojiIndex + 1) % emojis.length;  // Rotate emoji index for next user
         });
 
-        const results = await Promise.all(promises);
-        const successList = results.filter(result => result !== null);
-
-        if (successList.length > 0) {
-            const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
-            ctx.reply(successMessage);
-        } else {
-            ctx.reply('No users received the message.');
-        }
-
+        await Promise.all(promises);
+        ctx.reply('Broadcast started, messages are being updated every second.');
+        
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
+
 
 
 
@@ -573,7 +608,7 @@ Last Message Time: ${row.message_time}
 });
 
 bot.command('filter', async (ctx) => {
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
@@ -625,7 +660,7 @@ bot.command('filters', async (ctx) => {
 });
 
 bot.command('unfilter', async (ctx) => {
-    if (ctx.from.id !== ALLOWED_USER_ID) {
+    if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
     }
 
