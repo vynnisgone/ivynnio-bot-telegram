@@ -216,7 +216,7 @@ const reportLuaCode = async (fileId, ctx) => {
 };
 
 // Telegram Bot Command
-bot.command('runlua', async (ctx) => {
+bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
     if (!replyMessage || !replyMessage.document) {
@@ -622,6 +622,19 @@ Join Ivynnio Official Channels:
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
+
+
+bot.command('start', async (ctx) => {
+    const username = ctx.from.username || 'N/A';
+    const welcomeMessage = `
+Hi @${username}!
+To see the list of available commands type
+/command. 
+Use the appropriate command to access the bot's features.
+    `;
+    ctx.reply(welcomeMessage);
+});
+
 
 
 bot.command('check', async (ctx) => {
