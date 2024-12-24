@@ -544,26 +544,47 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('Please enter a message to send.');
     }
 
-    // Broadcast sending logic with rotating emojis
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
 
-        let emojiIndex = 0;  // Initialize emoji index
-        const successList = [];  // Array to store successful users
+        let emojiIndex = 0; // Initialize emoji index
+        const activeMessages = {}; // Track active messages by user
+        const successList = []; // Track users who successfully received the message
 
-        const promises = users.map(async (user) => {
-            // Exclude bot user IDs
-            if (user.user_id === bot.botInfo.id) {
-                return;  // Skip sending messages to the bot itself
+        // Start global rotation for all messages
+        setInterval(async () => {
+            emojiIndex = (emojiIndex + 1) % emojis.length;
+
+            // Update all active messages
+            for (const [chatId, messageId] of Object.entries(activeMessages)) {
+                const updatedMessage = `
+${emojis[emojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[emojiIndex]}
+
+${message}
+
+Join Ivynnio Official Channels:
+- @IvynnioScript
+- @ivynnio
+                `;
+
+                try {
+                    await ctx.telegram.editMessageText(chatId, messageId, null, updatedMessage, { parse_mode: 'Markdown' });
+                } catch (err) {
+                    console.error(`Failed to edit message for user ${chatId}:`, err.message);
+                }
             }
+        }, 500); // Rotate emojis every 1 second
+
+        // Send initial messages to all users
+        const promises = users.map(async (user) => {
+            if (user.user_id === bot.botInfo.id) return; // Skip bot ID
 
             const chatId = user.user_id;
 
-            // Create the initial decorated message
-            const decoratedMessage = `
+            const initialMessage = `
 ${emojis[emojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[emojiIndex]}
 
 ${message}
@@ -574,54 +595,35 @@ Join Ivynnio Official Channels:
             `;
 
             try {
-                // Send the initial message
-                const sentMessage = await ctx.telegram.sendMessage(chatId, decoratedMessage, { parse_mode: 'Markdown' });
+                const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
 
-                // Edit the message every second with a rotating emoji
-                let currentEmojiIndex = emojiIndex;
-                for (let i = 0; i < 10; i++) {  // Edit the message 10 times (or more, adjust as needed)
-                    await new Promise(resolve => setTimeout(resolve, 1000));  // Wait for 1 second
-                    currentEmojiIndex = (currentEmojiIndex + 1) % emojis.length;
+                // Store the sent message ID for global editing
+                activeMessages[chatId] = sentMessage.message_id;
 
-                    const updatedMessage = `
-${emojis[currentEmojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[currentEmojiIndex]}
-
-${message}
-
-Join Ivynnio Official Channels:
-- @IvynnioScript
-- @ivynnio
-                    `;
-
-                    // Edit the message with the new emoji
-                    await ctx.telegram.editMessageText(chatId, sentMessage.message_id, null, updatedMessage, { parse_mode: 'Markdown' });
-                }
-
-                // Add to success list if message sent successfully
+                // Add user to success list
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
-                console.error(`Failed to send to ${user.user_id}:`, err.message);
-                // Failed attempts are ignored, so no need to do anything here
+                console.error(`Failed to send to ${chatId}:`, err.message);
             }
-
-            emojiIndex = (emojiIndex + 1) % emojis.length;  // Rotate emoji index for next user
         });
 
         await Promise.all(promises);
 
-        // Send a message listing all successfully sent users
+        // Send success list to the broadcaster
         if (successList.length > 0) {
-            const successMessage = `Message successfully sent to:\n\n` + successList.join('\n');
+            const successMessage = `Message successfully sent to the following users:\n\n` + successList.join('\n');
             ctx.reply(successMessage);
         } else {
             ctx.reply('No users received the message.');
         }
-        
+
+        ctx.reply('Broadcast initiated. Messages are being sent and will be continuously updated.');
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
         ctx.reply(`Failed to send message: ${err.message}`);
     }
 });
+
 
 
 bot.command('start', async (ctx) => {
@@ -636,6 +638,7 @@ Use the appropriate command to access the bot's features.
 });
 
 
+const emojiss = ['📣', '🚨', '⚡', '🔔', '📢', '💬'];
 
 bot.command('check', async (ctx) => {
     const user = ctx.from;
@@ -654,25 +657,31 @@ bot.command('check', async (ctx) => {
             }
 
             const userInfo = `
-**Information of @${row.username || 'N/A'}:**
-User ID: ${row.user_id}
-First Name: ${row.first_name}
-Last Name: ${row.last_name}
-Username: @${row.username || 'N/A'}
-Status: ${row.status_role}
-Last Message Time: ${row.message_time}
+
             `.trim();
 
             try {
                 const photos = await ctx.telegram.getUserProfilePhotos(user.id);
+                const initialMessage = {
+                    text: userInfo,
+                    options: { parse_mode: 'Markdown' }
+                };
+
+                // Handle profile photo if available
                 if (photos.total_count > 0) {
                     const profilePhoto = photos.photos[0][0].file_id;
-                    await ctx.replyWithPhoto(profilePhoto, {
+                    const sentMessage = await ctx.replyWithPhoto(profilePhoto, {
                         caption: userInfo,
                         parse_mode: 'Markdown'
                     });
+
+                    // Start emoji rotation for the message with photo
+                    startEmojiRotation(ctx, sentMessage.chat.id, sentMessage.message_id, row, userInfo, true);
                 } else {
-                    await ctx.replyWithMarkdown(userInfo);
+                    const sentMessage = await ctx.replyWithMarkdown(userInfo);
+
+                    // Start emoji rotation for the message without photo
+                    startEmojiRotation(ctx, sentMessage.chat.id, sentMessage.message_id, row, userInfo, false);
                 }
             } catch (err) {
                 console.error('Error fetching profile photo:', err.message);
@@ -681,6 +690,41 @@ Last Message Time: ${row.message_time}
         }
     );
 });
+
+// Function to handle emoji rotation
+function startEmojiRotation(ctx, chatId, messageId, row, userInfo, hasPhoto) {
+    let emojiIndex = 0;
+
+    // Use a closure to keep 'row' in scope
+    setInterval(async () => {
+        emojiIndex = (emojiIndex + 1) % emojiss.length;
+
+        const updatedMessage = `
+${emojiss[emojiIndex]} **Information of @${row.username || 'N/A'}:** ${emojiss[emojiIndex]}
+${emojiss[emojiIndex]} User ID: ${row.user_id}
+${emojiss[emojiIndex]} First Name: ${row.first_name}
+${emojiss[emojiIndex]} Last Name: ${row.last_name}
+${emojiss[emojiIndex]} Username: @${row.username || 'N/A'}
+${emojiss[emojiIndex]} Status: ${row.status_role}
+${emojiss[emojiIndex]} Last Message Time: ${row.message_time}
+${userInfo}
+        `.trim();
+
+        try {
+            if (hasPhoto) {
+                // Edit photo caption
+                await ctx.telegram.editMessageCaption(chatId, messageId, null, updatedMessage, { parse_mode: 'Markdown' });
+            } else {
+                // Edit message text
+                await ctx.telegram.editMessageText(chatId, messageId, null, updatedMessage, { parse_mode: 'Markdown' });
+            }
+        } catch (err) {
+            console.error('Error editing message during emoji rotation:', err.message);
+        }
+    }, 500); // Rotate emojis every second
+}
+
+
 
 bot.command('filter', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
