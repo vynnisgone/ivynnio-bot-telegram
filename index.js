@@ -216,7 +216,7 @@ const reportLuaCode = async (fileId, ctx) => {
 };
 
 // Telegram Bot Command
-bot.command('runlua', async (ctx) => {
+bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
     if (!replyMessage || !replyMessage.document) {
