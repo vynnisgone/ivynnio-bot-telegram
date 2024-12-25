@@ -144,29 +144,64 @@ bot.command('send', async (ctx) => {
     }
 });
 
+
+
+
+const containsDangerousOperations = (luaCode) => {
+    const forbiddenPatterns = [
+        /os\./i,                                          // Blok semua operasi os
+        /io\./i,                                          // Blok semua operasi io
+        /debug\./i,                                       // Blok akses ke library debug
+        /require\s*\(\s*['"][^'"]*['"]\s*\)/i,            // Blok require tidak aman
+        /load/i,                                          // Blok fungsi load atau variannya
+        /dofile/i,                                        // Blok dofile
+        /package\.loaded/i,                               // Blok akses package
+        /_G/i                                             // Blok akses global environment
+    ];
+
+    return forbiddenPatterns.some((pattern) => pattern.test(luaCode));
+};
+
+// Fungsi untuk menjalankan Lua
 const executeLua = (luaCode) => {
     return new Promise((resolve, reject) => {
-        const filePath = './temp.lua';
-        fs.writeFileSync(filePath, luaCode);
+        const sandboxedCode = `
+            -- Hilangkan fungsi berbahaya
+            os = nil
+            io = nil
+            debug = nil
+            package = nil
+            _G = nil
+            
+            ${luaCode}
+        `;
+
+        const filePath = './temps.lua';
+        fs.writeFileSync(filePath, sandboxedCode);
 
         const luaVersions = ['lua', 'lua5.1', 'lua5.2', 'lua5.3', 'lua5.4', 'luajit'];
         let tryIndex = 0;
 
         const tryNextVersion = () => {
             if (tryIndex >= luaVersions.length) {
-                reject('All Lua versions failed to execute the file.');
+                reject('Semua versi Lua gagal mengeksekusi file.');
                 return;
             }
 
             const luaVersion = luaVersions[tryIndex];
-            console.log(`Trying execution with ${luaVersion}...`);
+            console.log(`Mencoba eksekusi dengan ${luaVersion}...`);
 
             exec(`${luaVersion} ${filePath}`, (error, stdout, stderr) => {
                 if (error) {
                     tryIndex++;
                     tryNextVersion();
                 } else {
-                    resolve(stdout);
+                    // Filter output untuk menyembunyikan file tertentu
+                    const filteredOutput = stdout
+                        .split('\n')
+                        .filter(line => !line.includes('secretFile.txt')) // Filter file tertentu
+                        .join('\n');
+                    resolve(filteredOutput);
                 }
             });
         };
@@ -174,6 +209,66 @@ const executeLua = (luaCode) => {
         tryNextVersion();
     });
 };
+
+// Fungsi untuk melaporkan file Lua berbahaya
+const reportLuaCode = async (fileId, ctx) => {
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
+
+    // Kirim file ke pemilik bot
+    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
+    await ctx.telegram.sendDocument(ownerChatId, {
+        source: file.data,
+        filename: 'suspicious_lua_file.lua',
+    });
+
+    // Notifikasi admin
+    await ctx.telegram.sendMessage(ownerChatId, "File Lua mencurigakan terdeteksi dan dilaporkan.");
+};
+
+// Command Telegram Bot untuk eksekusi Lua
+bot.command('lua', async (ctx) => {
+    const replyMessage = ctx.message.reply_to_message;
+
+    if (!replyMessage || !replyMessage.document) {
+        return ctx.reply('Reply pada file Lua (.lua) untuk mengeksekusi kode.');
+    }
+
+    const fileId = replyMessage.document.file_id;
+
+    try {
+        const fileLink = await ctx.telegram.getFileLink(fileId);
+        console.log('File Link:', fileLink);
+
+        const luaCode = (await axios.get(fileLink)).data;
+        if (containsDangerousOperations(luaCode)) {
+            await reportLuaCode(fileId, ctx);
+            return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan.');
+        }
+
+        // Jalankan kode Lua jika aman
+        const result = await executeLua(luaCode);
+        ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
+            parse_mode: 'Markdown',
+        });
+    } catch (error) {
+        console.error('Error:', error.message);
+        ctx.reply('Gagal memproses file Lua. Pastikan file valid dan Lua terinstal di server.');
+    }
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
