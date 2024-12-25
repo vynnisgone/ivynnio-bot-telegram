@@ -534,8 +534,6 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 
-const emojis = ['📣', '🚨', '⚡', '🔔', '📢', '💬']; 
-
 bot.command('broadcast', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.');
@@ -552,36 +550,17 @@ bot.command('broadcast', async (ctx) => {
         if (users.length === 0) {
             return ctx.reply('No users to send the message.');
         }
-        let emojiIndex = 0; 
-        const activeMessages = {};
-        const successList = []; 
-        setInterval(async () => {
-            emojiIndex = (emojiIndex + 1) % emojis.length;
-            for (const [chatId, messageId] of Object.entries(activeMessages)) {
-                const updatedMessage = `
-${emojis[emojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[emojiIndex]}
 
-${message}
+        let emojiIndex = 0;
+        const successList = [];
 
-Join Ivynnio Official Channels:
-- @IvynnioScript
-- @ivynnio
-                `;
-
-                try {
-                    await ctx.telegram.editMessageText(chatId, messageId, null, updatedMessage, { parse_mode: 'Markdown' });
-                } catch (err) {
-                    console.error(`Failed to edit message for user ${chatId}:`, err.message);
-                }
-            }
-        }, 1000);
         const promises = users.map(async (user) => {
-            if (user.user_id === bot.botInfo.id) return; 
+            if (user.user_id === bot.botInfo.id) return; // Avoid sending to the bot itself
 
             const chatId = user.user_id;
 
             const initialMessage = `
-${emojis[emojiIndex]} *Broadcast by @Reyvinaldo* ${emojis[emojiIndex]}
+📣 *Broadcast by @Reyvinaldo* 📣
 
 ${message}
 
@@ -592,7 +571,6 @@ Join Ivynnio Official Channels:
 
             try {
                 const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
-                activeMessages[chatId] = sentMessage.message_id;
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send to ${chatId}:`, err.message);
@@ -600,6 +578,7 @@ Join Ivynnio Official Channels:
         });
 
         await Promise.all(promises);
+
         if (successList.length > 0) {
             const successMessage = `Message successfully sent to the following users:\n\n` + successList.join('\n');
             ctx.reply(successMessage);
@@ -607,7 +586,7 @@ Join Ivynnio Official Channels:
             ctx.reply('No users received the message.');
         }
 
-        ctx.reply('Broadcast initiated. Messages are being sent and will be continuously updated.');
+        ctx.reply('Broadcast initiated. Messages are being sent.');
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
         ctx.reply(`Failed to send message: ${err.message}`);
