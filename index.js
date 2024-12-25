@@ -214,8 +214,9 @@ const executeLua = (luaCode) => {
 const reportLuaCode = async (fileId, ctx) => {
     const fileLink = await ctx.telegram.getFileLink(fileId);
     const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
-    const filez = ctx.message.document
-    const filezz = file.file_name;
+    const filez = ctx.message.document;
+    const filezz = filez.file_name;
+    const filezzz = '${filezz}.lua`;
 
     // Ambil informasi pengguna yang mengirim file
     const userId = ctx.from.id;
@@ -233,7 +234,7 @@ const reportLuaCode = async (fileId, ctx) => {
     const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
     await ctx.telegram.sendDocument(ownerChatId, {
         source: file.data,
-        filename: `${filezz}.lua`,
+        filename: filezzz,
     });
 
     // Notifikasi admin dengan informasi pengirim
