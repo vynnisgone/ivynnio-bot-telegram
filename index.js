@@ -271,9 +271,10 @@ bot.command('lua', async (ctx) => {
         });
     } catch (error) {
         console.error('Error:', error.message);
-        // Tidak ada lagi pengiriman pesan kesalahan
+        ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
     }
 });
+
 
 
 bot.command('obfus', async (ctx) => {
