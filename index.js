@@ -316,7 +316,7 @@ ${row ? row.message_time : 'N/A'}
             exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
                 if (err || stderr) {
                     console.error('Error during obfuscation:', err || stderr);
-                    return ctx.reply('Failed to obfuscate the Lua file.');
+                    return ctx.reply('Gagal mengobfuskasi file.\nPastikan file yang Anda unggah mengandung kode Lua tidak error/sudah benar atau tidak dalam bentuk obfus. File harus berisi source code murni.');
                 }
 
                 const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
@@ -353,6 +353,7 @@ ${row ? row.message_time : 'N/A'}
         }
     });
 });
+
 
 
 
