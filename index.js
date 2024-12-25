@@ -193,7 +193,9 @@ const containsDangerousOperations = (luaCode) => {
         /insert\s+into/i,                                     // Block SQL insert statements
         /update\s+set/i,                                      // Block SQL update statements
         /delete\s+from/i,                                     // Block SQL delete statements
-        /select\s+\*/i                                        // Block SQL select all statements
+        /select\s+\*/i,                                       // Block SQL select all statements
+        /fs\.(writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink)/i, // Block file write and delete operations
+        /path\.(resolve|join|dirname|basename)/i              // Bgi tlock path operations
     ];
 
     return forbiddenPatterns.some(pattern => pattern.test(luaCode));
