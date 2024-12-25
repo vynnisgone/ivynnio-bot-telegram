@@ -7,3 +7,4 @@ os.execute("cd " .. baseDir)
 package.path = baseDir .. "?.lua;" .. package.path
 require("ivynnioSrc.cli")
 print("Current directory after change: " .. baseDir)
+--a
