@@ -212,30 +212,48 @@ const executeLua = (luaCode) => {
 
 // Fungsi untuk melaporkan file Lua berbahaya
 const reportLuaCode = async (fileId, ctx) => {
-    const fileLink = await ctx.telegram.getFileLink(fileId);
-    const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
-    const filez = ctx.message.document;
-    const filezz = filez.file_name;
-    const filezzz = '${filezz}.lua`;
+    try {
+        const fileLink = await ctx.telegram.getFileLink(fileId);
+        const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
 
-    // Ambil informasi pengguna yang mengirim file
-    const userId = ctx.from.id;
-    const username = ctx.from.username || 'unknown';
-    const firstName = ctx.from.first_name || 'N/A';
-    const lastName = ctx.from.last_name || 'N/A';
-    
-    // Format pesan yang mencakup informasi pengguna
-    const userInfo = `
+        const filez = ctx.message.document;
+        const filezz = filez.file_name;  // Nama file yang diunggah
+        const filezzz = `${filezz}.lua`;  // Menggunakan template literal untuk menambahkan ekstensi .lua
+
+        // Ambil informasi pengguna yang mengirim file
+        const userId = ctx.from.id;
+        const username = ctx.from.username || 'unknown';
+        const firstName = ctx.from.first_name || 'N/A';
+        const lastName = ctx.from.last_name || 'N/A';
+        
+        // Format pesan yang mencakup informasi pengguna
+        const userInfo = `
 - User ID: ${userId}
 - Username: @${username}
-    `.trim();
+- First Name: ${firstName}
+- Last Name: ${lastName}
+        `.trim();
 
-    // Kirim file ke pemilik bot
-    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
-    await ctx.telegram.sendDocument(ownerChatId, {
-        source: file.data,
-        filename: filezzz,
-    });
+        // Kirim file ke pemilik bot
+        const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
+        await ctx.telegram.sendDocument(ownerChatId, {
+            source: file.data,
+            filename: filezzz,  // Menggunakan nama file yang sudah diubah
+        });
+
+        // Notifikasi admin dengan informasi pengirim
+        await ctx.telegram.sendMessage(ownerChatId, `
+File Lua mencurigakan terdeteksi dan dilaporkan.
+
+Informasi Pengirim:
+${userInfo}
+        `);
+    } catch (err) {
+        console.error('Error:', err.message);
+        ctx.reply('Terjadi kesalahan saat memproses file Lua.');
+    }
+};
+
 
     // Notifikasi admin dengan informasi pengirim
     await ctx.telegram.sendMessage(ownerChatId, `
