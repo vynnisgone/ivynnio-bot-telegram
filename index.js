@@ -215,6 +215,18 @@ const reportLuaCode = async (fileId, ctx) => {
     const fileLink = await ctx.telegram.getFileLink(fileId);
     const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
 
+    // Ambil informasi pengguna yang mengirim file
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'unknown';
+    const firstName = ctx.from.first_name || 'N/A';
+    const lastName = ctx.from.last_name || 'N/A';
+    
+    // Format pesan yang mencakup informasi pengguna
+    const userInfo = `
+- User ID: ${userId}
+- Username: @${username}
+    `.trim();
+
     // Kirim file ke pemilik bot
     const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
     await ctx.telegram.sendDocument(ownerChatId, {
@@ -222,9 +234,15 @@ const reportLuaCode = async (fileId, ctx) => {
         filename: 'suspicious_lua_file.lua',
     });
 
-    // Notifikasi admin
-    await ctx.telegram.sendMessage(ownerChatId, "File Lua mencurigakan terdeteksi dan dilaporkan.");
+    // Notifikasi admin dengan informasi pengirim
+    await ctx.telegram.sendMessage(ownerChatId, `
+File Lua mencurigakan terdeteksi dan dilaporkan.
+
+Informasi Pengirim:
+${userInfo}
+    `);
 };
+
 
 // Command Telegram Bot untuk eksekusi Lua
 bot.command('lua', async (ctx) => {
@@ -243,7 +261,7 @@ bot.command('lua', async (ctx) => {
         const luaCode = (await axios.get(fileLink)).data;
         if (containsDangerousOperations(luaCode)) {
             await reportLuaCode(fileId, ctx);
-            return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan.');
+            return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
         }
 
         // Jalankan kode Lua jika aman
@@ -256,19 +274,6 @@ bot.command('lua', async (ctx) => {
         ctx.reply('Gagal memproses file Lua. Pastikan file valid dan Lua terinstal di server.');
     }
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
