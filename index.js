@@ -271,9 +271,10 @@ bot.command('lua', async (ctx) => {
         });
     } catch (error) {
         console.error('Error:', error.message);
-        ctx.reply('Gagal memproses file Lua. Pastikan file valid dan Lua terinstal di server.');
+        // Tidak ada lagi pengiriman pesan kesalahan
     }
 });
+
 
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
