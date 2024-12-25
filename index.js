@@ -298,13 +298,8 @@ bot.command('obfus', async (ctx) => {
         }
 
         const userInfo = `
-**Information of @${username}:**
 User ID: ${row ? row.user_id : 'N/A'}
-First Name: ${firstName}
-Last Name: ${lastName}
-Username: @${username}
-Status: ${row ? row.status_role : 'N/A'}
-Last Message Time: ${row ? row.message_time : 'N/A'}
+${row ? row.message_time : 'N/A'}
         `.trim();
 
         try {
