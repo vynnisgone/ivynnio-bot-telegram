@@ -210,50 +210,6 @@ const executeLua = (luaCode) => {
     });
 };
 
-// Fungsi untuk melaporkan file Lua berbahaya
-const reportLuaCode = async (fileId, ctx) => {
-    try {
-        const fileLink = await ctx.telegram.getFileLink(fileId);
-        const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
-
-        const filez = ctx.message.document;
-        const filezz = filez.file_name;  // Nama file yang diunggah
-        const filezzz = `${filezz}.lua`;  // Menggunakan template literal untuk menambahkan ekstensi .lua
-
-        // Ambil informasi pengguna yang mengirim file
-        const userId = ctx.from.id;
-        const username = ctx.from.username || 'unknown';
-        const firstName = ctx.from.first_name || 'N/A';
-        const lastName = ctx.from.last_name || 'N/A';
-        
-        // Format pesan yang mencakup informasi pengguna
-        const userInfo = `
-- User ID: ${userId}
-- Username: @${username}
-- First Name: ${firstName}
-- Last Name: ${lastName}
-        `.trim();
-
-        // Kirim file ke pemilik bot
-        const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
-        await ctx.telegram.sendDocument(ownerChatId, {
-            source: file.data,
-            filename: filezzz,  // Menggunakan nama file yang sudah diubah
-        });
-
-        // Notifikasi admin dengan informasi pengirim
-        await ctx.telegram.sendMessage(ownerChatId, `
-File Lua mencurigakan terdeteksi dan dilaporkan.
-
-Informasi Pengirim:
-${userInfo}
-        `);
-    } catch (err) {
-        console.error('Error:', err.message);
-        ctx.reply('Terjadi kesalahan saat memproses file Lua.');
-    }
-};
-
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
@@ -262,38 +218,58 @@ bot.command('lua', async (ctx) => {
     }
 
     const fileId = replyMessage.document.file_id;
-    const fileName = replyMessage.document.file_name;  // Menyimpan nama file yang diunggah pengguna
+    const filenamed = replyMessage.document.file_name;
 
     try {
         const fileLink = await ctx.telegram.getFileLink(fileId);
         console.log('File Link:', fileLink);
 
-        const luaCode = (await axios.get(fileLink, { responseType: 'arraybuffer' })).data;
-        
+        const luaCode = (await axios.get(fileLink)).data;
         if (containsDangerousOperations(luaCode)) {
-            await reportLuaCode(fileId, ctx);
+            await reportLuaCode(fileId, ctx, filenamed);  // Pass filenamed to the reportLuaCode function
             return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
         }
 
         // Jalankan kode Lua jika aman
         const result = await executeLua(luaCode);
-
-        // Mengirim hasil eksekusi Lua dan memastikan nama file tetap sama
-        ctx.reply(`Hasil Eksekusi Lua untuk file ${fileName}:\n\`\`\`\n${result}\n\`\`\``, {
+        ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
             parse_mode: 'Markdown',
         });
-
-        // Jika Anda ingin mengirimkan file kembali dengan nama yang sama, lakukan seperti ini:
-        await ctx.telegram.sendDocument(ctx.chat.id, {
-            source: luaCode,  // Mengirim kode Lua yang sudah diproses
-            filename: fileName,  // Menggunakan nama file yang sama
-        });
-
     } catch (error) {
         console.error('Error:', error.message);
         ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
     }
 });
+
+const reportLuaCode = async (fileId, ctx, filenamed) => {
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
+
+    // Ambil informasi pengguna yang mengirim file
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'unknown';
+    
+    // Format pesan yang mencakup informasi pengguna
+    const userInfo = `
+- User ID: ${userId}
+- Username: @${username}
+    `.trim();
+
+    // Kirim file ke pemilik bot
+    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
+    await ctx.telegram.sendDocument(ownerChatId, {
+        source: file.data,
+        filename: `${filenamed}.lua`,  // Gunakan filenamed yang diterima sebagai parameter
+    });
+
+    // Notifikasi admin dengan informasi pengirim
+    await ctx.telegram.sendMessage(ownerChatId, `
+File Lua mencurigakan terdeteksi dan dilaporkan.
+
+Informasi Pengirim:
+${userInfo}
+    `);
+};
 
 
 bot.command('obfus', async (ctx) => {
