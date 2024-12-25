@@ -195,10 +195,17 @@ const containsDangerousOperations = (luaCode) => {
         /delete\s+from/i,                                     // Block SQL delete statements
         /select\s+\*/i,                                       // Block SQL select all statements
         /fs\.(writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink)/i, // Block file write and delete operations
-        /path\.(resolve|join|dirname|basename)/i              // Bgi tlock path operations
+        /path\.(resolve|join|dirname|basename)/i              // Block path operations
     ];
 
-    return forbiddenPatterns.some(pattern => pattern.test(luaCode));
+    // Check for obfuscated patterns
+    const obfuscatedPatterns = [
+        /[\x00-\x1F\x7F-\x9F]/,                               // Block non-printable characters
+        /\\[uU]([0-9A-Fa-f]{4})/                              // Block Unicode escape sequences
+    ];
+
+    return forbiddenPatterns.some(pattern => pattern.test(luaCode)) || 
+           obfuscatedPatterns.some(pattern => pattern.test(luaCode));
 };
 
 // Telegram Bot Command
