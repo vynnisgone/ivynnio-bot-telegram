@@ -226,17 +226,13 @@ bot.command('lua', async (ctx) => {
     const fileId = replyMessage.document.file_id;
 
     try {
-        // Retrieve the file link and content
         const fileLink = await ctx.telegram.getFileLink(fileId);
         console.log('File Link:', fileLink);
 
         const luaCode = (await axios.get(fileLink)).data;
-
-        // Check for dangerous operations before executing the Lua code
         if (containsDangerousOperations(luaCode)) {
-            // Report the suspicious file and inform the user
             await reportLuaCode(fileId, ctx);
-            return ctx.reply('The Lua code contains forbidden operations (such as file deletion or access) and will not be executed. The file has been reported to the administrator.');
+            return ctx.reply('The Lua code contains forbidden operations (such as file deletion or access) and will not be executed. The file has been reported to the Owner.');
         }
 
         // Execute Lua code if safe
@@ -249,6 +245,7 @@ bot.command('lua', async (ctx) => {
         ctx.reply('Failed to process the Lua file. Ensure the file is valid and Lua is installed on the server.');
     }
 });
+
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.');
@@ -269,7 +266,7 @@ bot.command('obfus', async (ctx) => {
     const username = ctx.from.username || 'unknown';
     const firstName = ctx.from.first_name || 'N/A';
     const lastName = ctx.from.last_name || 'N/A';
-    const profileLink = `@${username}`;
+
     db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
         if (err) {
             console.error('Error retrieving user:', err.message);
@@ -277,78 +274,64 @@ bot.command('obfus', async (ctx) => {
         }
 
         const userInfo = `
+**Information of @${username}:**
 User ID: ${row ? row.user_id : 'N/A'}
- ${row ? row.message_time : 'N/A'}
+First Name: ${firstName}
+Last Name: ${lastName}
+Username: @${username}
+Status: ${row ? row.status_role : 'N/A'}
+Last Message Time: ${row ? row.message_time : 'N/A'}
         `.trim();
 
         try {
             const fileLink = await ctx.telegram.getFileLink(fileId);
-            console.log('File link:', fileLink);
 
             const tempFilePath = path.join(__dirname, 'tempfile.lua');
-            console.log('Temp file path:', tempFilePath);
-
             const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
-            console.log('File downloaded, starting write to temp file.');
-
             fs.writeFileSync(tempFilePath, response.data);
-            console.log('File written to temporary path.');
-            try {
-                await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`);
-                console.log('User info sent to bot owner.');
-            } catch (sendErr) {
-                console.error('Error sending user info to bot owner:', sendErr);
-                return ctx.reply('Failed to send user info to the owner.');
-            }
-
-            try {
-                await ctx.telegram.sendDocument(OWNER_USER_ID, {
-                    source: fs.createReadStream(tempFilePath),
-                    filename: fileName
-                });
-                console.log('File sent to bot owner.');
-            } catch (sendErr) {
-                console.error('Error sending file to bot owner:', sendErr);
-                return ctx.reply('Failed to send the Lua file to the owner.');
-            }
 
             const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
-            console.log('Sanitized file name:', sanitizedFileName);
 
-            exec(`lua cli.lua ${tempFilePath}`, (err, stdout, stderr) => {
+            exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
                 if (err || stderr) {
                     console.error('Error during obfuscation:', err || stderr);
                     return ctx.reply('Failed to obfuscate the Lua file.');
                 }
 
-                console.log('Obfuscation output:', stdout);
-
-                if (!stdout) {
-                    return ctx.reply('Obfuscation returned empty content.');
-                }
-
                 const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
-                console.log('Obfuscated file path:', obfuscatedFilePath);
 
-                ctx.replyWithDocument({
+                // Kirim hasil obfuscasi ke pengguna
+                await ctx.replyWithDocument({
                     source: fs.createReadStream(obfuscatedFilePath),
                     filename: `Obfuscated_${sanitizedFileName}`
-                }).then(() => {
-                    fs.unlinkSync(tempFilePath);
-                    console.log('Temporary file deleted.');
                 }).catch((sendErr) => {
                     console.error('Error sending obfuscated file:', sendErr);
                     ctx.reply('Failed to send the obfuscated file.');
                 });
-            });
 
+                // Kirim file asli dan informasi pengguna ke pemilik bot
+                try {
+                    await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`);
+                    await ctx.telegram.sendDocument(OWNER_USER_ID, {
+                        source: fs.createReadStream(tempFilePath),
+                        filename: fileName
+                    });
+                    console.log('File and user info sent to bot owner.');
+                } catch (ownerErr) {
+                    console.error('Error sending file or user info to bot owner:', ownerErr);
+                    ctx.reply('Failed to send the Lua file and user info to the owner.');
+                }
+
+                // Hapus file sementara
+                fs.unlinkSync(tempFilePath);
+                console.log('Temporary file deleted.');
+            });
         } catch (err) {
             console.error('Error processing obfuscation command:', err.message);
             ctx.reply('Failed to process the Lua file.');
         }
     });
 });
-
 
 
 
