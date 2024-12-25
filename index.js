@@ -254,9 +254,6 @@ ${userInfo}
     }
 };
 
-
-
-// Command Telegram Bot untuk eksekusi Lua
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
@@ -265,12 +262,14 @@ bot.command('lua', async (ctx) => {
     }
 
     const fileId = replyMessage.document.file_id;
+    const fileName = replyMessage.document.file_name;  // Menyimpan nama file yang diunggah pengguna
 
     try {
         const fileLink = await ctx.telegram.getFileLink(fileId);
         console.log('File Link:', fileLink);
 
-        const luaCode = (await axios.get(fileLink)).data;
+        const luaCode = (await axios.get(fileLink, { responseType: 'arraybuffer' })).data;
+        
         if (containsDangerousOperations(luaCode)) {
             await reportLuaCode(fileId, ctx);
             return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
@@ -278,15 +277,23 @@ bot.command('lua', async (ctx) => {
 
         // Jalankan kode Lua jika aman
         const result = await executeLua(luaCode);
-        ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
+
+        // Mengirim hasil eksekusi Lua dan memastikan nama file tetap sama
+        ctx.reply(`Hasil Eksekusi Lua untuk file ${fileName}:\n\`\`\`\n${result}\n\`\`\``, {
             parse_mode: 'Markdown',
         });
+
+        // Jika Anda ingin mengirimkan file kembali dengan nama yang sama, lakukan seperti ini:
+        await ctx.telegram.sendDocument(ctx.chat.id, {
+            source: luaCode,  // Mengirim kode Lua yang sudah diproses
+            filename: fileName,  // Menggunakan nama file yang sama
+        });
+
     } catch (error) {
         console.error('Error:', error.message);
         ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
     }
 });
-
 
 
 bot.command('obfus', async (ctx) => {
