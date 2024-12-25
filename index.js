@@ -255,15 +255,6 @@ ${userInfo}
 };
 
 
-    // Notifikasi admin dengan informasi pengirim
-    await ctx.telegram.sendMessage(ownerChatId, `
-File Lua mencurigakan terdeteksi dan dilaporkan.
-
-Informasi Pengirim:
-${userInfo}
-    `);
-};
-
 
 // Command Telegram Bot untuk eksekusi Lua
 bot.command('lua', async (ctx) => {
