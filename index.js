@@ -371,8 +371,9 @@ bot.command('usercommands', (ctx) => {
 User Commands:
 - /start
 - /check
-- /filters
+- /lua
 - /bot
+- /filters
 - /command
     `;
     ctx.reply(commandList);
