@@ -272,14 +272,6 @@ const isOwner = (ctx) => {
     return ctx.from.id === OWNER_USER_ID;
 };
 
-const getBannedUsers = () => {
-    if (fs.existsSync(DATABASE_FILE)) {
-        return JSON.parse(fs.readFileSync(DATABASE_FILE));
-    } else {
-        return [];
-    }
-};
-
 // Fungsi untuk menyimpan daftar pengguna yang dibanned
 const saveBannedUsers = (bannedUsers) => {
     fs.writeFileSync(DATABASE_FILE, JSON.stringify(bannedUsers));
