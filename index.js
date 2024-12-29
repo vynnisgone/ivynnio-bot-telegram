@@ -101,10 +101,15 @@ const commands = [
     { command: 'addprem', description: 'Add a premium user' },
     { command: 'delprem', description: 'Remove a premium user' },
     { command: 'listprem', description: 'List all premium users' },
-    { command: 'obfus', description: 'Obfuscate a Lua file' },  
-    { command: 'lua', description: 'Execute Lua code' }       
+    { command: 'obfus', description: 'Obfuscate a Lua file' },
+    { command: 'lua', description: 'Execute Lua code' },
+    { command: 'banuser', description: 'Ban a user from using the bot' },
+    { command: 'unbans', description: 'Unban a user from using the bot' },
+    { command: 'bans', description: 'List all banned users' },
+    { command: 'ban', description: 'Ban a group from the bot' },
+    { command: 'unban', description: 'Unban a group from the bot' },
+    { command: 'banlist', description: 'List all banned groups' }
 ];
-
 
 bot.telegram.setMyCommands(commands).then(() => {
     console.log('Bot commands set.');
