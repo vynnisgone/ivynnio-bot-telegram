@@ -187,6 +187,11 @@ const getBannedList = (table) => {
     });
 };
 
+// Middleware untuk memeriksa apakah pengguna adalah pemilik bot
+const isOwner = (ctx) => {
+    return ctx.from.id === OWNER_USER_ID;
+};
+
 // Middleware untuk memeriksa banned
 bot.use(async (ctx, next) => {
     const userId = ctx.from?.id;
@@ -201,8 +206,14 @@ bot.use(async (ctx, next) => {
     return next();
 });
 
+// Perintah yang hanya bisa diakses oleh pemilik bot
+
 // /banuser untuk membanned pengguna dari bot
 bot.command('banuser', async (ctx) => {
+    if (!isOwner(ctx)) {
+        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+    }
+
     const replyTo = ctx.message.reply_to_message;
     if (!replyTo) return ctx.reply('Reply pada pesan pengguna untuk membanned.');
 
@@ -218,6 +229,10 @@ bot.command('banuser', async (ctx) => {
 
 // /unbans untuk unban pengguna dari bot
 bot.command('unbans', async (ctx) => {
+    if (!isOwner(ctx)) {
+        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+    }
+
     const replyTo = ctx.message.reply_to_message;
     if (!replyTo) return ctx.reply('Reply pada pesan pengguna untuk meng-unban.');
 
@@ -233,6 +248,10 @@ bot.command('unbans', async (ctx) => {
 
 // /bans untuk menampilkan daftar pengguna yang dibanned
 bot.command('bans', async (ctx) => {
+    if (!isOwner(ctx)) {
+        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+    }
+
     const bannedUsers = await getBannedList('banned_users');
     if (bannedUsers.length === 0) {
         return ctx.reply('Tidak ada pengguna yang dibanned.');
@@ -243,6 +262,10 @@ bot.command('bans', async (ctx) => {
 
 // /ban untuk membanned grup dari bot
 bot.command('ban', async (ctx) => {
+    if (!isOwner(ctx)) {
+        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+    }
+
     if (ctx.chat.type === 'private') {
         return ctx.reply('Perintah ini hanya untuk grup.');
     }
@@ -259,6 +282,10 @@ bot.command('ban', async (ctx) => {
 
 // /unban untuk meng-unban grup dari bot
 bot.command('unban', async (ctx) => {
+    if (!isOwner(ctx)) {
+        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+    }
+
     if (ctx.chat.type === 'private') {
         return ctx.reply('Perintah ini hanya untuk grup.');
     }
@@ -275,6 +302,10 @@ bot.command('unban', async (ctx) => {
 
 // /banlist untuk menampilkan daftar grup yang dibanned
 bot.command('banlist', async (ctx) => {
+    if (!isOwner(ctx)) {
+        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+    }
+
     const bannedGroups = await getBannedList('banned_groups');
     if (bannedGroups.length === 0) {
         return ctx.reply('Tidak ada grup yang dibanned.');
