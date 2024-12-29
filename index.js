@@ -71,10 +71,92 @@ function getAllUsers() {
     });
 }
 
+const getBannedUsers = () => {
+    if (fs.existsSync(DATABASE_FILE)) {
+        return JSON.parse(fs.readFileSync(DATABASE_FILE));
+    } else {
+        return [];
+    }
+};
+
+// Fungsi untuk menyimpan daftar pengguna yang dibanned
+const saveBannedUsers = (bannedUsers) => {
+    fs.writeFileSync(DATABASE_FILE, JSON.stringify(bannedUsers));
+};
+
+// /banuser untuk membanned pengguna berdasarkan ID
+bot.command('banuser', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
+    }
+
+    const targetId = ctx.message.text.split(' ')[1];
+    if (!targetId) {
+        return ctx.reply('Harap masukkan ID pengguna yang ingin dibanned.');
+    }
+
+    const bannedUsers = getBannedUsers();
+    if (!bannedUsers.includes(targetId)) {
+        bannedUsers.push(targetId);
+        saveBannedUsers(bannedUsers);
+        return ctx.reply(`Pengguna dengan ID ${targetId} telah dibanned.`);
+    } else {
+        return ctx.reply('Pengguna ini sudah dibanned.');
+    }
+});
+
+// /unbans untuk meng-unban pengguna berdasarkan ID
+bot.command('unbans', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
+    }
+
+    const targetId = ctx.message.text.split(' ')[1];
+    if (!targetId) {
+        return ctx.reply('Harap masukkan ID pengguna yang ingin di-unban.');
+    }
+
+    const bannedUsers = getBannedUsers();
+    const index = bannedUsers.indexOf(targetId);
+    if (index !== -1) {
+        bannedUsers.splice(index, 1);
+        saveBannedUsers(bannedUsers);
+        return ctx.reply(`Pengguna dengan ID ${targetId} telah di-unban.`);
+    } else {
+        return ctx.reply('Pengguna ini tidak dibanned.');
+    }
+});
+
+// /bans untuk menampilkan daftar pengguna yang dibanned
+bot.command('bans', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
+    }
+
+    const bannedUsers = getBannedUsers();
+    if (bannedUsers.length === 0) {
+        return ctx.reply('Tidak ada pengguna yang dibanned.');
+    }
+
+    let response = 'Daftar Pengguna yang Dibanned:\n\n';
+    bannedUsers.forEach((userId) => {
+        // Ambil nama pengguna dengan ID
+        const userName = `UserID: ${userId}`; // Di sini Anda dapat menyesuaikan dengan API Telegram jika ingin menampilkan nama pengguna
+        response += `${userName} | ${userId}\n`;
+    });
+
+    ctx.reply(response);
+});
+
 bot.use(async (ctx, next) => {
     const user = ctx.from;
     const chatType = ctx.chat?.type || 'unknown';
     const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
+    const bannedUsers = getBannedUsers();
+        if (bannedUsers.includes(ctx.from.id)) {
+            return ctx.reply('Anda dibanned dari menggunakan bot.');
+        }
+        
 
     const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
     saveUserToDB({
@@ -192,126 +274,81 @@ const isOwner = (ctx) => {
     return ctx.from.id === OWNER_USER_ID;
 };
 
-// Middleware untuk memeriksa banned
-bot.use(async (ctx, next) => {
-    const userId = ctx.from?.id;
-    const chatId = ctx.chat?.id;
+const getBannedUsers = () => {
+    if (fs.existsSync(DATABASE_FILE)) {
+        return JSON.parse(fs.readFileSync(DATABASE_FILE));
+    } else {
+        return [];
+    }
+};
 
-    if (userId && (await getBannedList('banned_users')).includes(userId)) {
-        return ctx.reply('Anda telah dibanned dari bot ini.');
+// Fungsi untuk menyimpan daftar pengguna yang dibanned
+const saveBannedUsers = (bannedUsers) => {
+    fs.writeFileSync(DATABASE_FILE, JSON.stringify(bannedUsers));
+};
+
+// /banuser untuk membanned pengguna berdasarkan ID
+bot.command('banuser', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
     }
-    if (chatId && (await getBannedList('banned_groups')).includes(chatId)) {
-        return; // Jangan tanggapi pesan dari grup yang dibanned
+
+    const targetId = ctx.message.text.split(' ')[1];
+    if (!targetId) {
+        return ctx.reply('Harap masukkan ID pengguna yang ingin dibanned.');
     }
-    return next();
+
+    const bannedUsers = getBannedUsers();
+    if (!bannedUsers.includes(targetId)) {
+        bannedUsers.push(targetId);
+        saveBannedUsers(bannedUsers);
+        return ctx.reply(`Pengguna dengan ID ${targetId} telah dibanned.`);
+    } else {
+        return ctx.reply('Pengguna ini sudah dibanned.');
+    }
 });
 
-// Perintah yang hanya bisa diakses oleh pemilik bot
-
-// /banuser untuk membanned pengguna dari bot
-bot.command('banuser', async (ctx) => {
-    if (!isOwner(ctx)) {
-        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+// /unbans untuk meng-unban pengguna berdasarkan ID
+bot.command('unbans', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
     }
 
-    const replyTo = ctx.message.reply_to_message;
-    if (!replyTo) return ctx.reply('Reply pada pesan pengguna untuk membanned.');
+    const targetId = ctx.message.text.split(' ')[1];
+    if (!targetId) {
+        return ctx.reply('Harap masukkan ID pengguna yang ingin di-unban.');
+    }
 
-    const userId = replyTo.from.id;
-    const bannedUsers = await getBannedList('banned_users');
-    if (!bannedUsers.includes(userId)) {
-        await addToBannedList('banned_users', userId);
-        ctx.reply(`Pengguna dengan ID ${userId} telah dibanned.`);
+    const bannedUsers = getBannedUsers();
+    const index = bannedUsers.indexOf(targetId);
+    if (index !== -1) {
+        bannedUsers.splice(index, 1);
+        saveBannedUsers(bannedUsers);
+        return ctx.reply(`Pengguna dengan ID ${targetId} telah di-unban.`);
     } else {
-        ctx.reply('Pengguna ini sudah dibanned.');
-    }
-});
-
-// /unbans untuk unban pengguna dari bot
-bot.command('unbans', async (ctx) => {
-    if (!isOwner(ctx)) {
-        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
-    }
-
-    const replyTo = ctx.message.reply_to_message;
-    if (!replyTo) return ctx.reply('Reply pada pesan pengguna untuk meng-unban.');
-
-    const userId = replyTo.from.id;
-    const bannedUsers = await getBannedList('banned_users');
-    if (bannedUsers.includes(userId)) {
-        await removeFromBannedList('banned_users', userId);
-        ctx.reply(`Pengguna dengan ID ${userId} telah di-unban.`);
-    } else {
-        ctx.reply('Pengguna ini tidak ada dalam daftar banned.');
+        return ctx.reply('Pengguna ini tidak dibanned.');
     }
 });
 
 // /bans untuk menampilkan daftar pengguna yang dibanned
-bot.command('bans', async (ctx) => {
-    if (!isOwner(ctx)) {
-        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
+bot.command('bans', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
     }
 
-    const bannedUsers = await getBannedList('banned_users');
+    const bannedUsers = getBannedUsers();
     if (bannedUsers.length === 0) {
         return ctx.reply('Tidak ada pengguna yang dibanned.');
     }
-    const userList = bannedUsers.map((id) => `- ${id}`).join('\n');
-    ctx.reply(`Daftar pengguna yang dibanned:\n${userList}`);
-});
 
-// /ban untuk membanned grup dari bot
-bot.command('ban', async (ctx) => {
-    if (!isOwner(ctx)) {
-        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
-    }
+    let response = 'Daftar Pengguna yang Dibanned:\n\n';
+    bannedUsers.forEach((userId) => {
+        // Ambil nama pengguna dengan ID
+        const userName = `UserID: ${userId}`; // Di sini Anda dapat menyesuaikan dengan API Telegram jika ingin menampilkan nama pengguna
+        response += `${userName} | ${userId}\n`;
+    });
 
-    if (ctx.chat.type === 'private') {
-        return ctx.reply('Perintah ini hanya untuk grup.');
-    }
-
-    const chatId = ctx.chat.id;
-    const bannedGroups = await getBannedList('banned_groups');
-    if (!bannedGroups.includes(chatId)) {
-        await addToBannedList('banned_groups', chatId);
-        ctx.reply('Grup ini telah dibanned dari bot.');
-    } else {
-        ctx.reply('Grup ini sudah dibanned.');
-    }
-});
-
-// /unban untuk meng-unban grup dari bot
-bot.command('unban', async (ctx) => {
-    if (!isOwner(ctx)) {
-        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
-    }
-
-    if (ctx.chat.type === 'private') {
-        return ctx.reply('Perintah ini hanya untuk grup.');
-    }
-
-    const chatId = ctx.chat.id;
-    const bannedGroups = await getBannedList('banned_groups');
-    if (bannedGroups.includes(chatId)) {
-        await removeFromBannedList('banned_groups', chatId);
-        ctx.reply('Grup ini telah di-unban dari bot.');
-    } else {
-        ctx.reply('Grup ini tidak ada dalam daftar banned.');
-    }
-});
-
-// /banlist untuk menampilkan daftar grup yang dibanned
-bot.command('banlist', async (ctx) => {
-    if (!isOwner(ctx)) {
-        return ctx.reply('Hanya pemilik bot yang dapat menggunakan perintah ini.');
-    }
-
-    const bannedGroups = await getBannedList('banned_groups');
-    if (bannedGroups.length === 0) {
-        return ctx.reply('Tidak ada grup yang dibanned.');
-    }
-    const groupList = bannedGroups.map((id) => `- ${id}`).join('\n');
-    ctx.reply(`Daftar grup yang dibanned:\n${groupList}`);
+    ctx.reply(response);
 });
 
 
