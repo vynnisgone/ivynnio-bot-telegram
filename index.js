@@ -37,7 +37,16 @@ db.run(`
         response_text TEXT
     )
 `);
-
+db.run(`
+    CREATE TABLE IF NOT EXISTS banned_users (
+        id INTEGER PRIMARY KEY
+    )
+`);
+db.run(`
+    CREATE TABLE IF NOT EXISTS banned_groups (
+        id INTEGER PRIMARY KEY
+    )
+`);
 db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
@@ -144,7 +153,130 @@ bot.command('send', async (ctx) => {
     }
 });
 
+const addToBannedList = (table, id) => {
+    return new Promise((resolve, reject) => {
+        db.run(`INSERT INTO ${table} (id) VALUES (?)`, [id], (err) => {
+            if (err) reject(err);
+            else resolve();
+        });
+    });
+};
 
+// Fungsi untuk menghapus pengguna atau grup dari database
+const removeFromBannedList = (table, id) => {
+    return new Promise((resolve, reject) => {
+        db.run(`DELETE FROM ${table} WHERE id = ?`, [id], (err) => {
+            if (err) reject(err);
+            else resolve();
+        });
+    });
+};
+
+// Fungsi untuk mendapatkan semua ID dari tabel
+const getBannedList = (table) => {
+    return new Promise((resolve, reject) => {
+        db.all(`SELECT id FROM ${table}`, [], (err, rows) => {
+            if (err) reject(err);
+            else resolve(rows.map((row) => row.id));
+        });
+    });
+};
+
+// Middleware untuk memeriksa banned
+bot.use(async (ctx, next) => {
+    const userId = ctx.from?.id;
+    const chatId = ctx.chat?.id;
+
+    if (userId && (await getBannedList('banned_users')).includes(userId)) {
+        return ctx.reply('Anda telah dibanned dari bot ini.');
+    }
+    if (chatId && (await getBannedList('banned_groups')).includes(chatId)) {
+        return; // Jangan tanggapi pesan dari grup yang dibanned
+    }
+    return next();
+});
+
+// /banuser untuk membanned pengguna dari bot
+bot.command('banuser', async (ctx) => {
+    const replyTo = ctx.message.reply_to_message;
+    if (!replyTo) return ctx.reply('Reply pada pesan pengguna untuk membanned.');
+
+    const userId = replyTo.from.id;
+    const bannedUsers = await getBannedList('banned_users');
+    if (!bannedUsers.includes(userId)) {
+        await addToBannedList('banned_users', userId);
+        ctx.reply(`Pengguna dengan ID ${userId} telah dibanned.`);
+    } else {
+        ctx.reply('Pengguna ini sudah dibanned.');
+    }
+});
+
+// /unbans untuk unban pengguna dari bot
+bot.command('unbans', async (ctx) => {
+    const replyTo = ctx.message.reply_to_message;
+    if (!replyTo) return ctx.reply('Reply pada pesan pengguna untuk meng-unban.');
+
+    const userId = replyTo.from.id;
+    const bannedUsers = await getBannedList('banned_users');
+    if (bannedUsers.includes(userId)) {
+        await removeFromBannedList('banned_users', userId);
+        ctx.reply(`Pengguna dengan ID ${userId} telah di-unban.`);
+    } else {
+        ctx.reply('Pengguna ini tidak ada dalam daftar banned.');
+    }
+});
+
+// /bans untuk menampilkan daftar pengguna yang dibanned
+bot.command('bans', async (ctx) => {
+    const bannedUsers = await getBannedList('banned_users');
+    if (bannedUsers.length === 0) {
+        return ctx.reply('Tidak ada pengguna yang dibanned.');
+    }
+    const userList = bannedUsers.map((id) => `- ${id}`).join('\n');
+    ctx.reply(`Daftar pengguna yang dibanned:\n${userList}`);
+});
+
+// /ban untuk membanned grup dari bot
+bot.command('ban', async (ctx) => {
+    if (ctx.chat.type === 'private') {
+        return ctx.reply('Perintah ini hanya untuk grup.');
+    }
+
+    const chatId = ctx.chat.id;
+    const bannedGroups = await getBannedList('banned_groups');
+    if (!bannedGroups.includes(chatId)) {
+        await addToBannedList('banned_groups', chatId);
+        ctx.reply('Grup ini telah dibanned dari bot.');
+    } else {
+        ctx.reply('Grup ini sudah dibanned.');
+    }
+});
+
+// /unban untuk meng-unban grup dari bot
+bot.command('unban', async (ctx) => {
+    if (ctx.chat.type === 'private') {
+        return ctx.reply('Perintah ini hanya untuk grup.');
+    }
+
+    const chatId = ctx.chat.id;
+    const bannedGroups = await getBannedList('banned_groups');
+    if (bannedGroups.includes(chatId)) {
+        await removeFromBannedList('banned_groups', chatId);
+        ctx.reply('Grup ini telah di-unban dari bot.');
+    } else {
+        ctx.reply('Grup ini tidak ada dalam daftar banned.');
+    }
+});
+
+// /banlist untuk menampilkan daftar grup yang dibanned
+bot.command('banlist', async (ctx) => {
+    const bannedGroups = await getBannedList('banned_groups');
+    if (bannedGroups.length === 0) {
+        return ctx.reply('Tidak ada grup yang dibanned.');
+    }
+    const groupList = bannedGroups.map((id) => `- ${id}`).join('\n');
+    ctx.reply(`Daftar grup yang dibanned:\n${groupList}`);
+});
 
 
 const containsDangerousOperations = (luaCode) => {
