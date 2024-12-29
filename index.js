@@ -162,7 +162,6 @@ const containsDangerousOperations = (luaCode) => {
     return forbiddenPatterns.some((pattern) => pattern.test(luaCode));
 };
 
-// Fungsi untuk menjalankan Lua
 const executeLua = (luaCode) => {
     return new Promise((resolve, reject) => {
         const sandboxedCode = `
@@ -191,10 +190,17 @@ const executeLua = (luaCode) => {
             const luaVersion = luaVersions[tryIndex];
             console.log(`Mencoba eksekusi dengan ${luaVersion}...`);
 
-            exec(`${luaVersion} ${filePath}`, (error, stdout, stderr) => {
+            // Gunakan `timeout` untuk membatasi durasi proses
+            const command = `timeout 5s ${luaVersion} ${filePath}`; // Batas waktu 5 detik
+            exec(command, (error, stdout, stderr) => {
                 if (error) {
-                    tryIndex++;
-                    tryNextVersion();
+                    if (error.signal === 'SIGTERM') {
+                        // Timeout terjadi
+                        reject('Eksekusi skrip Lua dihentikan karena terlalu lama.');
+                    } else {
+                        tryIndex++;
+                        tryNextVersion();
+                    }
                 } else {
                     // Filter output untuk menyembunyikan file tertentu
                     const filteredOutput = stdout
@@ -237,9 +243,14 @@ bot.command('lua', async (ctx) => {
         });
     } catch (error) {
         console.error('Error:', error.message);
-        ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
+        if (error.includes('dihentikan karena terlalu lama')) {
+            ctx.reply('Eksekusi skrip Lua dihentikan karena melampaui batas waktu (timeout).');
+        } else {
+            ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
+        }
     }
 });
+
 
 const reportLuaCode = async (fileId, ctx, filenamed) => {
     const fileLink = await ctx.telegram.getFileLink(fileId);
