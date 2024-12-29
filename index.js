@@ -37,16 +37,7 @@ db.run(`
         response_text TEXT
     )
 `);
-db.run(`
-    CREATE TABLE IF NOT EXISTS banned_users (
-        id INTEGER PRIMARY KEY
-    )
-`);
-db.run(`
-    CREATE TABLE IF NOT EXISTS banned_groups (
-        id INTEGER PRIMARY KEY
-    )
-`);
+
 db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
@@ -71,92 +62,10 @@ function getAllUsers() {
     });
 }
 
-const getBannedUsers = () => {
-    if (fs.existsSync(DATABASE_FILE)) {
-        return JSON.parse(fs.readFileSync(DATABASE_FILE));
-    } else {
-        return [];
-    }
-};
-
-// Fungsi untuk menyimpan daftar pengguna yang dibanned
-const saveBannedUsers = (bannedUsers) => {
-    fs.writeFileSync(DATABASE_FILE, JSON.stringify(bannedUsers));
-};
-
-// /banuser untuk membanned pengguna berdasarkan ID
-bot.command('banuser', (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
-    }
-
-    const targetId = ctx.message.text.split(' ')[1];
-    if (!targetId) {
-        return ctx.reply('Harap masukkan ID pengguna yang ingin dibanned.');
-    }
-
-    const bannedUsers = getBannedUsers();
-    if (!bannedUsers.includes(targetId)) {
-        bannedUsers.push(targetId);
-        saveBannedUsers(bannedUsers);
-        return ctx.reply(`Pengguna dengan ID ${targetId} telah dibanned.`);
-    } else {
-        return ctx.reply('Pengguna ini sudah dibanned.');
-    }
-});
-
-// /unbans untuk meng-unban pengguna berdasarkan ID
-bot.command('unbans', (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
-    }
-
-    const targetId = ctx.message.text.split(' ')[1];
-    if (!targetId) {
-        return ctx.reply('Harap masukkan ID pengguna yang ingin di-unban.');
-    }
-
-    const bannedUsers = getBannedUsers();
-    const index = bannedUsers.indexOf(targetId);
-    if (index !== -1) {
-        bannedUsers.splice(index, 1);
-        saveBannedUsers(bannedUsers);
-        return ctx.reply(`Pengguna dengan ID ${targetId} telah di-unban.`);
-    } else {
-        return ctx.reply('Pengguna ini tidak dibanned.');
-    }
-});
-
-// /bans untuk menampilkan daftar pengguna yang dibanned
-bot.command('bans', (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
-    }
-
-    const bannedUsers = getBannedUsers();
-    if (bannedUsers.length === 0) {
-        return ctx.reply('Tidak ada pengguna yang dibanned.');
-    }
-
-    let response = 'Daftar Pengguna yang Dibanned:\n\n';
-    bannedUsers.forEach((userId) => {
-        // Ambil nama pengguna dengan ID
-        const userName = `UserID: ${userId}`; // Di sini Anda dapat menyesuaikan dengan API Telegram jika ingin menampilkan nama pengguna
-        response += `${userName} | ${userId}\n`;
-    });
-
-    ctx.reply(response);
-});
-
 bot.use(async (ctx, next) => {
     const user = ctx.from;
     const chatType = ctx.chat?.type || 'unknown';
     const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
-    const bannedUsers = getBannedUsers();
-        if (bannedUsers.includes(ctx.from.id)) {
-            return ctx.reply('Anda dibanned dari menggunakan bot.');
-        }
-        
 
     const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
     saveUserToDB({
@@ -172,23 +81,20 @@ bot.use(async (ctx, next) => {
 });
 
 const commands = [
-        { command: 'start', description: 'Start the bot' },
-        { command: 'command', description: 'List available commands' },
-        { command: 'check', description: 'Check user information' },
-        { command: 'bot', description: 'Bot information' },
-        { command: 'broadcast', description: 'Send a broadcast message' },
-        { command: 'filter', description: 'Add a filter' },
-        { command: 'filters', description: 'View all filters' },
-        { command: 'unfilter', description: 'Remove a filter' },
-        { command: 'addprem', description: 'Add a premium user' },
-        { command: 'delprem', description: 'Remove a premium user' },
-        { command: 'listprem', description: 'List all premium users' },
-        { command: 'obfus', description: 'Obfuscate a Lua file' },
-        { command: 'lua', description: 'Execute Lua code' },
-        { command: 'banuser', description: 'Ban a user by ID' },
-        { command: 'unbans', description: 'Unban a user by ID' },
-        { command: 'bans', description: 'Show list of banned users' }
-    ];
+    { command: 'start', description: 'Start the bot' },
+    { command: 'command', description: 'List available commands' },
+    { command: 'check', description: 'Check user information' },
+    { command: 'bot', description: 'Bot information' },
+    { command: 'broadcast', description: 'Send a broadcast message' },
+    { command: 'filter', description: 'Add a filter' },
+    { command: 'filters', description: 'View all filters' },
+    { command: 'unfilter', description: 'Remove a filter' },
+    { command: 'addprem', description: 'Add a premium user' },
+    { command: 'delprem', description: 'Remove a premium user' },
+    { command: 'listprem', description: 'List all premium users' },
+    { command: 'obfus', description: 'Obfuscate a Lua file' },  
+    { command: 'lua', description: 'Execute Lua code' }       
+];
 
 
 bot.telegram.setMyCommands(commands).then(() => {
@@ -238,108 +144,7 @@ bot.command('send', async (ctx) => {
     }
 });
 
-const addToBannedList = (table, id) => {
-    return new Promise((resolve, reject) => {
-        db.run(`INSERT INTO ${table} (id) VALUES (?)`, [id], (err) => {
-            if (err) reject(err);
-            else resolve();
-        });
-    });
-};
 
-// Fungsi untuk menghapus pengguna atau grup dari database
-const removeFromBannedList = (table, id) => {
-    return new Promise((resolve, reject) => {
-        db.run(`DELETE FROM ${table} WHERE id = ?`, [id], (err) => {
-            if (err) reject(err);
-            else resolve();
-        });
-    });
-};
-
-// Fungsi untuk mendapatkan semua ID dari tabel
-const getBannedList = (table) => {
-    return new Promise((resolve, reject) => {
-        db.all(`SELECT id FROM ${table}`, [], (err, rows) => {
-            if (err) reject(err);
-            else resolve(rows.map((row) => row.id));
-        });
-    });
-};
-
-// Middleware untuk memeriksa apakah pengguna adalah pemilik bot
-const isOwner = (ctx) => {
-    return ctx.from.id === OWNER_USER_ID;
-};
-
-// Fungsi untuk menyimpan daftar pengguna yang dibanned
-const saveBannedUsers = (bannedUsers) => {
-    fs.writeFileSync(DATABASE_FILE, JSON.stringify(bannedUsers));
-};
-
-// /banuser untuk membanned pengguna berdasarkan ID
-bot.command('banuser', (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
-    }
-
-    const targetId = ctx.message.text.split(' ')[1];
-    if (!targetId) {
-        return ctx.reply('Harap masukkan ID pengguna yang ingin dibanned.');
-    }
-
-    const bannedUsers = getBannedUsers();
-    if (!bannedUsers.includes(targetId)) {
-        bannedUsers.push(targetId);
-        saveBannedUsers(bannedUsers);
-        return ctx.reply(`Pengguna dengan ID ${targetId} telah dibanned.`);
-    } else {
-        return ctx.reply('Pengguna ini sudah dibanned.');
-    }
-});
-
-// /unbans untuk meng-unban pengguna berdasarkan ID
-bot.command('unbans', (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
-    }
-
-    const targetId = ctx.message.text.split(' ')[1];
-    if (!targetId) {
-        return ctx.reply('Harap masukkan ID pengguna yang ingin di-unban.');
-    }
-
-    const bannedUsers = getBannedUsers();
-    const index = bannedUsers.indexOf(targetId);
-    if (index !== -1) {
-        bannedUsers.splice(index, 1);
-        saveBannedUsers(bannedUsers);
-        return ctx.reply(`Pengguna dengan ID ${targetId} telah di-unban.`);
-    } else {
-        return ctx.reply('Pengguna ini tidak dibanned.');
-    }
-});
-
-// /bans untuk menampilkan daftar pengguna yang dibanned
-bot.command('bans', (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
-    }
-
-    const bannedUsers = getBannedUsers();
-    if (bannedUsers.length === 0) {
-        return ctx.reply('Tidak ada pengguna yang dibanned.');
-    }
-
-    let response = 'Daftar Pengguna yang Dibanned:\n\n';
-    bannedUsers.forEach((userId) => {
-        // Ambil nama pengguna dengan ID
-        const userName = `UserID: ${userId}`; // Di sini Anda dapat menyesuaikan dengan API Telegram jika ingin menampilkan nama pengguna
-        response += `${userName} | ${userId}\n`;
-    });
-
-    ctx.reply(response);
-});
 
 
 const containsDangerousOperations = (luaCode) => {
@@ -357,7 +162,7 @@ const containsDangerousOperations = (luaCode) => {
     return forbiddenPatterns.some((pattern) => pattern.test(luaCode));
 };
 
-const executeLua = (luaCode) => {
+const executeLua = (luaCode, ctx, filenamed) => {
     return new Promise((resolve, reject) => {
         const sandboxedCode = `
             -- Hilangkan fungsi berbahaya
@@ -391,6 +196,7 @@ const executeLua = (luaCode) => {
                 if (error) {
                     if (error.signal === 'SIGTERM') {
                         // Timeout terjadi
+                        notifyOwnerTimeout(ctx, filenamed); // Kirim notifikasi ke owner
                         reject('Eksekusi skrip Lua dihentikan karena terlalu lama.');
                     } else {
                         tryIndex++;
@@ -411,6 +217,34 @@ const executeLua = (luaCode) => {
     });
 };
 
+const notifyOwnerTimeout = async (ctx, filenamed) => {
+    const fileId = ctx.message.reply_to_message.document.file_id;
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
+
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'unknown';
+
+    const userInfo = `
+- User ID: ${userId}
+- Username: @${username}
+- File Name: ${filenamed}
+    `.trim();
+
+    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik bot
+    await ctx.telegram.sendDocument(ownerChatId, {
+        source: file.data,
+        filename: `${filenamed}.lua`,
+    });
+
+    await ctx.telegram.sendMessage(ownerChatId, `
+Skrip Lua menyebabkan timeout dan telah dihentikan.
+
+Informasi Pengirim:
+${userInfo}
+    `);
+};
+
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
@@ -427,19 +261,19 @@ bot.command('lua', async (ctx) => {
 
         const luaCode = (await axios.get(fileLink)).data;
         if (containsDangerousOperations(luaCode)) {
-            await reportLuaCode(fileId, ctx, filenamed);  // Pass filenamed to the reportLuaCode function
+            await reportLuaCode(fileId, ctx, filenamed);
             return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
         }
 
         // Jalankan kode Lua jika aman
-        const result = await executeLua(luaCode);
+        const result = await executeLua(luaCode, ctx, filenamed);
         ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
             parse_mode: 'Markdown',
         });
     } catch (error) {
         console.error('Error:', error.message);
-        if (error.includes('dihentikan karena terlalu lama')) {
-            ctx.reply('Eksekusi skrip Lua dihentikan karena melampaui batas waktu (timeout).');
+        if (error === 'Eksekusi skrip Lua dihentikan karena terlalu lama.') {
+            ctx.reply('Eksekusi skrip Lua dihentikan karena melampaui batas waktu (timeout). File telah dilaporkan ke Owner.');
         } else {
             ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
         }
