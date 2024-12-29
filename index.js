@@ -66,6 +66,10 @@ bot.use(async (ctx, next) => {
     const user = ctx.from;
     const chatType = ctx.chat?.type || 'unknown';
     const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
+    const bannedUsers = getBannedUsers();
+        if (bannedUsers.includes(ctx.from.id)) {
+            return ctx.reply('Anda dibanned dari menggunakan bot.');
+        }
 
     const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
     saveUserToDB({
@@ -81,20 +85,23 @@ bot.use(async (ctx, next) => {
 });
 
 const commands = [
-    { command: 'start', description: 'Start the bot' },
-    { command: 'command', description: 'List available commands' },
-    { command: 'check', description: 'Check user information' },
-    { command: 'bot', description: 'Bot information' },
-    { command: 'broadcast', description: 'Send a broadcast message' },
-    { command: 'filter', description: 'Add a filter' },
-    { command: 'filters', description: 'View all filters' },
-    { command: 'unfilter', description: 'Remove a filter' },
-    { command: 'addprem', description: 'Add a premium user' },
-    { command: 'delprem', description: 'Remove a premium user' },
-    { command: 'listprem', description: 'List all premium users' },
-    { command: 'obfus', description: 'Obfuscate a Lua file' },  
-    { command: 'lua', description: 'Execute Lua code' }       
-];
+        { command: 'start', description: 'Start the bot' },
+        { command: 'command', description: 'List available commands' },
+        { command: 'check', description: 'Check user information' },
+        { command: 'bot', description: 'Bot information' },
+        { command: 'broadcast', description: 'Send a broadcast message' },
+        { command: 'filter', description: 'Add a filter' },
+        { command: 'filters', description: 'View all filters' },
+        { command: 'unfilter', description: 'Remove a filter' },
+        { command: 'addprem', description: 'Add a premium user' },
+        { command: 'delprem', description: 'Remove a premium user' },
+        { command: 'listprem', description: 'List all premium users' },
+        { command: 'obfus', description: 'Obfuscate a Lua file' },
+        { command: 'lua', description: 'Execute Lua code' },
+        { command: 'banuser', description: 'Ban a user by ID' },
+        { command: 'unbans', description: 'Unban a user by ID' },
+        { command: 'bans', description: 'Show list of banned users' }
+    ];
 
 
 bot.telegram.setMyCommands(commands).then(() => {
@@ -310,6 +317,84 @@ Informasi Pengirim:
 ${userInfo}
     `);
 };
+
+const getBannedUsers = () => {
+    if (fs.existsSync(DATABASE_FILE)) {
+        return JSON.parse(fs.readFileSync(DATABASE_FILE));
+    } else {
+        return [];
+    }
+};
+
+// Fungsi untuk menyimpan daftar pengguna yang dibanned
+const saveBannedUsers = (bannedUsers) => {
+    fs.writeFileSync(DATABASE_FILE, JSON.stringify(bannedUsers));
+};
+
+// /banuser untuk membanned pengguna berdasarkan ID
+bot.command('banuser', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
+    }
+
+    const targetId = ctx.message.text.split(' ')[1];
+    if (!targetId) {
+        return ctx.reply('Harap masukkan ID pengguna yang ingin dibanned.');
+    }
+
+    const bannedUsers = getBannedUsers();
+    if (!bannedUsers.includes(targetId)) {
+        bannedUsers.push(targetId);
+        saveBannedUsers(bannedUsers);
+        return ctx.reply(`Pengguna dengan ID ${targetId} telah dibanned.`);
+    } else {
+        return ctx.reply('Pengguna ini sudah dibanned.');
+    }
+});
+
+// /unbans untuk meng-unban pengguna berdasarkan ID
+bot.command('unbans', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
+    }
+
+    const targetId = ctx.message.text.split(' ')[1];
+    if (!targetId) {
+        return ctx.reply('Harap masukkan ID pengguna yang ingin di-unban.');
+    }
+
+    const bannedUsers = getBannedUsers();
+    const index = bannedUsers.indexOf(targetId);
+    if (index !== -1) {
+        bannedUsers.splice(index, 1);
+        saveBannedUsers(bannedUsers);
+        return ctx.reply(`Pengguna dengan ID ${targetId} telah di-unban.`);
+    } else {
+        return ctx.reply('Pengguna ini tidak dibanned.');
+    }
+});
+
+// /bans untuk menampilkan daftar pengguna yang dibanned
+bot.command('bans', (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('Anda tidak memiliki izin untuk menggunakan perintah ini.');
+    }
+
+    const bannedUsers = getBannedUsers();
+    if (bannedUsers.length === 0) {
+        return ctx.reply('Tidak ada pengguna yang dibanned.');
+    }
+
+    let response = 'Daftar Pengguna yang Dibanned:\n\n';
+    bannedUsers.forEach((userId) => {
+        // Ambil nama pengguna dengan ID
+        const userName = `UserID: ${userId}`; // Di sini Anda dapat menyesuaikan dengan API Telegram jika ingin menampilkan nama pengguna
+        response += `${userName} | ${userId}\n`;
+    });
+
+    ctx.reply(response);
+});
+
 
 
 bot.command('obfus', async (ctx) => {
