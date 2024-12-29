@@ -172,26 +172,24 @@ bot.use(async (ctx, next) => {
 });
 
 const commands = [
-    { command: 'start', description: 'Start the bot' },
-    { command: 'command', description: 'List available commands' },
-    { command: 'check', description: 'Check user information' },
-    { command: 'bot', description: 'Bot information' },
-    { command: 'broadcast', description: 'Send a broadcast message' },
-    { command: 'filter', description: 'Add a filter' },
-    { command: 'filters', description: 'View all filters' },
-    { command: 'unfilter', description: 'Remove a filter' },
-    { command: 'addprem', description: 'Add a premium user' },
-    { command: 'delprem', description: 'Remove a premium user' },
-    { command: 'listprem', description: 'List all premium users' },
-    { command: 'obfus', description: 'Obfuscate a Lua file' },
-    { command: 'lua', description: 'Execute Lua code' },
-    { command: 'banuser', description: 'Ban a user from using the bot' },
-    { command: 'unbans', description: 'Unban a user from using the bot' },
-    { command: 'bans', description: 'List all banned users' },
-    { command: 'ban', description: 'Ban a group from the bot' },
-    { command: 'unban', description: 'Unban a group from the bot' },
-    { command: 'banlist', description: 'List all banned groups' }
-];
+        { command: 'start', description: 'Start the bot' },
+        { command: 'command', description: 'List available commands' },
+        { command: 'check', description: 'Check user information' },
+        { command: 'bot', description: 'Bot information' },
+        { command: 'broadcast', description: 'Send a broadcast message' },
+        { command: 'filter', description: 'Add a filter' },
+        { command: 'filters', description: 'View all filters' },
+        { command: 'unfilter', description: 'Remove a filter' },
+        { command: 'addprem', description: 'Add a premium user' },
+        { command: 'delprem', description: 'Remove a premium user' },
+        { command: 'listprem', description: 'List all premium users' },
+        { command: 'obfus', description: 'Obfuscate a Lua file' },
+        { command: 'lua', description: 'Execute Lua code' },
+        { command: 'banuser', description: 'Ban a user by ID' },
+        { command: 'unbans', description: 'Unban a user by ID' },
+        { command: 'bans', description: 'Show list of banned users' }
+    ];
+
 
 bot.telegram.setMyCommands(commands).then(() => {
     console.log('Bot commands set.');
