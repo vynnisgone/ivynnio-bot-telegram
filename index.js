@@ -257,12 +257,132 @@ const reportLuaCode = async (fileId, ctx, filenamed) => {
 
     // Kirim file ke pemilik bot
     const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
+const containsDangerousOperations = (luaCode) => {
+    const forbiddenPatterns = [
+        /os\./i,                                          // Blok semua operasi os
+        /io\./i,                                          // Blok semua operasi io
+        /debug\./i,                                       // Blok akses ke library debug
+        /require\s*\(\s*['"][^'"]*['"]\s*\)/i,            // Blok require tidak aman
+        /load/i,                                          // Blok fungsi load atau variannya
+        /dofile/i,                                        // Blok dofile
+        /package\.loaded/i,                               // Blok akses package
+        /_G/i                                             // Blok akses global environment
+    ];
+
+    return forbiddenPatterns.some((pattern) => pattern.test(luaCode));
+};
+
+// Fungsi untuk menjalankan Lua dengan pembatasan waktu
+const executeLua = (luaCode, timeout = 5000) => {
+    return new Promise((resolve, reject) => {
+        const sandboxedCode = `
+            -- Hilangkan fungsi berbahaya
+            os = nil
+            io = nil
+            debug = nil
+            package = nil
+            _G = nil
+            
+            ${luaCode}
+        `;
+
+        const filePath = './temps.lua';
+        fs.writeFileSync(filePath, sandboxedCode);
+
+        const luaVersions = ['lua', 'lua5.1', 'lua5.2', 'lua5.3', 'lua5.4', 'luajit'];
+        let tryIndex = 0;
+
+        const tryNextVersion = () => {
+            if (tryIndex >= luaVersions.length) {
+                reject('Semua versi Lua gagal mengeksekusi file.');
+                return;
+            }
+
+            const luaVersion = luaVersions[tryIndex];
+            console.log(`Mencoba eksekusi dengan ${luaVersion}...`);
+
+            // Mulai eksekusi dengan timeout
+            const process = exec(`${luaVersion} ${filePath}`, { timeout }, (error, stdout, stderr) => {
+                if (error) {
+                    if (error.killed) {
+                        reject('Eksekusi Lua dihentikan karena melebihi batas waktu.');
+                        return;
+                    }
+                    tryIndex++;
+                    tryNextVersion();
+                } else {
+                    // Filter output untuk menyembunyikan file tertentu
+                    const filteredOutput = stdout
+                        .split('\n')
+                        .filter(line => !line.includes('secretFile.txt')) // Filter file tertentu
+                        .join('\n');
+                    resolve(filteredOutput);
+                }
+            });
+
+            // Jika eksekusi berlangsung terlalu lama
+            setTimeout(() => {
+                process.kill(); // Hentikan proses
+                reject('Eksekusi Lua dihentikan karena timeout.');
+            }, timeout);
+        };
+
+        tryNextVersion();
+    });
+};
+
+bot.command('lua', async (ctx) => {
+    const replyMessage = ctx.message.reply_to_message;
+
+    if (!replyMessage || !replyMessage.document) {
+        return ctx.reply('Reply pada file Lua (.lua) untuk mengeksekusi kode.');
+    }
+
+    const fileId = replyMessage.document.file_id;
+    const filenamed = replyMessage.document.file_name;
+
+    try {
+        const fileLink = await ctx.telegram.getFileLink(fileId);
+        console.log('File Link:', fileLink);
+
+        const luaCode = (await axios.get(fileLink)).data;
+        if (containsDangerousOperations(luaCode)) {
+            await reportLuaCode(fileId, ctx, filenamed);  // Pass filenamed to the reportLuaCode function
+            return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
+        }
+
+        // Jalankan kode Lua jika aman dengan batas waktu 5 detik
+        const result = await executeLua(luaCode, 5000); // Timeout 5000 ms
+        ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
+            parse_mode: 'Markdown',
+        });
+    } catch (error) {
+        console.error('Error:', error.message);
+        ctx.reply(
+            'Gagal memproses file Lua. Pastikan file kode tidak error, tidak mengandung operasi berbahaya, atau tidak memakan waktu lama.'
+        );
+    }
+});
+
+// Fungsi untuk melaporkan file berbahaya
+const reportLuaCode = async (fileId, ctx, filenamed) => {
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
+
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'unknown';
+
+    const userInfo = `
+- User ID: ${userId}
+- Username: @${username}
+    `.trim();
+
+    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
     await ctx.telegram.sendDocument(ownerChatId, {
         source: file.data,
-        filename: `${filenamed}.lua`,  // Gunakan filenamed yang diterima sebagai parameter
+        filename: `${filenamed}.lua`,
     });
 
-    // Notifikasi admin dengan informasi pengirim
     await ctx.telegram.sendMessage(ownerChatId, `
 File Lua mencurigakan terdeteksi dan dilaporkan.
 
@@ -270,8 +390,6 @@ Informasi Pengirim:
 ${userInfo}
     `);
 };
-
-
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.');
