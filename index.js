@@ -130,7 +130,7 @@ watcher.on('change', (changedPath) => {
     }
 });
 
-loadStartTime();
+updateStartTime();
 
 bot.command('bot', (ctx) => {
     const elapsedTime = Date.now() - BOT_START_TIME;
