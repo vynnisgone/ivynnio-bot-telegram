@@ -113,6 +113,7 @@ function updateStartTime() {
     fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
 }
 
+
 loadStartTime();
 const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
     persistent: true,
@@ -135,7 +136,7 @@ bot.command('bot', (ctx) => {
     const minutes = Math.floor(elapsedTime / 60000);
     const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-    ctx.reply(`Bot has been running for: ${minutes} minutes ${seconds} seconds.`);
+    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`);
 });
 
 
