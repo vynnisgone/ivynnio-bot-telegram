@@ -6,7 +6,7 @@ const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
 const express = require('express');
-const chokidar = require('chokidar'); 
+const chokidar = require('chokidar'); // Untuk memantau perubahan file
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -14,12 +14,14 @@ const bot = new Telegraf(BOT_TOKEN);
 
 const OWNER_USER_ID = 5756073668;
 const DATABASE_FILE = 'user_data.db';
-const BOT_START_TIME = Date.now();
+const BOT_START_TIME_FILE = 'bot_start_time.json';
+
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
 const GITHUB_REPO = process.env.GITHUB_REPO;
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH;
+
 
 
 const db = new sqlite3.Database(DATABASE_FILE, (err) => {
@@ -100,17 +102,54 @@ async function updateDatabaseOnGitHub() {
 }
 
 
-const watcher = chokidar.watch(DATABASE_FILE, {
+
+let BOT_START_TIME;
+
+function loadStartTime() {
+    try {
+        const data = fs.readFileSync(BOT_START_TIME_FILE, 'utf8');
+        BOT_START_TIME = JSON.parse(data).startTime;
+    } catch (err) {
+        BOT_START_TIME = Date.now();
+        fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
+    }
+}
+
+function updateStartTime() {
+    BOT_START_TIME = Date.now();
+    fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
+}
+loadStartTime();
+
+
+
+
+
+
+const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
     persistent: true,
     usePolling: true
 });
 
-watcher.on('change', () => {
-    console.log('Database file changed. Updating GitHub...');
-    updateDatabaseOnGitHub();
+watcher.on('change', (changedPath) => {
+    if (changedPath === DATABASE_FILE) {
+        console.log('Database file changed. Updating GitHub...');
+        updateDatabaseOnGitHub(); // Update database jika file database berubah
+    } else if (changedPath === 'index.js') {
+        console.log('Bot code changed, resetting start time...');
+        updateStartTime(); 
+    }
 });
 
-// Menyimpan data pengguna otomatis
+
+
+
+
+
+
+
+
+
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
     db.run(
@@ -391,11 +430,6 @@ ${userInfo}
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.');
-    }
-
-    const isPremium = await isPremiumUser(ctx.from.id);
-    if (!isPremium) {
-        return ctx.reply('You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.');
     }
 
     if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
