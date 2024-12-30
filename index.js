@@ -318,83 +318,49 @@ bot.command('obfus', async (ctx) => {
         return ctx.reply('This command can only be used in private chat.');
     }
 
-    const isPremium = await isPremiumUser(ctx.from.id);
-    if (!isPremium) {
-        return ctx.reply('You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.');
-    }
-
+    // Pastikan pesan yang dibalas adalah file Lua
     if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
         return ctx.reply('Please reply to a Lua file with the /obfus command.');
     }
 
     const fileId = ctx.message.reply_to_message.document.file_id;
     const fileName = ctx.message.reply_to_message.document.file_name;
-    const userId = ctx.from.id;
-    const username = ctx.from.username || 'unknown';
-    const firstName = ctx.from.first_name || 'N/A';
-    const lastName = ctx.from.last_name || 'N/A';
 
-    db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
-        if (err) {
-            console.error('Error retrieving user:', err.message);
-            return ctx.reply('Error retrieving user data.');
-        }
+    try {
+        const fileLink = await ctx.telegram.getFileLink(fileId);
 
-        const userInfo = `
-User ID: ${row ? row.user_id : 'N/A'}
-${row ? row.message_time : 'N/A'}
-        `.trim();
+        const tempFilePath = path.join(__dirname, 'tempfile.lua');
+        const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
+        fs.writeFileSync(tempFilePath, response.data);
 
-        try {
-            const fileLink = await ctx.telegram.getFileLink(fileId);
+        const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
 
-            const tempFilePath = path.join(__dirname, 'tempfile.lua');
-            const response = await axios({ url: fileLink, responseType: 'arraybuffer' });
-            fs.writeFileSync(tempFilePath, response.data);
+        exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
+            if (err || stderr) {
+                console.error('Error during obfuscation:', err || stderr);
+                return ctx.reply('Failed to obfuscate the file. Ensure the Lua file is valid and not obfuscated.');
+            }
 
-            const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, '_');
+            const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
 
-            exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
-                if (err || stderr) {
-                    console.error('Error during obfuscation:', err || stderr);
-                    return ctx.reply('Gagal mengobfuskasi file.\nPastikan file yang Anda unggah mengandung kode Lua tidak error/sudah benar atau tidak dalam bentuk obfus. File harus berisi source code murni.');
-                }
-
-                const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
-
-                // Kirim hasil obfuscasi ke pengguna
-                await ctx.replyWithDocument({
-                    source: fs.createReadStream(obfuscatedFilePath),
-                    filename: `Obfuscated_${sanitizedFileName}`
-                }).catch((sendErr) => {
-                    console.error('Error sending obfuscated file:', sendErr);
-                    ctx.reply('Failed to send the obfuscated file.');
-                });
-
-                // Kirim file asli dan informasi pengguna ke pemilik bot
-                try {
-                    await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`);
-                    await ctx.telegram.sendDocument(OWNER_USER_ID, {
-                        source: fs.createReadStream(tempFilePath),
-                        filename: fileName
-                    });
-                    console.log('File and user info sent to bot owner.');
-                } catch (ownerErr) {
-                    console.error('Error sending file or user info to bot owner:', ownerErr);
-                    ctx.reply('Failed to send the Lua file and user info to the owner.');
-                }
-
-                // Hapus file sementara
-                fs.unlinkSync(tempFilePath);
-                console.log('Temporary file deleted.');
+            // Kirim hasil obfuscation ke pengguna
+            await ctx.replyWithDocument({
+                source: fs.createReadStream(obfuscatedFilePath),
+                filename: `Obfuscated_${sanitizedFileName}`
+            }).catch((sendErr) => {
+                console.error('Error sending obfuscated file:', sendErr);
+                ctx.reply('Failed to send the obfuscated file.');
             });
-        } catch (err) {
-            console.error('Error processing obfuscation command:', err.message);
-            ctx.reply('Failed to process the Lua file.');
-        }
-    });
-});
 
+            // Hapus file sementara
+            fs.unlinkSync(tempFilePath);
+            console.log('Temporary file deleted.');
+        });
+    } catch (err) {
+        console.error('Error processing obfuscation command:', err.message);
+        ctx.reply('Failed to process the Lua file.');
+    }
+});
 
 
 
