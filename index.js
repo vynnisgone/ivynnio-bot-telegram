@@ -70,12 +70,12 @@ bot.use(async (ctx, next) => {
 
         const userInfo = `
 User ID: ${userId}
-Username: @${username}
+Username: [@${username}](https://t.me/${username})
 Command: ${command}
     `.trim();
 
         try {
-            await ctx.telegram.sendMessage(OWNER_USER_ID, `Command used by:\n\n${userInfo}`);
+            await ctx.telegram.sendMessage(OWNER_USER_ID, `Command used by:\n\n${userInfo}`, { parse_mode: 'Markdown' });
         } catch (err) {
             console.error('Error sending user info to admin:', err.message);
         }
