@@ -5,9 +5,13 @@ const path = require('path');
 const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
-const express = require('express');
 const chokidar = require('chokidar');
 require('dotenv').config();
+
+const express = require('express');
+const https = require('https');
+const app = express();
+const port = process.env.PORT || 3000;
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
@@ -904,3 +908,11 @@ bot.on('message', async (ctx) => {
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
     .catch((err) => console.error('Error launching bot:', err.message));
+
+    app.get('/', (req, res) => {
+        res.send('Hello World! Server is running.');
+    });
+    
+    app.listen(port, () => {
+        console.log(`Server berjalan di http://localhost:${port}`);
+    });
