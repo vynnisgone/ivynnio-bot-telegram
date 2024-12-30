@@ -6,7 +6,7 @@ const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
 const express = require('express');
-const chokidar = require('chokidar'); // Untuk memantau perubahan file
+const chokidar = require('chokidar'); 
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -49,36 +49,57 @@ db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
 
+
+
 async function updateDatabaseOnGitHub() {
     try {
         const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: 'base64' });
 
+        // Dapatkan SHA file
+        const { data: fileData } = await axios.get(
+            `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${GITHUB_TOKEN}`,
+                    Accept: 'application/vnd.github.v3+json',
+                },
+            }
+        );
+
+        const fileSHA = fileData.sha;
+
+        // Format waktu untuk pesan commit
+        const now = new Date();
+        const timestamp = now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }); // Sesuaikan zona waktu
+
+        // Perbarui file di GitHub
         const response = await axios.put(
             `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
             {
-                message: 'Auto-update database',
+                message: `Auto-update database at ${timestamp}`,
                 committer: {
                     name: 'Telegram Bot',
-                    email: 'bot@example.com'
+                    email: 'bot@example.com',
                 },
                 content: fileContent,
-                branch: GITHUB_BRANCH
+                sha: fileSHA, // Tambahkan SHA file
+                branch: GITHUB_BRANCH,
             },
             {
                 headers: {
-                    'Authorization': `Bearer ${GITHUB_TOKEN}`,
-                    'Accept': 'application/vnd.github.v3+json'
-                }
+                    Authorization: `Bearer ${GITHUB_TOKEN}`,
+                    Accept: 'application/vnd.github.v3+json',
+                },
             }
         );
 
         console.log('Database updated on GitHub:', response.data.content.path);
     } catch (error) {
-        console.error('Error updating GitHub:', error.message);
+        console.error('Error updating GitHub:', error.response?.data || error.message);
     }
 }
 
-// Memantau perubahan file database
+
 const watcher = chokidar.watch(DATABASE_FILE, {
     persistent: true,
     usePolling: true
