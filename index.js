@@ -16,13 +16,10 @@ const OWNER_USER_ID = 5756073668;
 const DATABASE_FILE = 'user_data.db';
 const BOT_START_TIME_FILE = 'bot_start_time.json';
 
-
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
 const GITHUB_REPO = process.env.GITHUB_REPO;
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH;
-
-
 
 const db = new sqlite3.Database(DATABASE_FILE, (err) => {
     if (err) console.error('Database error:', err.message);
@@ -50,8 +47,6 @@ db.run(`
 db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
-
-
 
 async function updateDatabaseOnGitHub() {
     try {
@@ -101,8 +96,6 @@ async function updateDatabaseOnGitHub() {
     }
 }
 
-
-
 let BOT_START_TIME;
 
 function loadStartTime() {
@@ -119,13 +112,11 @@ function updateStartTime() {
     BOT_START_TIME = Date.now();
     fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
 }
+
+// Load start time saat bot pertama kali dijalankan
 loadStartTime();
 
-
-
-
-
-
+// Memantau perubahan pada DATABASE_FILE dan file kode bot lainnya
 const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
     persistent: true,
     usePolling: true
@@ -133,20 +124,24 @@ const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
 
 watcher.on('change', (changedPath) => {
     if (changedPath === DATABASE_FILE) {
+        // Jika yang berubah adalah DATABASE_FILE, update database tanpa reset start_time
         console.log('Database file changed. Updating GitHub...');
-        updateDatabaseOnGitHub(); // Update database jika file database berubah
+        updateDatabaseOnGitHub(); 
     } else if (changedPath === 'index.js') {
+        // Jika yang berubah adalah file index.js, reset start_time
         console.log('Bot code changed, resetting start time...');
-        updateStartTime(); 
+        updateStartTime();  
     }
 });
 
+// Perintah untuk menampilkan uptime bot
+bot.command('bot', (ctx) => {
+    const elapsedTime = Date.now() - BOT_START_TIME;
+    const minutes = Math.floor(elapsedTime / 60000);
+    const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-
-
-
-
-
+    ctx.reply(`Bot has been running for: ${minutes} minutes ${seconds} seconds.`);
+});
 
 
 
@@ -430,6 +425,11 @@ ${userInfo}
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.');
+    }
+
+    const isPremium = await isPremiumUser(ctx.from.id);
+    if (!isPremium) {
+        return ctx.reply('You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.');
     }
 
     if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
