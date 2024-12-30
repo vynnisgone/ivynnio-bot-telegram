@@ -17,9 +17,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
 
 const OWNER_USER_ID = 5756073668;
-let BOT_START_TIME;
 const DATABASE_FILE = 'user_data.db';
-const BOT_START_TIME_FILE = 'bot_start_time.json';
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
@@ -128,7 +126,7 @@ watcher.on('change', (changedPath) => {
 
 
 bot.command('bot', (ctx) => {
-    const elapsedTime = Date.now() - BOT_START_TIME;
+    const elapsedTime = Date.now()
     const minutes = Math.floor(elapsedTime / 60000);
     const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
@@ -561,7 +559,7 @@ Owner Commands:
 
 
 bot.command('bot', (ctx) => {
-    const elapsedTime = Date.now() - BOT_START_TIME;
+    const elapsedTime = Date.now()
     const minutes = Math.floor(elapsedTime / 60000);
     const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
