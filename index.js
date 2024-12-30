@@ -63,40 +63,20 @@ function getAllUsers() {
 }
 
 bot.use(async (ctx, next) => {
-    if (ctx.message && ctx.message.text && ctx.message.text.startsWith('/')) {
-        const userId = ctx.from.id;
-        const username = ctx.from.username || 'unknown';
-        const command = ctx.message.text;
+    const user = ctx.from;
+    const chatType = ctx.chat?.type || 'unknown';
+    const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
 
-        const userInfo = `
-User ID: ${userId}
-Username: [@${username}](https://t.me/${username})
-Command: ${command}
-    `.trim();
+    const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
+    saveUserToDB({
+        id: user.id,
+        first_name: user.first_name || 'N/A',
+        last_name: user.last_name || 'N/A',
+        username: user.username || 'N/A',
+        status,
+        message_time
+    });
 
-        try {
-            await ctx.telegram.sendMessage(OWNER_USER_ID, `Command used by:\n\n${userInfo}`, { parse_mode: 'Markdown' });
-        } catch (err) {
-            console.error('Error sending user info to admin:', err.message);
-        }
-
-        // Save user info to the database
-        const user = ctx.from;
-        const chatType = ctx.chat?.type || 'unknown';
-        const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
-        const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
-
-        await saveUserToDB({
-            id: user.id,
-            first_name: user.first_name || 'N/A',
-            last_name: user.last_name || 'N/A',
-            username: user.username || 'N/A',
-            status,
-            message_time
-        });
-    }
-
-    // Ensure we call next after async operations
     await next();
 });
 
