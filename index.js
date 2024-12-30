@@ -11,7 +11,7 @@ require('dotenv').config();
 const express = require('express');
 const https = require('https');
 const app = express();
-const port = process.env.PORT || 9493;
+const port = process.env.PORT || 3000;
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
@@ -122,19 +122,21 @@ const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
     usePolling: true
 });
 
+loadStartTime();
+
 watcher.on('change', (changedPath) => {
     console.log(`File changed: ${changedPath}`);
     
     if (changedPath === DATABASE_FILE) {
         console.log('Database file changed. Updating GitHub...');
         updateDatabaseOnGitHub();
+        loadStartTime();
     } else {
         console.log('Bot code or other file changed, resetting start time...');
-        updateStartTime();  
+        loadStartTime();
     }
 });
-
-updateStartTime();
+//ss
 
 bot.command('bot', (ctx) => {
     const elapsedTime = Date.now() - BOT_START_TIME;
