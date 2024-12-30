@@ -78,7 +78,7 @@ async function updateDatabaseOnGitHub() {
                 message: `Auto-update database at ${timestamp}`,
                 committer: {
                     name: 'Telegram Bot',
-                    email: 'bot@example.com',
+                    email: 'ivynniobot@gmail.com',
                 },
                 content: fileContent,
                 sha: fileSHA,
@@ -98,45 +98,34 @@ async function updateDatabaseOnGitHub() {
     }
 }
 
-function loadStartTime() {
-    try {
-        const data = fs.readFileSync(BOT_START_TIME_FILE, 'utf8');
-        BOT_START_TIME = JSON.parse(data).startTime;
-        console.log(`Loaded start time: ${BOT_START_TIME}`);
-    } catch (err) {
-        console.error('Error loading start time:', err);
-        BOT_START_TIME = Date.now();
-        fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
-        console.log(`Start time initialized: ${BOT_START_TIME}`);
+// Fungsi untuk menangani perintah /update dari owner
+bot.command('update', (ctx) => {
+    const ownerId = OWNER_USER_ID;  // Ganti dengan ID Telegram pemilik bot
+    if (ctx.from.id === ownerId) {
+        console.log('Owner requested update, updating GitHub database...');
+        updateDatabaseOnGitHub();
+        ctx.reply('Database updated on GitHub!');
+    } else {
+        ctx.reply('You are not authorized to use this command.');
     }
-}
-
-function updateStartTime() {
-    BOT_START_TIME = Date.now();
-    fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
-    console.log(`Start time updated: ${BOT_START_TIME}`);
-}
-
-const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
-    persistent: true,
-    usePolling: true
 });
 
-loadStartTime();
+// Fungsi untuk memantau perubahan file database
+const watcher = chokidar.watch(DATABASE_FILE, {
+    persistent: true,
+    ignoreInitial: true,
+});
 
+// Menangani perubahan pada file database
 watcher.on('change', (changedPath) => {
     console.log(`File changed: ${changedPath}`);
     
     if (changedPath === DATABASE_FILE) {
         console.log('Database file changed. Updating GitHub...');
         updateDatabaseOnGitHub();
-        loadStartTime();
-    } else {
-        console.log('Bot code or other file changed, resetting start time...');
-        loadStartTime();
     }
 });
-//ss
+
 
 bot.command('bot', (ctx) => {
     const elapsedTime = Date.now() - BOT_START_TIME;
