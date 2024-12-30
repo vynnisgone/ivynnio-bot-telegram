@@ -125,13 +125,20 @@ watcher.on('change', (changedPath) => {
 });
 
 
-bot.command('bot', (ctx) => {
-    const elapsedTime = Date.now()
-    const minutes = Math.floor(elapsedTime / 60000);
-    const seconds = Math.floor((elapsedTime % 60000) / 1000);
+let botStartTime = Date.now(); // Waktu saat bot mulai dijalankan
 
+// Perintah '/bot' untuk menghitung durasi bot berjalan
+bot.command('bot', (ctx) => {
+    const currentTime = Date.now(); // Waktu saat perintah dijalankan
+    const elapsedTime = currentTime - botStartTime; // Selisih waktu antara waktu sekarang dan waktu mulai bot
+    
+    const minutes = Math.floor(elapsedTime / 60000); // Hitung menit
+    const seconds = Math.floor((elapsedTime % 60000) / 1000); // Hitung detik
+
+    // Kirimkan balasan dengan durasi waktu bot berjalan
     ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`);
 });
+
 
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
