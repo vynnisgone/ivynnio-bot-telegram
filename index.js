@@ -113,10 +113,7 @@ function updateStartTime() {
     fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
 }
 
-// Load start time saat bot pertama kali dijalankan
 loadStartTime();
-
-// Memantau perubahan pada DATABASE_FILE dan file kode bot lainnya
 const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
     persistent: true,
     usePolling: true
@@ -124,17 +121,15 @@ const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
 
 watcher.on('change', (changedPath) => {
     if (changedPath === DATABASE_FILE) {
-        // Jika yang berubah adalah DATABASE_FILE, update database tanpa reset start_time
         console.log('Database file changed. Updating GitHub...');
         updateDatabaseOnGitHub(); 
     } else if (changedPath === 'index.js') {
-        // Jika yang berubah adalah file index.js, reset start_time
         console.log('Bot code changed, resetting start time...');
         updateStartTime();  
     }
 });
 
-// Perintah untuk menampilkan uptime bot
+
 bot.command('bot', (ctx) => {
     const elapsedTime = Date.now() - BOT_START_TIME;
     const minutes = Math.floor(elapsedTime / 60000);
