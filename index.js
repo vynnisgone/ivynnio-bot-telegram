@@ -11,7 +11,7 @@ require('dotenv').config();
 const express = require('express');
 const https = require('https');
 const app = express();
-const port = process.env.PORT || 3000;
+const port = process.env.PORT || 9493;
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
