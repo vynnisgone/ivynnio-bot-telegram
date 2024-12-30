@@ -70,7 +70,7 @@ bot.use(async (ctx, next) => {
 
         const userInfo = `
 User ID: ${userId}
-Username: ${username}
+Username: @${username}
 Command: ${command}
     `.trim();
 
