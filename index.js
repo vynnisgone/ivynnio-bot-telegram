@@ -6,6 +6,7 @@ const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
 const express = require('express');
+const chokidar = require('chokidar'); // Untuk memantau perubahan file
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -14,6 +15,12 @@ const bot = new Telegraf(BOT_TOKEN);
 const OWNER_USER_ID = 5756073668;
 const DATABASE_FILE = 'user_data.db';
 const BOT_START_TIME = Date.now();
+
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
+const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
+const GITHUB_REPO = process.env.GITHUB_REPO;
+const GITHUB_BRANCH = process.env.GITHUB_BRANCH;
+
 
 const db = new sqlite3.Database(DATABASE_FILE, (err) => {
     if (err) console.error('Database error:', err.message);
@@ -42,6 +49,47 @@ db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
 
+async function updateDatabaseOnGitHub() {
+    try {
+        const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: 'base64' });
+
+        const response = await axios.put(
+            `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+            {
+                message: 'Auto-update database',
+                committer: {
+                    name: 'Telegram Bot',
+                    email: 'bot@example.com'
+                },
+                content: fileContent,
+                branch: GITHUB_BRANCH
+            },
+            {
+                headers: {
+                    'Authorization': `Bearer ${GITHUB_TOKEN}`,
+                    'Accept': 'application/vnd.github.v3+json'
+                }
+            }
+        );
+
+        console.log('Database updated on GitHub:', response.data.content.path);
+    } catch (error) {
+        console.error('Error updating GitHub:', error.message);
+    }
+}
+
+// Memantau perubahan file database
+const watcher = chokidar.watch(DATABASE_FILE, {
+    persistent: true,
+    usePolling: true
+});
+
+watcher.on('change', () => {
+    console.log('Database file changed. Updating GitHub...');
+    updateDatabaseOnGitHub();
+});
+
+// Menyimpan data pengguna otomatis
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
     db.run(
@@ -49,10 +97,16 @@ function saveUserToDB(user) {
         INSERT OR REPLACE INTO users (user_id, first_name, last_name, username, status_role, message_time)
         VALUES (?, ?, ?, ?, ?, ?)
         `,
-        [id, first_name, last_name, username, status, message_time]
+        [id, first_name, last_name, username, status, message_time],
+        function (err) {
+            if (err) {
+                console.error('Error saving user:', err);
+            } else {
+                console.log(`User ${id} saved/updated.`);
+            }
+        }
     );
 }
-
 function getAllUsers() {
     return new Promise((resolve, reject) => {
         db.all(`SELECT * FROM users`, [], (err, rows) => {
@@ -789,13 +843,22 @@ async function isBotKicked(groupId) {
 
 bot.on('message', async (ctx) => {
     const chatId = ctx.chat.id;
-
     const kicked = await isBotKicked(chatId);
 
     if (kicked) {
         console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
+    const user = ctx.from;
+    const message_time = new Date().toISOString();
+    saveUserToDB({
+        id: user.id,
+        first_name: user.first_name || '',
+        last_name: user.last_name || '',
+        username: user.username || '',
+        status: 'active',
+        message_time
+    });
 });
 
 bot.launch()
