@@ -6,13 +6,14 @@ const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
 const express = require('express');
-const chokidar = require('chokidar'); // Untuk memantau perubahan file
+const chokidar = require('chokidar');
 require('dotenv').config();
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const bot = new Telegraf(BOT_TOKEN);
 
 const OWNER_USER_ID = 5756073668;
+let BOT_START_TIME;
 const DATABASE_FILE = 'user_data.db';
 const BOT_START_TIME_FILE = 'bot_start_time.json';
 
@@ -52,7 +53,6 @@ async function updateDatabaseOnGitHub() {
     try {
         const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: 'base64' });
 
-        // Dapatkan SHA file
         const { data: fileData } = await axios.get(
             `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
             {
@@ -65,11 +65,9 @@ async function updateDatabaseOnGitHub() {
 
         const fileSHA = fileData.sha;
 
-        // Format waktu untuk pesan commit
         const now = new Date();
-        const timestamp = now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }); // Sesuaikan zona waktu
+        const timestamp = now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' });
 
-        // Perbarui file di GitHub
         const response = await axios.put(
             `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
             {
@@ -79,7 +77,7 @@ async function updateDatabaseOnGitHub() {
                     email: 'bot@example.com',
                 },
                 content: fileContent,
-                sha: fileSHA, // Tambahkan SHA file
+                sha: fileSHA,
                 branch: GITHUB_BRANCH,
             },
             {
@@ -96,8 +94,6 @@ async function updateDatabaseOnGitHub() {
     }
 }
 
-let BOT_START_TIME;
-
 function loadStartTime() {
     try {
         const data = fs.readFileSync(BOT_START_TIME_FILE, 'utf8');
@@ -105,20 +101,19 @@ function loadStartTime() {
         console.log(`Loaded start time: ${BOT_START_TIME}`);
     } catch (err) {
         console.error('Error loading start time:', err);
-        BOT_START_TIME = Date.now(); 
+        BOT_START_TIME = Date.now();
         fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
+        console.log(`Start time initialized: ${BOT_START_TIME}`);
     }
 }
 
-
 function updateStartTime() {
-    BOT_START_TIME = Date.now(); 
+    BOT_START_TIME = Date.now();
     fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
     console.log(`Start time updated: ${BOT_START_TIME}`);
 }
-loadStartTime();
 
-const watcher = chokidar.watch('.', { // Memantau semua file dalam direktori ini
+const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
     persistent: true,
     usePolling: true
 });
@@ -126,19 +121,16 @@ const watcher = chokidar.watch('.', { // Memantau semua file dalam direktori ini
 watcher.on('change', (changedPath) => {
     console.log(`File changed: ${changedPath}`);
     
-    // Cek apakah file yang berubah adalah DATABASE_FILE atau file lain
     if (changedPath === DATABASE_FILE) {
         console.log('Database file changed. Updating GitHub...');
         updateDatabaseOnGitHub();
-        loadStartTime();  // Tidak mereset start time jika hanya database yang berubah
     } else {
-        console.log('Bot code changed, resetting start time...');
-        updateDatabaseOnGitHub(); 
-        updateStartTime();  // Reset start time jika file selain database yang berubah
+        console.log('Bot code or other file changed, resetting start time...');
+        updateStartTime();  
     }
 });
 
-
+loadStartTime();
 
 bot.command('bot', (ctx) => {
     const elapsedTime = Date.now() - BOT_START_TIME;
@@ -147,8 +139,6 @@ bot.command('bot', (ctx) => {
 
     ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`);
 });
-
-
 
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
@@ -167,6 +157,7 @@ function saveUserToDB(user) {
         }
     );
 }
+
 function getAllUsers() {
     return new Promise((resolve, reject) => {
         db.all(`SELECT * FROM users`, [], (err, rows) => {
@@ -195,22 +186,20 @@ bot.use(async (ctx, next) => {
 });
 
 const commands = [
-        { command: 'start', description: 'Start the bot' },
-        { command: 'command', description: 'List available commands' },
-        { command: 'check', description: 'Check user information' },
-        { command: 'bot', description: 'Bot information' },
-        { command: 'broadcast', description: 'Send a broadcast message' },
-        { command: 'filter', description: 'Add a filter' },
-        { command: 'filters', description: 'View all filters' },
-        { command: 'unfilter', description: 'Remove a filter' },
-        { command: 'addprem', description: 'Add a premium user' },
-        { command: 'delprem', description: 'Remove a premium user' },
-        { command: 'listprem', description: 'List all premium users' },
-        { command: 'obfus', description: 'Obfuscate a Lua file' },
-        { command: 'lua', description: 'Execute Lua code' }
-
-    ];
-
+    { command: 'start', description: 'Start the bot' },
+    { command: 'command', description: 'List available commands' },
+    { command: 'check', description: 'Check user information' },
+    { command: 'bot', description: 'Bot information' },
+    { command: 'broadcast', description: 'Send a broadcast message' },
+    { command: 'filter', description: 'Add a filter' },
+    { command: 'filters', description: 'View all filters' },
+    { command: 'unfilter', description: 'Remove a filter' },
+    { command: 'addprem', description: 'Add a premium user' },
+    { command: 'delprem', description: 'Remove a premium user' },
+    { command: 'listprem', description: 'List all premium users' },
+    { command: 'obfus', description: 'Obfuscate a Lua file' },
+    { command: 'lua', description: 'Execute Lua code' }
+];
 
 bot.telegram.setMyCommands(commands).then(() => {
     console.log('Bot commands set.');
@@ -259,19 +248,16 @@ bot.command('send', async (ctx) => {
     }
 });
 
-
-
-
 const containsDangerousOperations = (luaCode) => {
     const forbiddenPatterns = [
-        /os\./i,                                          // Blok semua operasi os
-        /io\./i,                                          // Blok semua operasi io
-        /debug\./i,                                       // Blok akses ke library debug
-        /require\s*\(\s*['"][^'"]*['"]\s*\)/i,            // Blok require tidak aman
-        /load/i,                                          // Blok fungsi load atau variannya
-        /dofile/i,                                        // Blok dofile
-        /package\.loaded/i,                               // Blok akses package
-        /_G/i                                             // Blok akses global environment
+        /os\./i,
+        /io\./i,
+        /debug\./i,
+        /require\s*\(\s*['"][^'"]*['"]\s*\)/i,
+        /load/i,
+        /dofile/i,
+        /package\.loaded/i,
+        /_G/i
     ];
 
     return forbiddenPatterns.some((pattern) => pattern.test(luaCode));
@@ -280,7 +266,6 @@ const containsDangerousOperations = (luaCode) => {
 const executeLua = (luaCode, ctx, filenamed) => {
     return new Promise((resolve, reject) => {
         const sandboxedCode = `
-            -- Hilangkan fungsi berbahaya
             os = nil
             io = nil
             debug = nil
@@ -305,23 +290,20 @@ const executeLua = (luaCode, ctx, filenamed) => {
             const luaVersion = luaVersions[tryIndex];
             console.log(`Mencoba eksekusi dengan ${luaVersion}...`);
 
-            // Gunakan `timeout` untuk membatasi durasi proses
-            const command = `timeout 5s ${luaVersion} ${filePath}`; // Batas waktu 5 detik
+            const command = `timeout 5s ${luaVersion} ${filePath}`;
             exec(command, (error, stdout, stderr) => {
                 if (error) {
                     if (error.signal === 'SIGTERM') {
-                        // Timeout terjadi
-                        notifyOwnerTimeout(ctx, filenamed); // Kirim notifikasi ke owner
+                        notifyOwnerTimeout(ctx, filenamed);
                         reject('Eksekusi skrip Lua dihentikan karena terlalu lama.');
                     } else {
                         tryIndex++;
                         tryNextVersion();
                     }
                 } else {
-                    // Filter output untuk menyembunyikan file tertentu
                     const filteredOutput = stdout
                         .split('\n')
-                        .filter(line => !line.includes('secretFile.txt')) // Filter file tertentu
+                        .filter(line => !line.includes('secretFile.txt'))
                         .join('\n');
                     resolve(filteredOutput);
                 }
@@ -346,20 +328,19 @@ const notifyOwnerTimeout = async (ctx, filenamed) => {
 - File Name: ${filenamed}
     `.trim();
 
-    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik bot
+    const ownerChatId = OWNER_USER_ID;
     await ctx.telegram.sendDocument(ownerChatId, {
         source: file.data,
         filename: `${filenamed}.lua`,
     });
 
     await ctx.telegram.sendMessage(ownerChatId, `
-Skrip Lua menyebabkan timeout dan telah dihentikan.
+Skrip Lua menyebabkan timeout telah dihentikan.
 
 Informasi Pengirim:
 ${userInfo}
     `);
 };
-
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
@@ -380,7 +361,6 @@ bot.command('lua', async (ctx) => {
             return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
         }
 
-        // Jalankan kode Lua jika aman
         const result = await executeLua(luaCode, ctx, filenamed);
         ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
             parse_mode: 'Markdown',
