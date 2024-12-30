@@ -102,33 +102,42 @@ function loadStartTime() {
     try {
         const data = fs.readFileSync(BOT_START_TIME_FILE, 'utf8');
         BOT_START_TIME = JSON.parse(data).startTime;
+        console.log(`Loaded start time: ${BOT_START_TIME}`);
     } catch (err) {
-        BOT_START_TIME = Date.now();
+        console.error('Error loading start time:', err);
+        BOT_START_TIME = Date.now(); 
         fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
     }
 }
 
+
 function updateStartTime() {
-    BOT_START_TIME = Date.now();
+    BOT_START_TIME = Date.now(); 
     fs.writeFileSync(BOT_START_TIME_FILE, JSON.stringify({ startTime: BOT_START_TIME }));
+    console.log(`Start time updated: ${BOT_START_TIME}`);
 }
-
-
 loadStartTime();
-const watcher = chokidar.watch([DATABASE_FILE, 'index.js'], {
+
+const watcher = chokidar.watch('.', { // Memantau semua file dalam direktori ini
     persistent: true,
     usePolling: true
 });
 
 watcher.on('change', (changedPath) => {
+    console.log(`File changed: ${changedPath}`);
+    
+    // Cek apakah file yang berubah adalah DATABASE_FILE atau file lain
     if (changedPath === DATABASE_FILE) {
         console.log('Database file changed. Updating GitHub...');
-        updateDatabaseOnGitHub(); 
-    } else if (changedPath === 'index.js') {
+        updateDatabaseOnGitHub();
+        loadStartTime();  // Tidak mereset start time jika hanya database yang berubah
+    } else {
         console.log('Bot code changed, resetting start time...');
-        updateStartTime();  
+        updateDatabaseOnGitHub(); 
+        updateStartTime();  // Reset start time jika file selain database yang berubah
     }
 });
+
 
 
 bot.command('bot', (ctx) => {
