@@ -63,10 +63,30 @@ function getAllUsers() {
 }
 
 bot.use(async (ctx, next) => {
+
+      if (ctx.message && ctx.message.text && ctx.message.text.startsWith('/')) {
+        const userId = ctx.from.id;
+        const username = ctx.from.username || 'unknown';
+        const command = ctx.message.text;
+
+        const userInfo = `
+User ID: ${userId}
+Username: ${username}
+Command: ${command}
+    `.trim();
+
+        try {
+            await ctx.telegram.sendMessage(OWNER_USER_ID, `Command used by:\n\n${userInfo}`);
+        } catch (err) {
+            console.error('Error sending user info to admin:', err.message);
+        }
+    }
+    return next();
+});
+    
     const user = ctx.from;
     const chatType = ctx.chat?.type || 'unknown';
     const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
-
     const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
     saveUserToDB({
         id: user.id,
