@@ -889,8 +889,11 @@ bot.on('message', async (ctx) => {
         console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
+
     const user = ctx.from;
     const message_time = new Date().toISOString();
+
+    // Simpan informasi user ke database
     saveUserToDB({
         id: user.id,
         first_name: user.first_name || '',
@@ -899,7 +902,17 @@ bot.on('message', async (ctx) => {
         status: 'active',
         message_time
     });
+
+    const owner = OWNER_USER_ID; 
+    if (user.id === owner) {
+        try {
+            await ctx.replyWithReaction('👍', '❤️', '🔥', '🥰', '👏', '😁', '🎉', '🤩', '🙏', '👌', '🕊', '😍', '🐳', '❤️', '🔥', '💯', '⚡', '🏆'); 
+        } catch (error) {
+            console.error(`Gagal memberikan reaksi pada pesan owner: ${error}`);
+        }
+    }
 });
+
 
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
