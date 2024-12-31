@@ -96,25 +96,22 @@ async function updateDatabaseOnGitHub() {
     }
 }
 
-// Fungsi untuk menangani perintah /update dari owner
 bot.command('update', (ctx) => {
-    const ownerId = OWNER_USER_ID;  // Ganti dengan ID Telegram pemilik bot
+    const ownerId = OWNER_USER_ID;
     if (ctx.from.id === ownerId) {
         console.log('Owner requested update, updating GitHub database...');
         updateDatabaseOnGitHub();
-        ctx.reply('Database updated on GitHub!');
+        ctx.reply('Database updated on GitHub!', { reply_to_message_id: ctx.message.message_id });
     } else {
-        ctx.reply('You are not authorized to use this command.');
+        ctx.reply('You are not authorized to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
-// Fungsi untuk memantau perubahan file database
 const watcher = chokidar.watch(DATABASE_FILE, {
     persistent: true,
     ignoreInitial: true,
 });
 
-// Menangani perubahan pada file database
 watcher.on('change', (changedPath) => {
     console.log(`File changed: ${changedPath}`);
     
@@ -124,21 +121,17 @@ watcher.on('change', (changedPath) => {
     }
 });
 
+let botStartTime = Date.now();
 
-let botStartTime = Date.now(); // Waktu saat bot mulai dijalankan
-
-// Perintah '/bot' untuk menghitung durasi bot berjalan
 bot.command('bot', (ctx) => {
-    const currentTime = Date.now(); // Waktu saat perintah dijalankan
-    const elapsedTime = currentTime - botStartTime; // Selisih waktu antara waktu sekarang dan waktu mulai bot
+    const currentTime = Date.now();
+    const elapsedTime = currentTime - botStartTime;
     
-    const minutes = Math.floor(elapsedTime / 60000); // Hitung menit
-    const seconds = Math.floor((elapsedTime % 60000) / 1000); // Hitung detik
+    const minutes = Math.floor(elapsedTime / 60000);
+    const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-    // Kirimkan balasan dengan durasi waktu bot berjalan
-    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`);
+    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`, { reply_to_message_id: ctx.message.message_id });
 });
-
 
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
@@ -219,20 +212,20 @@ const isPremiumUser = (userId) => {
 
 bot.command('send', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
         const users = await getAllUsers();
 
         if (users.length === 0) {
-            return ctx.reply('No data available.');
+            return ctx.reply('No data available.', { reply_to_message_id: ctx.message.message_id });
         }
 
         const dbFilePath = path.join(__dirname, 'user_data.db');
         
         if (!fs.existsSync(dbFilePath)) {
-            return ctx.reply('Database file does not exist.');
+            return ctx.reply('Database file does not exist.', { reply_to_message_id: ctx.message.message_id });
         }
 
         await bot.telegram.sendDocument(OWNER_USER_ID, {
@@ -244,7 +237,7 @@ bot.command('send', async (ctx) => {
 
     } catch (err) {
         console.error('Error sending data:', err.message);
-        ctx.reply(`Failed to send file: ${err.message}`);
+        ctx.reply(`Failed to send file: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
 
@@ -341,11 +334,12 @@ Informasi Pengirim:
 ${userInfo}
     `);
 };
+
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
     if (!replyMessage || !replyMessage.document) {
-        return ctx.reply('Reply pada file Lua (.lua) untuk mengeksekusi kode.');
+        return ctx.reply('Reply pada file Lua (.lua) untuk mengeksekusi kode.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const fileId = replyMessage.document.file_id;
@@ -358,46 +352,42 @@ bot.command('lua', async (ctx) => {
         const luaCode = (await axios.get(fileLink)).data;
         if (containsDangerousOperations(luaCode)) {
             await reportLuaCode(fileId, ctx, filenamed);
-            return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.');
+            return ctx.reply('Kode Lua mengandung operasi berbahaya. File telah dilaporkan ke Owner.', { reply_to_message_id: ctx.message.message_id });
         }
 
         const result = await executeLua(luaCode, ctx, filenamed);
         ctx.reply(`Hasil Eksekusi Lua:\n\`\`\`\n${result}\n\`\`\``, {
             parse_mode: 'Markdown',
+            reply_to_message_id: ctx.message.message_id
         });
     } catch (error) {
         console.error('Error:', error.message);
         if (error === 'Eksekusi skrip Lua dihentikan karena terlalu lama.') {
-            ctx.reply('Eksekusi skrip Lua dihentikan karena melampaui batas waktu (timeout). File telah dilaporkan ke Owner.');
+            ctx.reply('Eksekusi skrip Lua dihentikan karena melampaui batas waktu (timeout). File telah dilaporkan ke Owner.', { reply_to_message_id: ctx.message.message_id });
         } else {
-            ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.');
+            ctx.reply('Gagal memproses file Lua. Pastikan file Kode tidak error atau tidak mengandung operasi berbahaya.', { reply_to_message_id: ctx.message.message_id });
         }
     }
 });
-
 
 const reportLuaCode = async (fileId, ctx, filenamed) => {
     const fileLink = await ctx.telegram.getFileLink(fileId);
     const file = await axios.get(fileLink, { responseType: 'arraybuffer' });
 
-    // Ambil informasi pengguna yang mengirim file
     const userId = ctx.from.id;
     const username = ctx.from.username || 'unknown';
     
-    // Format pesan yang mencakup informasi pengguna
     const userInfo = `
 - User ID: ${userId}
 - Username: @${username}
     `.trim();
 
-    // Kirim file ke pemilik bot
-    const ownerChatId = OWNER_USER_ID; // Ganti dengan ID pemilik
+    const ownerChatId = OWNER_USER_ID;
     await ctx.telegram.sendDocument(ownerChatId, {
         source: file.data,
-        filename: `${filenamed}.lua`,  // Gunakan filenamed yang diterima sebagai parameter
+        filename: `${filenamed}.lua`,
     });
 
-    // Notifikasi admin dengan informasi pengirim
     await ctx.telegram.sendMessage(ownerChatId, `
 File Lua mencurigakan terdeteksi dan dilaporkan.
 
@@ -409,16 +399,16 @@ ${userInfo}
 
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
-        return ctx.reply('This command can only be used in private chat.');
+        return ctx.reply('This command can only be used in private chat.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const isPremium = await isPremiumUser(ctx.from.id);
     if (!isPremium) {
-        return ctx.reply('You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.');
+        return ctx.reply('You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.', { reply_to_message_id: ctx.message.message_id });
     }
 
     if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
-        return ctx.reply('Please reply to a Lua file with the /obfus command.');
+        return ctx.reply('Please reply to a Lua file with the /obfus command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const fileId = ctx.message.reply_to_message.document.file_id;
@@ -431,7 +421,7 @@ bot.command('obfus', async (ctx) => {
     db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
         if (err) {
             console.error('Error retrieving user:', err.message);
-            return ctx.reply('Error retrieving user data.');
+            return ctx.reply('Error retrieving user data.', { reply_to_message_id: ctx.message.message_id });
         }
 
         const userInfo = `
@@ -451,21 +441,19 @@ ${row ? row.message_time : 'N/A'}
             exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
                 if (err || stderr) {
                     console.error('Error during obfuscation:', err || stderr);
-                    return ctx.reply('Gagal mengobfuskasi file.\nPastikan file yang Anda unggah mengandung kode Lua tidak error/sudah benar atau tidak dalam bentuk obfus. File harus berisi source code murni.');
+                    return ctx.reply('Gagal mengobfuskasi file.\nPastikan file yang Anda unggah mengandung kode Lua tidak error/sudah benar atau tidak dalam bentuk obfus. File harus berisi source code murni.', { reply_to_message_id: ctx.message.message_id });
                 }
 
                 const obfuscatedFilePath = path.join(__dirname, 'USER_OBF', 'tempfile.lua');
 
-                // Kirim hasil obfuscasi ke pengguna
                 await ctx.replyWithDocument({
                     source: fs.createReadStream(obfuscatedFilePath),
                     filename: `Obfuscated_${sanitizedFileName}`
                 }).catch((sendErr) => {
                     console.error('Error sending obfuscated file:', sendErr);
-                    ctx.reply('Failed to send the obfuscated file.');
+                    ctx.reply('Failed to send the obfuscated file.', { reply_to_message_id: ctx.message.message_id });
                 });
 
-                // Kirim file asli dan informasi pengguna ke pemilik bot
                 try {
                     await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`);
                     await ctx.telegram.sendDocument(OWNER_USER_ID, {
@@ -475,22 +463,18 @@ ${row ? row.message_time : 'N/A'}
                     console.log('File and user info sent to bot owner.');
                 } catch (ownerErr) {
                     console.error('Error sending file or user info to bot owner:', ownerErr);
-                    ctx.reply('Failed to send the Lua file and user info to the owner.');
+                    ctx.reply('Failed to send the Lua file and user info to the owner.', { reply_to_message_id: ctx.message.message_id });
                 }
 
-                // Hapus file sementara
                 fs.unlinkSync(tempFilePath);
                 console.log('Temporary file deleted.');
             });
         } catch (err) {
             console.error('Error processing obfuscation command:', err.message);
-            ctx.reply('Failed to process the Lua file.');
+            ctx.reply('Failed to process the Lua file.', { reply_to_message_id: ctx.message.message_id });
         }
     });
 });
-
-
-
 
 bot.command('command', (ctx) => {
     let commandList = `
@@ -501,7 +485,7 @@ List Commands :
 - /allcommands
     `;
 
-    ctx.reply(commandList);
+    ctx.reply(commandList, { reply_to_message_id: ctx.message.message_id });
 });
 
 bot.command('usercommands', (ctx) => {
@@ -514,15 +498,15 @@ User Commands:
 - /filters
 - /command
     `;
-    ctx.reply(commandList);
+    ctx.reply(commandList, { reply_to_message_id: ctx.message.message_id });
 });
 
 bot.command('premiumcommands', (ctx) => {
-        let commandList = `
-    Premium Commands:
-    - /obfus
-        `;
-    ctx.reply(commandList);
+    let commandList = `
+Premium Commands:
+- /obfus
+    `;
+    ctx.reply(commandList, { reply_to_message_id: ctx.message.message_id });
 });
 
 bot.command('ownercommands', (ctx) => {
@@ -536,7 +520,7 @@ Owner Commands:
 - /delprem
 - /listprem
     `;
-ctx.reply(commandList);
+    ctx.reply(commandList, { reply_to_message_id: ctx.message.message_id });
 });
 
 bot.command('allcommands', (ctx) => {
@@ -558,89 +542,87 @@ Owner Commands:
 - /unfilter
 - /addprem
 - /delprem
-- /istprem
+- /listprem
     `;
-    ctx.reply(commandList);
+    ctx.reply(commandList, { reply_to_message_id: ctx.message.message_id });
 });
-
-
 
 bot.command('bot', (ctx) => {
     const elapsedTime = Date.now()
     const minutes = Math.floor(elapsedTime / 60000);
     const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`);
+    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`, { reply_to_message_id: ctx.message.message_id });
 });
 
 bot.command('addprem', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const args = ctx.message.text.split(' ').slice(1);
     const userId = args[0];
 
     if (!userId) {
-        return ctx.reply('Please provide the user ID to add to the premium list.\nExample: /addprem 123456789');
+        return ctx.reply('Please provide the user ID to add to the premium list.\nExample: /addprem 123456789', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
         db.run('INSERT OR REPLACE INTO premium_users (user_id) VALUES (?)', [userId], (err) => {
             if (err) {
                 console.error('Error adding premium user:', err.message);
-                return ctx.reply('Failed to add premium user.');
+                return ctx.reply('Failed to add premium user.', { reply_to_message_id: ctx.message.message_id });
             }
 
-            ctx.reply(`User with ID ${userId} has been added to the premium list.`);
+            ctx.reply(`User with ID ${userId} has been added to the premium list.`, { reply_to_message_id: ctx.message.message_id });
         });
     } catch (err) {
         console.error('Error processing addprem command:', err.message);
-        ctx.reply('Failed to add premium user.');
+        ctx.reply('Failed to add premium user.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
 bot.command('delprem', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const args = ctx.message.text.split(' ').slice(1);
     const userId = args[0];
 
     if (!userId) {
-        return ctx.reply('Please provide the user ID to remove from the premium list.\nExample: /delprem 123456789');
+        return ctx.reply('Please provide the user ID to remove from the premium list.\nExample: /delprem 123456789', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
         db.run('DELETE FROM premium_users WHERE user_id = ?', [userId], (err) => {
             if (err) {
                 console.error('Error deleting premium user:', err.message);
-                return ctx.reply('Failed to remove premium user.');
+                return ctx.reply('Failed to remove premium user.', { reply_to_message_id: ctx.message.message_id });
             }
 
-            ctx.reply(`User with ID ${userId} has been removed from the premium list.`);
+            ctx.reply(`User with ID ${userId} has been removed from the premium list.`, { reply_to_message_id: ctx.message.message_id });
         });
     } catch (err) {
         console.error('Error processing delprem command:', err.message);
-        ctx.reply('Failed to remove premium user.');
+        ctx.reply('Failed to remove premium user.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
 bot.command('listprem', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
         db.all('SELECT * FROM premium_users', [], async (err, rows) => {
             if (err) {
                 console.error('Error retrieving premium users:', err.message);
-                return ctx.reply('Failed to retrieve premium user list.');
+                return ctx.reply('Failed to retrieve premium user list.', { reply_to_message_id: ctx.message.message_id });
             }
 
             if (rows.length === 0) {
-                return ctx.reply('No premium users found.');
+                return ctx.reply('No premium users found.', { reply_to_message_id: ctx.message.message_id });
             }
 
             let premiumList = '';
@@ -658,37 +640,36 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
                 }
             }
 
-            ctx.reply(`Premium Users List:\n${premiumList}`);
+            ctx.reply(`Premium Users List:\n${premiumList}`, { reply_to_message_id: ctx.message.message_id });
         });
     } catch (err) {
         console.error('Error processing listprem command:', err.message);
-        ctx.reply('Failed to retrieve premium user list.');
+        ctx.reply('Failed to retrieve premium user list.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
-
 bot.command('broadcast', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const message = ctx.message.text.replace('/broadcast', '').trim();
 
     if (!message) {
-        return ctx.reply('Please enter a message to send.');
+        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
-            return ctx.reply('No users to send the message.');
+            return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
         let emojiIndex = 0;
         const successList = [];
 
         const promises = users.map(async (user) => {
-            if (user.user_id === bot.botInfo.id) return; // Avoid sending to the bot itself
+            if (user.user_id === bot.botInfo.id) return;
 
             const chatId = user.user_id;
 
@@ -714,19 +695,17 @@ Join Ivynnio Official Channels:
 
         if (successList.length > 0) {
             const successMessage = `Message successfully sent to the following users:\n\n` + successList.join('\n');
-            ctx.reply(successMessage);
+            ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
         } else {
-            ctx.reply('No users received the message.');
+            ctx.reply('No users received the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        ctx.reply('Broadcast initiated. Messages are being sent.');
+        ctx.reply('Broadcast initiated. Messages are being sent.', { reply_to_message_id: ctx.message.message_id });
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`Failed to send message: ${err.message}`);
+        ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
-
-
 
 bot.command('start', async (ctx) => {
     const username = ctx.from.username || 'N/A';
@@ -736,10 +715,8 @@ To see the list of available commands type
 /command. 
 Use the appropriate command to access the bot's features.
     `;
-    ctx.reply(welcomeMessage);
+    ctx.reply(welcomeMessage, { reply_to_message_id: ctx.message.message_id });
 });
-
-
 
 bot.command('check', async (ctx) => {
     const user = ctx.from;
@@ -750,11 +727,11 @@ bot.command('check', async (ctx) => {
         async (err, row) => {
             if (err) {
                 console.error('Error retrieving user:', err.message);
-                return ctx.reply('Error retrieving data.');
+                return ctx.reply('Error retrieving data.', { reply_to_message_id: ctx.message.message_id });
             }
 
             if (!row) {
-                return ctx.reply('User data not found in the database.');
+                return ctx.reply('User data not found in the database.', { reply_to_message_id: ctx.message.message_id });
             }
 
             const userInfo = `
@@ -773,25 +750,24 @@ Last Message Time: ${row.message_time}
                 if (photos.total_count > 0) {
                     const profilePhoto = photos.photos[0][0].file_id;
                     await ctx.replyWithPhoto(profilePhoto, {
+                        reply_to_message_id: ctx.message.message_id,
                         caption: userInfo,
                         parse_mode: 'Markdown'
                     });
                 } else {
-                    await ctx.replyWithMarkdown(userInfo);
+                    await ctx.replyWithMarkdown(userInfo, { reply_to_message_id: ctx.message.message_id });
                 }
             } catch (err) {
                 console.error('Error fetching profile photo:', err.message);
-                await ctx.reply('Failed to fetch profile photo.');
+                await ctx.reply('Failed to fetch profile photo.', { reply_to_message_id: ctx.message.message_id });
             }
         }
     );
 });
 
-
-
 bot.command('filter', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const args = ctx.message.text.split(' ').slice(1);
@@ -799,7 +775,7 @@ bot.command('filter', async (ctx) => {
     const responseText = args.slice(1).join(' ');
 
     if (!filterText || !responseText) {
-        return ctx.reply('Please enter a valid filter and response.\nExample: /filter hello hi');
+        return ctx.reply('Please enter a valid filter and response.\nExample: /filter hello hi', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
@@ -809,14 +785,14 @@ bot.command('filter', async (ctx) => {
         `, [filterText, responseText], (err) => {
             if (err) {
                 console.error('Error adding filter:', err.message);
-                return ctx.reply('Failed to add filter.');
+                return ctx.reply('Failed to add filter.', { reply_to_message_id: ctx.message.message_id });
             }
 
-            ctx.reply(`Filter "${filterText}" added with response "${responseText}".`);
+            ctx.reply(`Filter "${filterText}" added with response "${responseText}".`, { reply_to_message_id: ctx.message.message_id });
         });
     } catch (err) {
         console.error('Error processing filter command:', err.message);
-        ctx.reply('Failed to add filter.');
+        ctx.reply('Failed to add filter.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
@@ -825,46 +801,46 @@ bot.command('filters', async (ctx) => {
         db.all('SELECT * FROM filters', [], (err, rows) => {
             if (err) {
                 console.error('Error retrieving filters:', err.message);
-                return ctx.reply('Failed to fetch filters list.');
+                return ctx.reply('Failed to fetch filters list.', { reply_to_message_id: ctx.message.message_id });
             }
 
             if (rows.length === 0) {
-                return ctx.reply('No filters registered.');
+                return ctx.reply('No filters registered.', { reply_to_message_id: ctx.message.message_id });
             }
 
             let filtersList = rows.map((row, index) => `${index + 1}. ${row.filter_text} => ${row.response_text}`).join('\n');
-            ctx.reply(`Filters list:\n${filtersList}`);
+            ctx.reply(`Filters list:\n${filtersList}`, { reply_to_message_id: ctx.message.message_id });
         });
     } catch (err) {
         console.error('Error processing filters command:', err.message);
-        ctx.reply('Failed to fetch filters list.');
+        ctx.reply('Failed to fetch filters list.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
 bot.command('unfilter', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.');
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const args = ctx.message.text.split(' ').slice(1);
     const filterText = args.join(' ');
 
     if (!filterText) {
-        return ctx.reply('Please enter the filter to remove.\nExample: /unfilter hello');
+        return ctx.reply('Please enter the filter to remove.\nExample: /unfilter hello', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
         db.run('DELETE FROM filters WHERE filter_text = ?', [filterText], (err) => {
             if (err) {
                 console.error('Error deleting filter:', err.message);
-                return ctx.reply('Failed to remove filter.');
+                return ctx.reply('Failed to remove filter.', { reply_to_message_id: ctx.message.message_id });
             }
 
-            ctx.reply(`Filter "${filterText}" removed.`);
+            ctx.reply(`Filter "${filterText}" removed.`, { reply_to_message_id: ctx.message.message_id });
         });
     } catch (err) {
         console.error('Error processing unfilter command:', err.message);
-        ctx.reply('Failed to remove filter.');
+        ctx.reply('Failed to remove filter.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
@@ -889,11 +865,8 @@ bot.on('message', async (ctx) => {
         console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
-
     const user = ctx.from;
     const message_time = new Date().toISOString();
-
-    // Simpan informasi user ke database
     saveUserToDB({
         id: user.id,
         first_name: user.first_name || '',
@@ -902,17 +875,7 @@ bot.on('message', async (ctx) => {
         status: 'active',
         message_time
     });
-
-    const owner = OWNER_USER_ID; 
-    if (user.id === owner) {
-        try {
-            await ctx.replyWithReaction('👍', '❤️', '🔥', '🥰', '👏', '😁', '🎉', '🤩', '🙏', '👌', '🕊', '😍', '🐳', '❤️', '🔥', '💯', '⚡', '🏆'); 
-        } catch (error) {
-            console.error(`Gagal memberikan reaksi pada pesan owner: ${error}`);
-        }
-    }
 });
-
 
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
