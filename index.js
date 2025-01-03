@@ -75,7 +75,7 @@ async function updateDatabaseOnGitHub() {
             {
                 message: `Auto-update database at ${timestamp}`,
                 committer: {
-                    name: 'Telegram Bot',
+                    name: 'Ivynnio Telegram Bot',
                     email: 'ivynniobot@gmail.com',
                 },
                 content: fileContent,
@@ -100,26 +100,14 @@ bot.command('update', (ctx) => {
     const ownerId = OWNER_USER_ID;
     if (ctx.from.id === ownerId) {
         console.log('Owner requested update, updating GitHub database...');
-        updateDatabaseOnGitHub();
-        ctx.reply('Database updated on GitHub!', { reply_to_message_id: ctx.message.message_id });
+        updateDatabaseOnGitHub()
+            .then(() => ctx.reply('Database updated on GitHub!', { reply_to_message_id: ctx.message.message_id }))
+            .catch((err) => ctx.reply(`Failed to update database: ${err.message}`, { reply_to_message_id: ctx.message.message_id }));
     } else {
         ctx.reply('You are not authorized to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 });
 
-const watcher = chokidar.watch(DATABASE_FILE, {
-    persistent: true,
-    ignoreInitial: true,
-});
-
-watcher.on('change', (changedPath) => {
-    console.log(`File changed: ${changedPath}`);
-    
-    if (changedPath === DATABASE_FILE) {
-        console.log('Database file changed. Updating GitHub...');
-        updateDatabaseOnGitHub();
-    }
-});
 
 let botStartTime = Date.now();
 
