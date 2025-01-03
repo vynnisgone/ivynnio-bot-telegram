@@ -696,78 +696,6 @@ Join Ivynnio Official Channels:
 });
 
 
-bot.command('broadcastpoll', async (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    const args = ctx.message.text.split('\n');
-    if (args.length < 3) {
-        return ctx.reply(
-            "Format salah! Gunakan format berikut:\n\n" +
-            "/broadcastpoll\n[Question]\n[Option 1]\n[Option 2]\n...",
-            { reply_to_message_id: ctx.message.message_id }
-        );
-    }
-
-    const question = args[1];
-    const options = args.slice(2);
-
-    if (!question || options.length < 2) {
-        return ctx.reply(
-            'Harap masukkan pertanyaan dan setidaknya dua opsi untuk polling.',
-            { reply_to_message_id: ctx.message.message_id }
-        );
-    }
-
-    try {
-        const users = await getAllUsers(); // Ambil semua pengguna
-        if (users.length === 0) {
-            return ctx.reply('Tidak ada pengguna untuk menerima polling.', { reply_to_message_id: ctx.message.message_id });
-        }
-
-        const successList = [];
-        const failedList = [];
-
-        const promises = users.map(async (user) => {
-            if (user.user_id === bot.botInfo.id) return;
-
-            const chatId = user.user_id;
-
-            try {
-                // Kirim polling
-                await ctx.telegram.sendPoll(chatId, question, options, {
-                    is_anonymous: true, // Ubah ke false jika ingin polling tidak anonim
-                });
-                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
-            } catch (err) {
-                console.error(`Failed to send poll to ${chatId}:`, err.message);
-                failedList.push(chatId); // Simpan ID pengguna yang gagal
-            }
-        });
-
-        await Promise.all(promises);
-
-        // Laporan ke owner
-        if (successList.length > 0) {
-            const successMessage = `Polling berhasil dikirim ke pengguna berikut:\n\n` + successList.join('\n');
-            await ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
-        }
-
-        if (failedList.length > 0) {
-            const failedMessage = `Polling gagal dikirim ke ${failedList.length} pengguna.`;
-            console.log(failedMessage); // Hanya log ke konsol
-        }
-
-        await ctx.reply('Broadcast polling selesai.', { reply_to_message_id: ctx.message.message_id });
-    } catch (err) {
-        console.error('Error sending broadcast poll:', err.message);
-        ctx.reply(`Gagal mengirim polling: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
-    }
-});
-
-
-
 bot.command('start', async (ctx) => {
     const username = ctx.from.username || 'N/A';
     const welcomeMessage = `
@@ -937,60 +865,6 @@ bot.on('message', async (ctx) => {
         message_time
     });
 });
-
-bot.on('poll', async (ctx) => {
-    try {
-        const poll = ctx.poll;
-
-        // Periksa apakah poll dan poll.id terdefinisi
-        if (!poll || !poll.id) {
-            throw new Error('Poll data is incomplete or missing an ID.');
-        }
-
-        const pollId = poll.id;
-        const question = poll.question;
-        const options = poll.options;
-
-        // Pastikan options adalah array dan kita dapat mengakses setiap elemen dengan benar
-        if (!Array.isArray(options)) {
-            throw new Error('Poll options are not in the expected array format.');
-        }
-
-        console.log(`Poll received: ${question}`);
-        console.log('Options:');
-        options.forEach((option, index) => {
-            if (option && option.text) {
-                console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count || 0}`);
-            }
-        });
-
-        console.log('Total Voters:', poll.total_voter_count);
-
-        // Simpan hasil polling
-        await savePollResults(pollId, question, options, poll.total_voter_count);
-        
-    } catch (err) {
-        console.error('Error while processing poll:', err.message);
-        ctx.reply(`Error: ${err.message}`);
-    }
-});
-
-// Fungsi untuk menyimpan hasil polling
-async function savePollResults(pollId, question, options, totalVoterCount) {
-    try {
-        console.log(`Saving poll results for poll ID: ${pollId}`);
-        console.log('Question:', question);
-        console.log('Options:');
-        options.forEach((option, index) => {
-            if (option && option.text) {
-                console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count || 0}`);
-            }
-        });
-        console.log('Total Voters:', totalVoterCount);
-    } catch (err) {
-        console.error('Error saving poll results:', err.message);
-    }
-}
 
 
 
