@@ -951,27 +951,43 @@ bot.on('poll', async (ctx) => {
         const question = poll.question;
         const options = poll.options;
 
-        console.log(`Poll received: ${question}`);
-        console.log('Options:', options);
-        console.log('Total Voters:', poll.total_voter_count);
-        await savePollResults(pollId, question, options, poll.total_voter_count);
+        // Pastikan options adalah array dan kita dapat mengakses setiap elemen dengan benar
+        if (!Array.isArray(options)) {
+            throw new Error('Poll options are not in the expected format.');
+        }
 
+        console.log(`Poll received: ${question}`);
+        console.log('Options:');
+        options.forEach((option, index) => {
+            console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count}`);
+        });
+
+        console.log('Total Voters:', poll.total_voter_count);
+        
+        // Simpan hasil polling
+        await savePollResults(pollId, question, options, poll.total_voter_count);
+        
     } catch (err) {
         console.error('Error while processing poll:', err.message);
         ctx.reply(`Error: ${err.message}`);
     }
 });
 
+// Fungsi untuk menyimpan hasil polling
 async function savePollResults(pollId, question, options, totalVoterCount) {
     try {
         console.log(`Saving poll results for poll ID: ${pollId}`);
         console.log('Question:', question);
-        console.log('Options:', options);
+        console.log('Options:');
+        options.forEach((option, index) => {
+            console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count}`);
+        });
         console.log('Total Voters:', totalVoterCount);
     } catch (err) {
         console.error('Error saving poll results:', err.message);
     }
 }
+
 
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
