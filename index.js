@@ -941,10 +941,10 @@ bot.on('message', async (ctx) => {
 bot.on('poll', async (ctx) => {
     try {
         const poll = ctx.poll;
-        
-        // Periksa apakah poll dan id poll terdefinisi
+
+        // Periksa apakah poll dan poll.id terdefinisi
         if (!poll || !poll.id) {
-            throw new Error('Poll data is incomplete.');
+            throw new Error('Poll data is incomplete or missing an ID.');
         }
 
         const pollId = poll.id;
@@ -953,17 +953,19 @@ bot.on('poll', async (ctx) => {
 
         // Pastikan options adalah array dan kita dapat mengakses setiap elemen dengan benar
         if (!Array.isArray(options)) {
-            throw new Error('Poll options are not in the expected format.');
+            throw new Error('Poll options are not in the expected array format.');
         }
 
         console.log(`Poll received: ${question}`);
         console.log('Options:');
         options.forEach((option, index) => {
-            console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count}`);
+            if (option && option.text) {
+                console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count || 0}`);
+            }
         });
 
         console.log('Total Voters:', poll.total_voter_count);
-        
+
         // Simpan hasil polling
         await savePollResults(pollId, question, options, poll.total_voter_count);
         
@@ -980,13 +982,16 @@ async function savePollResults(pollId, question, options, totalVoterCount) {
         console.log('Question:', question);
         console.log('Options:');
         options.forEach((option, index) => {
-            console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count}`);
+            if (option && option.text) {
+                console.log(`Option ${index + 1}: ${option.text} - Votes: ${option.voter_count || 0}`);
+            }
         });
         console.log('Total Voters:', totalVoterCount);
     } catch (err) {
         console.error('Error saving poll results:', err.message);
     }
 }
+
 
 
 bot.launch()
