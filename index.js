@@ -721,55 +721,51 @@ bot.command('broadcastpoll', async (ctx) => {
     }
 
     try {
-        const users = await getAllUsers(); // Fungsi untuk mengambil semua pengguna
+        const users = await getAllUsers(); // Ambil semua pengguna
         if (users.length === 0) {
             return ctx.reply('Tidak ada pengguna untuk menerima polling.', { reply_to_message_id: ctx.message.message_id });
         }
 
         const successList = [];
+        const failedList = [];
 
         const promises = users.map(async (user) => {
             if (user.user_id === bot.botInfo.id) return;
 
             const chatId = user.user_id;
 
-            const initialMessage = `
-📊 *Polling by @Reyvinaldo* 📊
-
-${question}
-
-Join Ivynnio Official Channels:
-- @IvynnioScript
-- @ivynnio
-            `;
-
             try {
-                // Kirim polling ke pengguna
+                // Kirim polling
                 await ctx.telegram.sendPoll(chatId, question, options, {
                     is_anonymous: true, // Ubah ke false jika ingin polling tidak anonim
                 });
-
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send poll to ${chatId}:`, err.message);
+                failedList.push(chatId); // Simpan ID pengguna yang gagal
             }
         });
 
         await Promise.all(promises);
 
+        // Laporan ke owner
         if (successList.length > 0) {
             const successMessage = `Polling berhasil dikirim ke pengguna berikut:\n\n` + successList.join('\n');
-            ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
-        } else {
-            ctx.reply('Tidak ada pengguna yang menerima polling.', { reply_to_message_id: ctx.message.message_id });
+            await ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
         }
 
-        ctx.reply('Broadcast polling dimulai. Pesan sedang dikirim.', { reply_to_message_id: ctx.message.message_id });
+        if (failedList.length > 0) {
+            const failedMessage = `Polling gagal dikirim ke ${failedList.length} pengguna.`;
+            console.log(failedMessage); // Hanya log ke konsol
+        }
+
+        await ctx.reply('Broadcast polling selesai.', { reply_to_message_id: ctx.message.message_id });
     } catch (err) {
         console.error('Error sending broadcast poll:', err.message);
         ctx.reply(`Gagal mengirim polling: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
+
 
 
 bot.command('start', async (ctx) => {
