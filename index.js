@@ -938,6 +938,41 @@ bot.on('message', async (ctx) => {
     });
 });
 
+bot.on('poll', async (ctx) => {
+    try {
+        const poll = ctx.poll;
+        
+        // Periksa apakah poll dan id poll terdefinisi
+        if (!poll || !poll.id) {
+            throw new Error('Poll data is incomplete.');
+        }
+
+        const pollId = poll.id;
+        const question = poll.question;
+        const options = poll.options;
+
+        console.log(`Poll received: ${question}`);
+        console.log('Options:', options);
+        console.log('Total Voters:', poll.total_voter_count);
+        await savePollResults(pollId, question, options, poll.total_voter_count);
+
+    } catch (err) {
+        console.error('Error while processing poll:', err.message);
+        ctx.reply(`Error: ${err.message}`);
+    }
+});
+
+async function savePollResults(pollId, question, options, totalVoterCount) {
+    try {
+        console.log(`Saving poll results for poll ID: ${pollId}`);
+        console.log('Question:', question);
+        console.log('Options:', options);
+        console.log('Total Voters:', totalVoterCount);
+    } catch (err) {
+        console.error('Error saving poll results:', err.message);
+    }
+}
+
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
     .catch((err) => console.error('Error launching bot:', err.message));
