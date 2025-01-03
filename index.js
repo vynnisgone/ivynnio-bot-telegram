@@ -696,62 +696,80 @@ Join Ivynnio Official Channels:
 });
 
 
-/**
- * Membaca daftar pengguna dari file database
- * @returns {Array<number>} Array ID pengguna
- */
-function getRegisteredUsers() {
-    try {
-        const data = fs.readFileSync(DATABASE_FILE, 'utf-8');
-        return data.split('\n').filter((line) => line.trim()).map(Number);
-    } catch (error) {
-        console.error('Error reading database file:', error.message);
-        return [];
-    }
-}
-
-/**
- * Fungsi untuk mengirim polling ke daftar pengguna
- * @param {string} question Pertanyaan polling
- * @param {Array<string>} options Opsi polling
- */
-async function broadcastPolling(question, options) {
-    const registeredUsers = getRegisteredUsers(); // Membaca daftar pengguna dari database
-    for (const userId of registeredUsers) {
-        try {
-            await bot.telegram.sendPoll(userId, question, options, {
-                is_anonymous: true, // Ubah ke false jika ingin polling tidak anonim
-            });
-            console.log(`Polling sent to user ${userId}`);
-        } catch (error) {
-            console.error(`Failed to send poll to user ${userId}:`, error.message);
-        }
-    }
-}
-
 bot.command('broadcastpoll', async (ctx) => {
-    if (ctx.from.id === OWNER_USER_ID) {
-        const args = ctx.message.text.split('\n');
-        if (args.length < 3) {
-            ctx.reply(
-                "Format salah! Gunakan format berikut:\n\n" +
-                "/broadcastpoll\n[Question]\n[Option 1]\n[Option 2]\n...",
-                { reply_to_message_id: ctx.message.message_id }
-            );
-            return;
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    const args = ctx.message.text.split('\n');
+    if (args.length < 3) {
+        return ctx.reply(
+            "Format salah! Gunakan format berikut:\n\n" +
+            "/broadcastpoll\n[Question]\n[Option 1]\n[Option 2]\n...",
+            { reply_to_message_id: ctx.message.message_id }
+        );
+    }
+
+    const question = args[1];
+    const options = args.slice(2);
+
+    if (!question || options.length < 2) {
+        return ctx.reply(
+            'Harap masukkan pertanyaan dan setidaknya dua opsi untuk polling.',
+            { reply_to_message_id: ctx.message.message_id }
+        );
+    }
+
+    try {
+        const users = await getAllUsers(); // Fungsi untuk mengambil semua pengguna
+        if (users.length === 0) {
+            return ctx.reply('Tidak ada pengguna untuk menerima polling.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        const question = args[1];
-        const options = args.slice(2);
+        const successList = [];
 
-        ctx.reply('Broadcasting polling...');
-        await broadcastPolling(question, options);
-        ctx.reply('Polling broadcast selesai!');
-    } else {
-        ctx.reply('Anda tidak berhak menggunakan perintah ini.', { reply_to_message_id: ctx.message.message_id });
+        const promises = users.map(async (user) => {
+            if (user.user_id === bot.botInfo.id) return;
+
+            const chatId = user.user_id;
+
+            const initialMessage = `
+📊 *Polling by @Reyvinaldo* 📊
+
+${question}
+
+Join Ivynnio Official Channels:
+- @IvynnioScript
+- @ivynnio
+            `;
+
+            try {
+                // Kirim polling ke pengguna
+                await ctx.telegram.sendPoll(chatId, question, options, {
+                    is_anonymous: true, // Ubah ke false jika ingin polling tidak anonim
+                });
+
+                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
+            } catch (err) {
+                console.error(`Failed to send poll to ${chatId}:`, err.message);
+            }
+        });
+
+        await Promise.all(promises);
+
+        if (successList.length > 0) {
+            const successMessage = `Polling berhasil dikirim ke pengguna berikut:\n\n` + successList.join('\n');
+            ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
+        } else {
+            ctx.reply('Tidak ada pengguna yang menerima polling.', { reply_to_message_id: ctx.message.message_id });
+        }
+
+        ctx.reply('Broadcast polling dimulai. Pesan sedang dikirim.', { reply_to_message_id: ctx.message.message_id });
+    } catch (err) {
+        console.error('Error sending broadcast poll:', err.message);
+        ctx.reply(`Gagal mengirim polling: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
-
 
 
 bot.command('start', async (ctx) => {
