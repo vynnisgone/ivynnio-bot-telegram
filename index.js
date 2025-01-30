@@ -211,7 +211,6 @@ bot.command('steamtools', async (ctx) => {
             { reply_to_message_id: ctx.message.message_id }
         );
     }
-
     const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
 
     // Cek apakah file steamtools.zip ada
