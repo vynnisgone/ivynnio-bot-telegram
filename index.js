@@ -75,7 +75,7 @@ async function updateDatabaseOnGitHub() {
             {
                 message: `Auto-update database at ${timestamp}`,
                 committer: {
-                    name: 'Ivynnio Telegram Bot',
+                    name: 'Telegram Bot',
                     email: 'ivynniobot@gmail.com',
                 },
                 content: fileContent,
@@ -100,13 +100,13 @@ bot.command('update', (ctx) => {
     const ownerId = OWNER_USER_ID;
     if (ctx.from.id === ownerId) {
         console.log('Owner requested update, updating GitHub database...');
-        updateDatabaseOnGitHub()
-            .then(() => ctx.reply('Database updated on GitHub!', { reply_to_message_id: ctx.message.message_id }))
-            .catch((err) => ctx.reply(`Failed to update database: ${err.message}`, { reply_to_message_id: ctx.message.message_id }));
+        updateDatabaseOnGitHub();
+        ctx.reply('Database updated on GitHub!', { reply_to_message_id: ctx.message.message_id });
     } else {
         ctx.reply('You are not authorized to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 });
+
 
 
 let botStartTime = Date.now();
@@ -197,6 +197,40 @@ const isPremiumUser = (userId) => {
     });
   });
 };
+
+bot.command('steamtools', async (ctx) => {
+    const userId = ctx.from.id;
+
+    // Cek apakah pengguna adalah premium user
+    const isPremium = await isPremiumUser(userId);
+
+    if (!isPremium) {
+        return ctx.reply(
+            'You are not yet registered as a premium user.\n' +
+            'Please contact @Reyvinaldo to purchase premium access.',
+            { reply_to_message_id: ctx.message.message_id }
+        );
+    }
+    const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
+
+    // Cek apakah file steamtools.zip ada
+    if (!fs.existsSync(steamToolsFilePath)) {
+        return ctx.reply('File steamtools.zip tidak ditemukan.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    try {
+        // Kirim file steamtools.zip ke pengguna
+        await ctx.replyWithDocument({
+            source: fs.createReadStream(steamToolsFilePath),
+            filename: 'steamtools.zip'
+        });
+
+        console.log(`File steamtools.zip berhasil dikirim ke premium user ${userId}.`);
+    } catch (err) {
+        console.error('Gagal mengirim file steamtools.zip:', err.message);
+        ctx.reply('Gagal mengirim file steamtools.zip.', { reply_to_message_id: ctx.message.message_id });
+    }
+});
 
 bot.command('send', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
@@ -695,7 +729,6 @@ Join Ivynnio Official Channels:
     }
 });
 
-
 bot.command('start', async (ctx) => {
     const username = ctx.from.username || 'N/A';
     const welcomeMessage = `
@@ -806,6 +839,43 @@ bot.command('filters', async (ctx) => {
     }
 });
 
+bot.command('tagall', async (ctx) => {
+    // Check if the user is the owner
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    const chatId = ctx.chat.id;
+
+    try {
+        // Retrieve the list of all chat members
+        const memberCount = await bot.getChatMembersCount(chatId);
+        const members = await bot.getChatMembers(chatId); // This will give the members list
+
+        let mentionText = "Hello everyone!\n\n";
+
+        // Build the mention text
+        members.forEach((member) => {
+            if (member.user.username) {
+                mentionText += `@${member.user.username} `;
+            }
+        });
+
+        // Send the mention text to the group
+        await bot.sendMessage(chatId, mentionText, {
+            parse_mode: 'Markdown',
+            disable_notification: false
+        });
+
+        // Confirmation message to the owner
+        ctx.reply('Broadcast message sent to all members!', { reply_to_message_id: ctx.message.message_id });
+
+    } catch (err) {
+        console.error('Error tagging all members:', err.message);
+        ctx.reply('Failed to tag all members.', { reply_to_message_id: ctx.message.message_id });
+    }
+});
+
 bot.command('unfilter', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
@@ -865,8 +935,6 @@ bot.on('message', async (ctx) => {
         message_time
     });
 });
-
-
 
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
