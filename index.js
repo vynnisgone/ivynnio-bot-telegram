@@ -902,42 +902,7 @@ bot.command('filters', async (ctx) => {
     }
 });
 
-bot.command('tagall', async (ctx) => {
-    // Check if the user is the owner
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
 
-    const chatId = ctx.chat.id;
-
-    try {
-        // Retrieve the list of all chat members
-        const memberCount = await bot.getChatMembersCount(chatId);
-        const members = await bot.getChatMembers(chatId); // This will give the members list
-
-        let mentionText = "Hello everyone!\n\n";
-
-        // Build the mention text
-        members.forEach((member) => {
-            if (member.user.username) {
-                mentionText += `@${member.user.username} `;
-            }
-        });
-
-        // Send the mention text to the group
-        await bot.sendMessage(chatId, mentionText, {
-            parse_mode: 'Markdown',
-            disable_notification: false
-        });
-
-        // Confirmation message to the owner
-        ctx.reply('Broadcast message sent to all members!', { reply_to_message_id: ctx.message.message_id });
-
-    } catch (err) {
-        console.error('Error tagging all members:', err.message);
-        ctx.reply('Failed to tag all members.', { reply_to_message_id: ctx.message.message_id });
-    }
-});
 
 bot.command('unfilter', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
