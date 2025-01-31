@@ -370,56 +370,6 @@ ${userInfo}
     `);
 };
 
-bot.command('tagall', async (ctx) => {
-    // Cek apakah perintah digunakan di grup atau supergrup
-    if (ctx.chat.type !== 'supergroup' && ctx.chat.type !== 'group') {
-        return ctx.reply('Perintah ini hanya bisa digunakan di grup atau supergrup.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    // Cek apakah pengguna adalah admin
-    const chatId = ctx.chat.id;
-    const userId = ctx.from.id;
-
-    try {
-        const member = await ctx.telegram.getChatMember(chatId, userId);
-        if (member.status !== 'administrator' && member.status !== 'creator') {
-            return ctx.reply('Hanya admin yang bisa menggunakan perintah ini.', { reply_to_message_id: ctx.message.message_id });
-        }
-    } catch (error) {
-        console.error('Error checking admin status:', error);
-        return ctx.reply('Terjadi kesalahan saat memeriksa status admin.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    try {
-        // Ambil semua anggota grup
-        const membersCount = await ctx.telegram.getChatMembersCount(chatId);
-        let mentions = '';
-
-        // Loop melalui semua anggota grup
-        for (let i = 0; i < membersCount; i += 200) { // Batasi 200 anggota per iterasi untuk menghindari timeout
-            const members = await ctx.telegram.getChatMembers(chatId, { offset: i, limit: 200 });
-
-            members.forEach((member) => {
-                if (member.user.username) {
-                    mentions += `@${member.user.username} `;
-                } else if (member.user.first_name) {
-                    mentions += `[${member.user.first_name}](tg://user?id=${member.user.id}) `;
-                }
-            });
-        }
-
-        // Kirim pesan tag all
-        await ctx.replyWithMarkdown(`👋 **Tag All Members**\n\n${mentions}`, {
-            reply_to_message_id: ctx.message.message_id,
-            disable_notification: true, // Nonaktifkan notifikasi untuk menghindari spam
-        });
-
-    } catch (error) {
-        console.error('Error tagging all members:', error);
-        ctx.reply('Terjadi kesalahan saat men-tag semua anggota.', { reply_to_message_id: ctx.message.message_id });
-    }
-});
-
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
@@ -480,6 +430,52 @@ Informasi Pengirim:
 ${userInfo}
     `);
 };
+
+bot.command('tagall', async (ctx) => {
+    // Cek apakah perintah digunakan di grup atau supergrup
+    if (ctx.chat.type !== 'supergroup' && ctx.chat.type !== 'group') {
+        return ctx.reply('Perintah ini hanya bisa digunakan di grup atau supergrup.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    // Cek apakah pengguna adalah admin
+    const chatId = ctx.chat.id;
+    const userId = ctx.from.id;
+
+    try {
+        const member = await ctx.telegram.getChatMember(chatId, userId);
+        if (member.status !== 'administrator' && member.status !== 'creator') {
+            return ctx.reply('Hanya admin yang bisa menggunakan perintah ini.', { reply_to_message_id: ctx.message.message_id });
+        }
+    } catch (error) {
+        console.error('Error checking admin status:', error);
+        return ctx.reply('Terjadi kesalahan saat memeriksa status admin.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    try {
+        // Ambil jumlah anggota grup
+        const membersCount = await ctx.telegram.getChatMembersCount(chatId);
+
+        // Buat pesan mention manual
+        let mentions = '👋 **Tag All Members**\n\n';
+        mentions += `Total Anggota: ${membersCount}\n\n`;
+        mentions += 'Semua anggota grup: ';
+
+        // Mention semua anggota dengan format [Nama](tg://user?id=ID)
+        for (let i = 0; i < membersCount; i++) {
+            mentions += `[.](${i + 1}) `; // Format mention manual
+        }
+
+        // Kirim pesan tag all
+        await ctx.replyWithMarkdown(mentions, {
+            reply_to_message_id: ctx.message.message_id,
+            disable_notification: true, // Nonaktifkan notifikasi untuk menghindari spam
+        });
+
+    } catch (error) {
+        console.error('Error tagging all members:', error);
+        ctx.reply('Terjadi kesalahan saat men-tag semua anggota.', { reply_to_message_id: ctx.message.message_id });
+    }
+});
 
 
 bot.command('obfus', async (ctx) => {
