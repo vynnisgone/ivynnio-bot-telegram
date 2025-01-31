@@ -200,17 +200,26 @@ const isPremiumUser = (userId) => {
 
 bot.command('steamtools', async (ctx) => {
     const userId = ctx.from.id;
+    const username = ctx.from.username || 'N/A';
 
     // Cek apakah pengguna adalah premium user
     const isPremium = await isPremiumUser(userId);
 
     if (!isPremium) {
-        return ctx.reply(
+        // Kirim pesan ke pengguna bahwa mereka belum premium
+        await ctx.reply(
             'You are not yet registered as a premium user.\n' +
-            'Please contact @Reyvinaldo to purchase premium access.',
+            'Please contact @Reyvinaldo to purchase premium access.\n' +
+            'For more details about the tools, visit @Steam_unlocker.',
             { reply_to_message_id: ctx.message.message_id }
         );
+
+        // Kirim notifikasi ke owner bot bahwa ada pengguna yang mencoba menggunakan /steamtools
+        await bot.telegram.sendMessage(OWNER_USER_ID, `User @${username} tried to access /steamtools.`);
+
+        return; // Hentikan eksekusi lebih lanjut
     }
+
     const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
 
     // Cek apakah file steamtools.zip ada
@@ -226,6 +235,10 @@ bot.command('steamtools', async (ctx) => {
         });
 
         console.log(`File steamtools.zip berhasil dikirim ke premium user ${userId}.`);
+
+        // Kirim notifikasi ke owner bot bahwa ada pengguna yang berhasil mengakses /steamtools
+        await bot.telegram.sendMessage(OWNER_USER_ID, `User @${username} accessed /steamtools.`);
+
     } catch (err) {
         console.error('Gagal mengirim file steamtools.zip:', err.message);
         ctx.reply('Gagal mengirim file steamtools.zip.', { reply_to_message_id: ctx.message.message_id });
