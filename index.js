@@ -452,37 +452,36 @@ bot.command('tagall', async (ctx) => {
     }
 
     try {
-        // Ambil semua pengguna dari database
-        db.all(
-            `SELECT user_id, username, first_name, last_name FROM users`,
-            [],
-            async (err, rows) => {
-                if (err) {
-                    console.error('Error fetching users from database:', err);
-                    return ctx.reply('Terjadi kesalahan saat mengambil data pengguna.', { reply_to_message_id: ctx.message.message_id });
+        // Ambil jumlah anggota grup
+        const membersCount = await ctx.telegram.getChatMembersCount(chatId);
+
+        // Buat pesan mention semua anggota
+        let mentions = '👋 **Tag All Members**\n\n';
+        let offset = 0;
+        const limit = 200; // Jumlah maksimal anggota yang diambil per iterasi
+
+        // Loop untuk mengambil anggota grup secara bertahap
+        while (offset < membersCount) {
+            const members = await ctx.telegram.getChatMembers(chatId, { offset, limit });
+
+            members.forEach((member) => {
+                const user = member.user;
+                if (user.username) {
+                    mentions += `@${user.username} `; // Tag menggunakan username
+                } else {
+                    mentions += `[${user.first_name}](tg://user?id=${user.id}) `; // Tag menggunakan nama
                 }
+            });
 
-                if (rows.length === 0) {
-                    return ctx.reply('Tidak ada pengguna yang tersimpan di database.', { reply_to_message_id: ctx.message.message_id });
-                }
+            offset += limit; // Pindah ke batch berikutnya
+        }
 
-                // Buat mention semua pengguna
-                let mentions = '👋 **Tag All Members**\n\n';
-                rows.forEach((row) => {
-                    if (row.username && row.username !== 'N/A') {
-                        mentions += `@${row.username} `; // Tag menggunakan username
-                    } else {
-                        mentions += `[${row.first_name} ${row.last_name}](tg://user?id=${row.user_id}) `; // Tag menggunakan nama
-                    }
-                });
+        // Kirim pesan tag all
+        await ctx.replyWithMarkdown(mentions, {
+            reply_to_message_id: ctx.message.message_id,
+            disable_notification: true, // Nonaktifkan notifikasi untuk menghindari spam
+        });
 
-                // Kirim pesan tag all
-                await ctx.replyWithMarkdown(mentions, {
-                    reply_to_message_id: ctx.message.message_id,
-                    disable_notification: true, // Nonaktifkan notifikasi untuk menghindari spam
-                });
-            }
-        );
     } catch (error) {
         console.error('Error tagging all members:', error);
         ctx.reply('Terjadi kesalahan saat men-tag semua anggota.', { reply_to_message_id: ctx.message.message_id });
