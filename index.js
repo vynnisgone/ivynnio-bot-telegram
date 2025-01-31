@@ -431,64 +431,6 @@ ${userInfo}
     `);
 };
 
-bot.command('tagall', async (ctx) => {
-    // Cek apakah perintah digunakan di grup atau supergrup
-    if (ctx.chat.type !== 'supergroup' && ctx.chat.type !== 'group') {
-        return ctx.reply('Perintah ini hanya bisa digunakan di grup atau supergrup.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    // Cek apakah pengguna adalah admin
-    const chatId = ctx.chat.id;
-    const userId = ctx.from.id;
-
-    try {
-        const member = await ctx.telegram.getChatMember(chatId, userId);
-        if (member.status !== 'administrator' && member.status !== 'creator') {
-            return ctx.reply('Hanya admin yang bisa menggunakan perintah ini.', { reply_to_message_id: ctx.message.message_id });
-        }
-    } catch (error) {
-        console.error('Error checking admin status:', error);
-        return ctx.reply('Terjadi kesalahan saat memeriksa status admin.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    try {
-        // Ambil jumlah anggota grup
-        const membersCount = await ctx.telegram.getChatMembersCount(chatId);
-
-        // Buat pesan mention semua anggota
-        let mentions = '👋 **Tag All Members**\n\n';
-        let offset = 0;
-        const limit = 200; // Jumlah maksimal anggota yang diambil per iterasi
-
-        // Loop untuk mengambil anggota grup secara bertahap
-        while (offset < membersCount) {
-            const members = await ctx.telegram.getChatMembers(chatId, { offset, limit });
-
-            members.forEach((member) => {
-                const user = member.user;
-                if (user.username) {
-                    mentions += `@${user.username} `; // Tag menggunakan username
-                } else {
-                    mentions += `[${user.first_name}](tg://user?id=${user.id}) `; // Tag menggunakan nama
-                }
-            });
-
-            offset += limit; // Pindah ke batch berikutnya
-        }
-
-        // Kirim pesan tag all
-        await ctx.replyWithMarkdown(mentions, {
-            reply_to_message_id: ctx.message.message_id,
-            disable_notification: true, // Nonaktifkan notifikasi untuk menghindari spam
-        });
-
-    } catch (error) {
-        console.error('Error tagging all members:', error);
-        ctx.reply('Terjadi kesalahan saat men-tag semua anggota.', { reply_to_message_id: ctx.message.message_id });
-    }
-});
-
-
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.', { reply_to_message_id: ctx.message.message_id });
