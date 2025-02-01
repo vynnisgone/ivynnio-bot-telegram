@@ -901,15 +901,33 @@ bot.on('message', async (ctx) => {
         console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
+
     const user = ctx.from;
     const message_time = new Date().toISOString();
-    saveUserToDB({
-        id: user.id,
-        first_name: user.first_name || '',
-        last_name: user.last_name || '',
-        username: user.username || '',
-        status: 'active',
-        message_time
+
+    db.get(`SELECT user_id FROM users WHERE user_id = ?`, [user.id], (err, row) => {
+        if (err) {
+            console.error('Database error:', err.message);
+            return;
+        }
+
+        if (!row) {
+            // User belum ada di database, simpan data dan update GitHub
+            db.run(
+                `INSERT INTO users (user_id, first_name, last_name, username, status_role, message_time) 
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [user.id, user.first_name || '', user.last_name || '', user.username || '', 'active', message_time],
+                (err) => {
+                    if (err) {
+                        console.error('Error inserting user:', err.message);
+                        return;
+                    }
+
+                    console.log(`New user added: ${user.id}, updating GitHub database...`);
+                    updateDatabaseOnGitHub(user.id);
+                }
+            );
+        }
     });
 });
 
