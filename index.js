@@ -51,7 +51,7 @@ db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
 
-async function updateDatabaseOnGitHub() {
+async function updateDatabaseOnGitHub(newUserId) {
     try {
         const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: 'base64' });
 
@@ -70,7 +70,7 @@ async function updateDatabaseOnGitHub() {
         const now = new Date();
         const timestamp = now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' });
 
-        const response = await axios.put(
+        await axios.put(
             `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
             {
                 message: `Auto-update database at ${timestamp}`,
@@ -90,7 +90,32 @@ async function updateDatabaseOnGitHub() {
             }
         );
 
-        console.log('Database updated on GitHub:', response.data.content.path);
+        console.log('Database updated on GitHub.');
+
+        // Hitung total user setelah update
+        db.all(`SELECT COUNT(*) AS total, 
+                       SUM(CASE WHEN status_role = 'active' THEN 1 ELSE 0 END) AS active,
+                       SUM(CASE WHEN status_role = 'inactive' THEN 1 ELSE 0 END) AS inactive 
+                FROM users`, [], (err, rows) => {
+            if (err) {
+                console.error('Database error:', err.message);
+                return;
+            }
+
+            const totalUsers = rows[0].total;
+            const activeUsers = rows[0].active;
+            const inactiveUsers = rows[0].inactive;
+
+            const ownerMessage = `✅ Database berhasil di-update ke GitHub!\n\n` +
+                `🆕 ID User Baru: ${newUserId}\n` +
+                `📊 Statistik Database:\n` +
+                `👥 Total User: ${totalUsers}\n` +
+                `🟢 Aktif: ${activeUsers}\n` +
+                `🔴 Nonaktif: ${inactiveUsers}`;
+
+            bot.telegram.sendMessage(OWNER_USER_ID, ownerMessage);
+        });
+
     } catch (error) {
         console.error('Error updating GitHub:', error.response?.data || error.message);
     }
