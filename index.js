@@ -723,6 +723,7 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 bot.command('broadcast', async (ctx) => {
+    // Cek apakah pengguna adalah owner
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
@@ -730,34 +731,28 @@ bot.command('broadcast', async (ctx) => {
     // Ambil pesan dari perintah /broadcast
     const message = ctx.message.text.replace('/broadcast', '').trim();
 
+    // Cek jika pesan kosong
     if (!message) {
         return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
+        // Ambil semua pengguna dari database
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        const successList = [];
-        const failedList = [];
+        const successList = []; // Daftar pengguna yang berhasil dikirimi pesan
+        const failedList = []; // Daftar pengguna yang gagal dikirimi pesan
 
+        // Kirim pesan ke semua pengguna
         const promises = users.map(async (user) => {
-            if (user.user_id === bot.botInfo.id) return;
-
             const chatId = user.user_id;
 
-            // Format pesan dengan Markdown atau HTML jika diperlukan
-            const initialMessage = `
-📣 *Broadcast by @Reyvinaldo* 📣
-
-${message}
-            `;
-
             try {
-                // Kirim pesan dengan parse_mode 'Markdown' atau 'HTML' tergantung kebutuhan
-                await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
+                // Kirim pesan dengan parse_mode Markdown
+                await ctx.telegram.sendMessage(chatId, message, { parse_mode: 'Markdown' });
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send to ${chatId}:`, err.message);
@@ -765,10 +760,11 @@ ${message}
             }
         });
 
+        // Tunggu semua proses pengiriman selesai
         await Promise.all(promises);
 
-        // Berikan laporan hasil broadcast
-        let reportMessage = 'Broadcast report:\n\n';
+        // Buat laporan hasil broadcast
+        let reportMessage = '📊 *Broadcast Report* 📊\n\n';
         if (successList.length > 0) {
             reportMessage += `✅ Successfully sent to ${successList.length} users:\n` + successList.join('\n') + '\n\n';
         }
@@ -776,11 +772,12 @@ ${message}
             reportMessage += `❌ Failed to send to ${failedList.length} users:\n` + failedList.join('\n');
         }
 
-        ctx.reply(reportMessage, { reply_to_message_id: ctx.message.message_id });
+        // Kirim laporan ke owner
+        ctx.reply(reportMessage, { reply_to_message_id: ctx.message.message_id, parse_mode: 'Markdown' });
 
     } catch (err) {
-        console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+        console.error('Error during broadcast:', err.message);
+        ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
 
@@ -793,44 +790,6 @@ To see the list of available commands type
 Use the appropriate command to access the bot's features.
     `;
     ctx.reply(welcomeMessage, { reply_to_message_id: ctx.message.message_id });
-});
-
-bot.command('clear', async (ctx) => {
-    // Cek apakah pengguna adalah owner
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    try {
-        // Ambil semua pengguna dari database
-        const users = await getAllUsers();
-
-        // Loop melalui semua pengguna
-        for (const user of users) {
-            const chatId = user.user_id;
-
-            try {
-                // Hapus semua pesan yang dikirim oleh bot ke pengguna
-                const messages = await ctx.telegram.getChatHistory(chatId, 100); // Ambil 100 pesan terakhir
-                for (const message of messages) {
-                    if (message.from?.id === bot.botInfo.id) { // Hanya hapus pesan yang dikirim oleh bot
-                        await ctx.telegram.deleteMessage(chatId, message.message_id);
-                    }
-                }
-
-                // Kirim pesan terakhir sebagai pengganti
-                await ctx.telegram.sendMessage(chatId, 'Chat history has been cleared. This is the only message left.');
-            } catch (err) {
-                console.error(`Failed to clear chat for user ${chatId}:`, err.message);
-            }
-        }
-
-        // Beritahu owner bahwa proses clear selesai
-        ctx.reply('All chat histories have been cleared.', { reply_to_message_id: ctx.message.message_id });
-    } catch (err) {
-        console.error('Error during clear process:', err.message);
-        ctx.reply(`Failed to clear chat histories: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
-    }
 });
 
 bot.command('check', async (ctx) => {
