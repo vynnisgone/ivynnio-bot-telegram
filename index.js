@@ -727,10 +727,11 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
-    // Ambil teks dari perintah, tanpa /broadcast
-    const messageText = ctx.message.text.replace('/broadcast', '').trim();
+    // Cek apakah ada teks setelah perintah /broadcast
+    let messageText = ctx.message.text?.replace('/broadcast', '').trim() || null;
+    let hasMedia = ctx.message.photo || ctx.message.video || ctx.message.document || ctx.message.audio || ctx.message.voice;
 
-    if (!messageText && !ctx.message.photo && !ctx.message.video && !ctx.message.document) {
+    if (!messageText && !hasMedia) {
         return ctx.reply('Please enter a message or send media.', { reply_to_message_id: ctx.message.message_id });
     }
 
@@ -749,13 +750,26 @@ bot.command('broadcast', async (ctx) => {
             const chatId = user.user_id;
 
             try {
-                if (messageText) {
-                    // Jika hanya teks, tambahkan header "Broadcast by"
+                if (messageText && !hasMedia) {
+                    // Hanya teks, tambahkan "Broadcast by"
                     const broadcastMessage = `📣 *Broadcast by @Reyvinaldo* 📣\n\n${messageText}`;
                     await ctx.telegram.sendMessage(chatId, broadcastMessage, { parse_mode: 'Markdown' });
                 } else {
-                    // Jika media, gunakan copyMessage agar format tetap sama
-                    await ctx.telegram.copyMessage(chatId, ctx.chat.id, ctx.message.message_id);
+                    // Jika ada media, kita modifikasi caption
+                    let caption = `📣 *Broadcast by @Reyvinaldo* 📣\n\n${ctx.message.caption || ''}`;
+                    
+                    if (ctx.message.photo) {
+                        await ctx.telegram.sendPhoto(chatId, ctx.message.photo[ctx.message.photo.length - 1].file_id, { caption, parse_mode: 'Markdown' });
+                    } else if (ctx.message.video) {
+                        await ctx.telegram.sendVideo(chatId, ctx.message.video.file_id, { caption, parse_mode: 'Markdown' });
+                    } else if (ctx.message.document) {
+                        await ctx.telegram.sendDocument(chatId, ctx.message.document.file_id, { caption, parse_mode: 'Markdown' });
+                    } else if (ctx.message.audio) {
+                        await ctx.telegram.sendAudio(chatId, ctx.message.audio.file_id, { caption, parse_mode: 'Markdown' });
+                    } else if (ctx.message.voice) {
+                        await ctx.telegram.sendVoice(chatId, ctx.message.voice.file_id, { caption, parse_mode: 'Markdown' });
+                    }
+
                 }
 
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
@@ -783,6 +797,7 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
+
 
 
 bot.command('start', async (ctx) => {
