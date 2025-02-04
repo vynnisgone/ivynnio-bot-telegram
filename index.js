@@ -723,21 +723,17 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 bot.command('broadcast', async (ctx) => {
-    // Cek apakah pengguna adalah owner
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
-    // Ambil pesan dari perintah /broadcast
     const message = ctx.message.text.replace('/broadcast', '').trim();
 
-    // Cek jika pesan kosong
     if (!message) {
         return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
-        // Ambil semua pengguna dari database
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
@@ -746,18 +742,15 @@ bot.command('broadcast', async (ctx) => {
         const successList = [];
         const failedList = [];
 
-        // Loop melalui semua pengguna
         for (const user of users) {
             const chatId = user.user_id;
 
-            // Skip jika chatId adalah bot sendiri
             if (chatId === bot.botInfo.id) continue;
 
             try {
-                // Kirim pesan dengan parse_mode 'Markdown' dan handle error jika format tidak valid
-                await ctx.telegram.sendMessage(chatId, `📣 *Broadcast by @Reyvinaldo* 📣\n\n${message}`, {
-                    parse_mode: 'Markdown',
-                    disable_web_page_preview: true, // Nonaktifkan pratinjau link
+                await ctx.telegram.sendMessage(chatId, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${message}`, {
+                    parse_mode: 'HTML',
+                    disable_web_page_preview: true,
                 });
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
@@ -766,7 +759,6 @@ bot.command('broadcast', async (ctx) => {
             }
         }
 
-        // Buat laporan broadcast
         let reportMessage = 'Broadcast report:\n\n';
         if (successList.length > 0) {
             reportMessage += `✅ Successfully sent to ${successList.length} users:\n` + successList.join('\n') + '\n\n';
@@ -775,7 +767,6 @@ bot.command('broadcast', async (ctx) => {
             reportMessage += `❌ Failed to send to ${failedList.length} users:\n` + failedList.join('\n');
         }
 
-        // Kirim laporan ke owner
         await ctx.reply(reportMessage, { reply_to_message_id: ctx.message.message_id });
 
     } catch (err) {
