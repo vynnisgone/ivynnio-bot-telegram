@@ -795,6 +795,44 @@ Use the appropriate command to access the bot's features.
     ctx.reply(welcomeMessage, { reply_to_message_id: ctx.message.message_id });
 });
 
+bot.command('clear', async (ctx) => {
+    // Cek apakah pengguna adalah owner
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    try {
+        // Ambil semua pengguna dari database
+        const users = await getAllUsers();
+
+        // Loop melalui semua pengguna
+        for (const user of users) {
+            const chatId = user.user_id;
+
+            try {
+                // Hapus semua pesan yang dikirim oleh bot ke pengguna
+                const messages = await ctx.telegram.getChatHistory(chatId, 100); // Ambil 100 pesan terakhir
+                for (const message of messages) {
+                    if (message.from?.id === bot.botInfo.id) { // Hanya hapus pesan yang dikirim oleh bot
+                        await ctx.telegram.deleteMessage(chatId, message.message_id);
+                    }
+                }
+
+                // Kirim pesan terakhir sebagai pengganti
+                await ctx.telegram.sendMessage(chatId, 'Chat history has been cleared. This is the only message left.');
+            } catch (err) {
+                console.error(`Failed to clear chat for user ${chatId}:`, err.message);
+            }
+        }
+
+        // Beritahu owner bahwa proses clear selesai
+        ctx.reply('All chat histories have been cleared.', { reply_to_message_id: ctx.message.message_id });
+    } catch (err) {
+        console.error('Error during clear process:', err.message);
+        ctx.reply(`Failed to clear chat histories: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+    }
+});
+
 bot.command('check', async (ctx) => {
     const user = ctx.from;
 
