@@ -727,6 +727,13 @@ bot.command('broadcast', async (ctx) => {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
+    // Ambil teks dari perintah, tanpa /broadcast
+    const messageText = ctx.message.text.replace('/broadcast', '').trim();
+
+    if (!messageText && !ctx.message.photo && !ctx.message.video && !ctx.message.document) {
+        return ctx.reply('Please enter a message or send media.', { reply_to_message_id: ctx.message.message_id });
+    }
+
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
@@ -742,8 +749,15 @@ bot.command('broadcast', async (ctx) => {
             const chatId = user.user_id;
 
             try {
-                // Gunakan copyMessage untuk menangani semua jenis media
-                await ctx.telegram.copyMessage(chatId, ctx.chat.id, ctx.message.message_id);
+                if (messageText) {
+                    // Jika hanya teks, tambahkan header "Broadcast by"
+                    const broadcastMessage = `📣 *Broadcast by @Reyvinaldo* 📣\n\n${messageText}`;
+                    await ctx.telegram.sendMessage(chatId, broadcastMessage, { parse_mode: 'Markdown' });
+                } else {
+                    // Jika media, gunakan copyMessage agar format tetap sama
+                    await ctx.telegram.copyMessage(chatId, ctx.chat.id, ctx.message.message_id);
+                }
+
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send to ${chatId}:`, err.message);
@@ -754,7 +768,7 @@ bot.command('broadcast', async (ctx) => {
         await Promise.all(promises);
 
         // Kirim laporan hasil broadcast
-        let reportMessage = 'Broadcast report:\n\n';
+        let reportMessage = '📢 *Broadcast Report* 📢\n\n';
         if (successList.length > 0) {
             reportMessage += `✅ Successfully sent to ${successList.length} users:\n` + successList.join('\n') + '\n\n';
         }
@@ -762,7 +776,7 @@ bot.command('broadcast', async (ctx) => {
             reportMessage += `❌ Failed to send to ${failedList.length} users:\n` + failedList.join('\n');
         }
 
-        ctx.reply(reportMessage, { reply_to_message_id: ctx.message.message_id });
+        ctx.reply(reportMessage, { parse_mode: 'Markdown', reply_to_message_id: ctx.message.message_id });
 
     } catch (err) {
         console.error('Error sending broadcast message:', err.message);
