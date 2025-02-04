@@ -723,19 +723,21 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
 });
 
 bot.command('broadcast', async (ctx) => {
+    // Cek apakah pengguna adalah owner
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
     }
 
-    // Cek apakah ada teks setelah perintah /broadcast
-    let messageText = ctx.message.text?.replace('/broadcast', '').trim() || null;
-    let hasMedia = ctx.message.photo || ctx.message.video || ctx.message.document || ctx.message.audio || ctx.message.voice;
+    // Ambil pesan dari perintah /broadcast
+    const message = ctx.message.text.replace('/broadcast', '').trim();
 
-    if (!messageText && !hasMedia) {
-        return ctx.reply('Please enter a message or send media.', { reply_to_message_id: ctx.message.message_id });
+    // Cek jika pesan kosong
+    if (!message) {
+        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
+        // Ambil semua pengguna dari database
         const users = await getAllUsers();
         if (users.length === 0) {
             return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
@@ -744,45 +746,28 @@ bot.command('broadcast', async (ctx) => {
         const successList = [];
         const failedList = [];
 
-        const promises = users.map(async (user) => {
-            if (user.user_id === bot.botInfo.id) return;
-
+        // Loop melalui semua pengguna
+        for (const user of users) {
             const chatId = user.user_id;
 
+            // Skip jika chatId adalah bot sendiri
+            if (chatId === bot.botInfo.id) continue;
+
             try {
-                if (messageText && !hasMedia) {
-                    // Hanya teks, tambahkan "Broadcast by"
-                    const broadcastMessage = `📣 *Broadcast by @Reyvinaldo* 📣\n\n${messageText}`;
-                    await ctx.telegram.sendMessage(chatId, broadcastMessage, { parse_mode: 'Markdown' });
-                } else {
-                    // Jika ada media, kita modifikasi caption
-                    let caption = `📣 *Broadcast by @Reyvinaldo* 📣\n\n${ctx.message.caption || ''}`;
-                    
-                    if (ctx.message.photo) {
-                        await ctx.telegram.sendPhoto(chatId, ctx.message.photo[ctx.message.photo.length - 1].file_id, { caption, parse_mode: 'Markdown' });
-                    } else if (ctx.message.video) {
-                        await ctx.telegram.sendVideo(chatId, ctx.message.video.file_id, { caption, parse_mode: 'Markdown' });
-                    } else if (ctx.message.document) {
-                        await ctx.telegram.sendDocument(chatId, ctx.message.document.file_id, { caption, parse_mode: 'Markdown' });
-                    } else if (ctx.message.audio) {
-                        await ctx.telegram.sendAudio(chatId, ctx.message.audio.file_id, { caption, parse_mode: 'Markdown' });
-                    } else if (ctx.message.voice) {
-                        await ctx.telegram.sendVoice(chatId, ctx.message.voice.file_id, { caption, parse_mode: 'Markdown' });
-                    }
-
-                }
-
+                // Kirim pesan dengan parse_mode 'Markdown' dan handle error jika format tidak valid
+                await ctx.telegram.sendMessage(chatId, `📣 *Broadcast by @Reyvinaldo* 📣\n\n${message}`, {
+                    parse_mode: 'Markdown',
+                    disable_web_page_preview: true, // Nonaktifkan pratinjau link
+                });
                 successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
                 console.error(`Failed to send to ${chatId}:`, err.message);
                 failedList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             }
-        });
+        }
 
-        await Promise.all(promises);
-
-        // Kirim laporan hasil broadcast
-        let reportMessage = '📢 *Broadcast Report* 📢\n\n';
+        // Buat laporan broadcast
+        let reportMessage = 'Broadcast report:\n\n';
         if (successList.length > 0) {
             reportMessage += `✅ Successfully sent to ${successList.length} users:\n` + successList.join('\n') + '\n\n';
         }
@@ -790,11 +775,12 @@ bot.command('broadcast', async (ctx) => {
             reportMessage += `❌ Failed to send to ${failedList.length} users:\n` + failedList.join('\n');
         }
 
-        ctx.reply(reportMessage, { parse_mode: 'Markdown', reply_to_message_id: ctx.message.message_id });
+        // Kirim laporan ke owner
+        await ctx.reply(reportMessage, { reply_to_message_id: ctx.message.message_id });
 
     } catch (err) {
-        console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+        console.error('Error during broadcast process:', err.message);
+        ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
 
