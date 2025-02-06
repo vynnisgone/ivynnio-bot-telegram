@@ -722,58 +722,6 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
     }
 });
 
-bot.command('broadcast', async (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    const message = ctx.message.text.replace('/broadcast', '').trim();
-
-    if (!message) {
-        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    try {
-        const users = await getAllUsers();
-        if (users.length === 0) {
-            return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
-        }
-
-        const successList = [];
-        const failedList = [];
-
-        for (const user of users) {
-            const chatId = user.user_id;
-
-            if (chatId === bot.botInfo.id) continue;
-
-            try {
-                await ctx.telegram.sendMessage(chatId, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${message}`, {
-                    parse_mode: 'HTML',
-                    disable_web_page_preview: true,
-                });
-                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
-            } catch (err) {
-                console.error(`Failed to send to ${chatId}:`, err.message);
-                failedList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
-            }
-        }
-
-        let reportMessage = 'Broadcast report:\n\n';
-        if (successList.length > 0) {
-            reportMessage += `✅ Successfully sent to ${successList.length} users:\n` + successList.join('\n') + '\n\n';
-        }
-        if (failedList.length > 0) {
-            reportMessage += `❌ Failed to send to ${failedList.length} users:\n` + failedList.join('\n');
-        }
-
-        await ctx.reply(reportMessage, { reply_to_message_id: ctx.message.message_id });
-
-    } catch (err) {
-        console.error('Error during broadcast process:', err.message);
-        ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
-    }
-});
 
 
 
