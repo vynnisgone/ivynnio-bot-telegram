@@ -232,12 +232,12 @@ bot.command('steamtools', async (ctx) => {
 
     if (!isPremium) {
         // Notify the user they are not a premium member
-        await ctx.reply(
-            '❌ You are not registered as a premium user.\n' +
-            '📌 Please contact @Reyvinaldo to purchase premium access.\n' +
-            '🔗 For more details about the tools, visit @Steam_unlocker.',
-            { reply_to_message_id: ctx.message.message_id }
-        );
+       await ctx.reply(
+    '❌ You are not premium!\n' +
+    '📌 Buy Steam Unlocker access at https://t.me/reyvinaldo',
+    { reply_to_message_id: ctx.message.message_id }
+);
+
 
         // Notify the bot owner about unauthorized access attempt
         await bot.telegram.sendMessage(
