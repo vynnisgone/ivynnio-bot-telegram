@@ -351,6 +351,67 @@ ${userInfo}
     `);
 };
 
+bot.command('steamtools', async (ctx) => {
+    const userId = ctx.from.id;
+    const username = ctx.from.username ? `@${ctx.from.username}` : 'N/A';
+    
+    // Check if the user is a premium member
+    const isPremium = await isPremiumUser(userId);
+
+    if (!isPremium) {
+        // Notify the user they are not a premium member
+       await ctx.reply(
+    '❌ You are not premium!\n' +
+    '📌 Buy Steam Unlocker access at https://t.me/reyvinaldo',
+    { reply_to_message_id: ctx.message.message_id }
+);
+
+
+        // Notify the bot owner about unauthorized access attempt
+        await bot.telegram.sendMessage(
+            OWNER_USER_ID,
+            `🚨 *Unauthorized Access Attempt* 🚨\n\n` +
+            `👤 *User:* ${username}\n` +
+            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
+            `❗ This user attempted to access /steamtools without premium access.`,
+            { parse_mode: 'Markdown' }
+        );
+
+        return; // Stop further execution
+    }
+
+    const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
+
+    // Check if steamtools.zip file exists
+    if (!fs.existsSync(steamToolsFilePath)) {
+        return ctx.reply('⚠️ File *steamtools.zip* not found.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    try {
+        // Send the steamtools.zip file to the user
+        await ctx.replyWithDocument({
+            source: fs.createReadStream(steamToolsFilePath),
+            filename: 'steamtools.zip'
+        });
+
+        console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
+
+        // Notify the bot owner that a premium user accessed /steamtools
+        await bot.telegram.sendMessage(
+            OWNER_USER_ID,
+            `✅ *Premium Access Granted* ✅\n\n` +
+            `👤 *User:* ${username}\n` +
+            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
+            `This user successfully accessed /steamtools.`,
+            { parse_mode: 'Markdown' }
+        );
+
+    } catch (err) {
+        console.error('Failed to send steamtools.zip:', err.message);
+        ctx.reply('❌ Failed to send *steamtools.zip*.', { reply_to_message_id: ctx.message.message_id });
+    }
+});
+
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
 
