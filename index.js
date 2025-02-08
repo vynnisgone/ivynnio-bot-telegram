@@ -1025,9 +1025,6 @@ bot.on('message', async (ctx) => {
             }
         });
 
-        // **Proses Balasan Bot di Sini**
-        ctx.reply('Halo! Aku bot, ada yang bisa aku bantu?');
-
         // Simpan message_id ke database setelah membalas
         db.run(`INSERT INTO messages (message_id, chat_id, user_id, timestamp) VALUES (?, ?, ?, ?)`, 
             [messageId, chatId, user.id, message_time], (err) => {
