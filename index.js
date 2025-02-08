@@ -176,13 +176,30 @@ function getAllUsers() {
         });
     });
 }
-
 bot.use(async (ctx, next) => {
+    // Simpan fungsi asli sendMessage
+    const originalSendMessage = ctx.telegram.sendMessage;
+
+    // Override sendMessage untuk menambahkan reply_to_message_id
+    ctx.telegram.sendMessage = async (chatId, text, opts) => {
+        // Cek apakah ctx.message ada dan tentukan reply_to_message_id
+        const replyOptions = ctx.message?.message_id
+            ? { reply_to_message_id: ctx.message.message_id }
+            : {};
+
+        // Gabungkan opsi yang ada dengan replyOptions
+        const combinedOptions = { ...opts, ...replyOptions };
+
+        // Panggil sendMessage asli dengan opsi yang sudah diperbarui
+        return originalSendMessage.call(ctx.telegram, chatId, text, combinedOptions);
+    };
+
+    // Proses lainnya (menyimpan data pengguna ke database)
     const user = ctx.from;
     const chatType = ctx.chat?.type || 'unknown';
     const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
-
     const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
+
     saveUserToDB({
         id: user.id,
         first_name: user.first_name || 'N/A',
@@ -194,6 +211,7 @@ bot.use(async (ctx, next) => {
 
     await next();
 });
+
 
 const commands = [
     { command: 'start', description: 'Start the bot' },
