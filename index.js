@@ -140,15 +140,15 @@ bot.command('update', (ctx) => {
 
 let botStartTime = Date.now();
 
-bot.command('bot', (ctx) => {
-    const currentTime = Date.now();
-    const elapsedTime = currentTime - botStartTime;
+// bot.command('bot', (ctx) => {
+//     const currentTime = Date.now();
+//     const elapsedTime = currentTime - botStartTime;
     
-    const minutes = Math.floor(elapsedTime / 60000);
-    const seconds = Math.floor((elapsedTime % 60000) / 1000);
+//     const minutes = Math.floor(elapsedTime / 60000);
+//     const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`, { reply_to_message_id: ctx.message.message_id });
-});
+//     ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`, { reply_to_message_id: ctx.message.message_id });
+// });
 
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
