@@ -360,11 +360,16 @@ bot.command('steamtools', async (ctx) => {
 
     if (!isPremium) {
         // Notify the user they are not a premium member
-       await ctx.reply(
+    const replyOptions = ctx.message.message_id
+    ? { reply_to_message_id: ctx.message.message_id }
+    : {};  // Kalau tidak ada, jangan pakai reply_to_message_id
+
+await ctx.reply(
     '❌ You are not premium!\n' +
     '📌 Buy Steam Unlocker access at https://t.me/reyvinaldo',
-    { reply_to_message_id: ctx.message.message_id }
+    replyOptions
 );
+
 
 
         // Notify the bot owner about unauthorized access attempt
