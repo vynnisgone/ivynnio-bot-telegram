@@ -29,27 +29,31 @@ const db = new sqlite3.Database(DATABASE_FILE, (err) => {
     console.log('Connected to SQLite database.');
 });
 
-db.run(`
-    CREATE TABLE IF NOT EXISTS users (
-        user_id INTEGER PRIMARY KEY,
-        first_name TEXT,
-        last_name TEXT,
-        username TEXT,
-        status_role TEXT,
-        message_time TEXT
-    )
-`);
+db.run(`CREATE TABLE IF NOT EXISTS users (
+    user_id INTEGER PRIMARY KEY,
+    first_name TEXT,
+    last_name TEXT,
+    username TEXT,
+    status_role TEXT,
+    message_time TEXT
+)`);
 
-db.run(`
-    CREATE TABLE IF NOT EXISTS filters (
-        filter_text TEXT PRIMARY KEY,
-        response_text TEXT
-    )
-`);
+db.run(`CREATE TABLE IF NOT EXISTS filters (
+    filter_text TEXT PRIMARY KEY,
+    response_text TEXT
+)`);
 
 db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
+
+db.run(`CREATE TABLE IF NOT EXISTS messages (
+    message_id INTEGER PRIMARY KEY,
+    chat_id INTEGER,
+    user_id INTEGER,
+    timestamp TEXT
+)`);
+
 
 async function updateDatabaseOnGitHub(newUserId) {
     try {
@@ -359,20 +363,16 @@ bot.command('steamtools', async (ctx) => {
     const isPremium = await isPremiumUser(userId);
 
     if (!isPremium) {
-        // Notify the user they are not a premium member
-    const replyOptions = ctx.message.message_id
-    ? { reply_to_message_id: ctx.message.message_id }
-    : {};  // Kalau tidak ada, jangan pakai reply_to_message_id
+        const replyOptions = ctx.message.message_id
+            ? { reply_to_message_id: ctx.message.message_id }
+            : {};
 
-await ctx.reply(
-    '❌ You are not premium!\n' +
-    '📌 Buy Steam Unlocker access at https://t.me/reyvinaldo',
-    replyOptions
-);
+        await ctx.reply(
+            '❌ You are not premium!\n' +
+            '📌 Buy Steam Unlocker access at https://t.me/reyvinaldo',
+            replyOptions
+        );
 
-
-
-        // Notify the bot owner about unauthorized access attempt
         await bot.telegram.sendMessage(
             OWNER_USER_ID,
             `🚨 *Unauthorized Access Attempt* 🚨\n\n` +
@@ -382,18 +382,16 @@ await ctx.reply(
             { parse_mode: 'Markdown' }
         );
 
-        return; // Stop further execution
+        return;
     }
 
     const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
 
-    // Check if steamtools.zip file exists
     if (!fs.existsSync(steamToolsFilePath)) {
         return ctx.reply('⚠️ File *steamtools.zip* not found.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
-        // Send the steamtools.zip file to the user
         await ctx.replyWithDocument({
             source: fs.createReadStream(steamToolsFilePath),
             filename: 'steamtools.zip'
@@ -401,7 +399,6 @@ await ctx.reply(
 
         console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
 
-        // Notify the bot owner that a premium user accessed /steamtools
         await bot.telegram.sendMessage(
             OWNER_USER_ID,
             `✅ *Premium Access Granted* ✅\n\n` +
@@ -950,41 +947,66 @@ async function isBotKicked(groupId) {
 
 bot.on('message', async (ctx) => {
     const chatId = ctx.chat.id;
-    const kicked = await isBotKicked(chatId);
+    const messageId = ctx.message.message_id; // Ambil ID pesan
+    const user = ctx.from;
+    const message_time = new Date().toISOString();
 
+    // Cek apakah bot sudah diblokir
+    const kicked = await isBotKicked(chatId);
     if (kicked) {
         console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
 
-    const user = ctx.from;
-    const message_time = new Date().toISOString();
-
-    db.get(`SELECT user_id FROM users WHERE user_id = ?`, [user.id], (err, row) => {
+    // Cek apakah pesan ini sudah dibalas sebelumnya
+    db.get(`SELECT message_id FROM messages WHERE message_id = ?`, [messageId], (err, row) => {
         if (err) {
             console.error('Database error:', err.message);
             return;
         }
 
-        if (!row) {
-            // User belum ada di database, simpan data dan update GitHub
-            db.run(
-                `INSERT INTO users (user_id, first_name, last_name, username, status_role, message_time) 
-                 VALUES (?, ?, ?, ?, ?, ?)`,
-                [user.id, user.first_name || '', user.last_name || '', user.username || '', 'active', message_time],
-                (err) => {
-                    if (err) {
-                        console.error('Error inserting user:', err.message);
-                        return;
-                    }
-
-                    console.log(`New user added: ${user.id}, updating GitHub database...`);
-                    updateDatabaseOnGitHub(user.id);
-                }
-            );
+        if (row) {
+            console.log(`Message ${messageId} already replied, ignoring.`);
+            return; // Jika pesan sudah dibalas, abaikan
         }
+
+        // Cek apakah user sudah ada di database
+        db.get(`SELECT user_id FROM users WHERE user_id = ?`, [user.id], (err, row) => {
+            if (err) {
+                console.error('Database error:', err.message);
+                return;
+            }
+
+            if (!row) {
+                // User belum ada di database, simpan data dan update GitHub
+                db.run(
+                    `INSERT INTO users (user_id, first_name, last_name, username, status_role, message_time) 
+                     VALUES (?, ?, ?, ?, ?, ?)`,
+                    [user.id, user.first_name || '', user.last_name || '', user.username || '', 'active', message_time],
+                    (err) => {
+                        if (err) {
+                            console.error('Error inserting user:', err.message);
+                            return;
+                        }
+
+                        console.log(`New user added: ${user.id}, updating GitHub database...`);
+                        updateDatabaseOnGitHub(user.id);
+                    }
+                );
+            }
+        });
+
+        // **Proses Balasan Bot di Sini**
+        ctx.reply('Halo! Aku bot, ada yang bisa aku bantu?');
+
+        // Simpan message_id ke database setelah membalas
+        db.run(`INSERT INTO messages (message_id, chat_id, user_id, timestamp) VALUES (?, ?, ?, ?)`, 
+            [messageId, chatId, user.id, message_time], (err) => {
+                if (err) console.error('Error inserting message:', err.message);
+        });
     });
 });
+
 
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
