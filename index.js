@@ -177,6 +177,12 @@ function getAllUsers() {
     });
 }
 bot.use(async (ctx, next) => {
+    // Jika pesan sudah dibalas sebelumnya, abaikan
+    if (ctx.message?.reply_to_message) {
+        console.log('Pesan ini sudah dibalas, mengabaikan...');
+        return; // Menghentikan eksekusi middleware lebih lanjut
+    }
+
     // Simpan fungsi asli sendMessage
     const originalSendMessage = ctx.telegram.sendMessage;
 
@@ -190,8 +196,13 @@ bot.use(async (ctx, next) => {
         // Gabungkan opsi yang ada dengan replyOptions
         const combinedOptions = { ...opts, ...replyOptions };
 
-        // Panggil sendMessage asli dengan opsi yang sudah diperbarui
-        return originalSendMessage.call(ctx.telegram, chatId, text, combinedOptions);
+        try {
+            // Panggil sendMessage asli dengan opsi yang sudah diperbarui
+            return await originalSendMessage.call(ctx.telegram, chatId, text, combinedOptions);
+        } catch (error) {
+            // Tangani error jika terjadi
+            console.error('Error saat mengirim pesan:', error.message);
+        }
     };
 
     // Proses lainnya (menyimpan data pengguna ke database)
