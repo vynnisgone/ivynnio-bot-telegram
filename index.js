@@ -607,26 +607,45 @@ bot.command('broadcast', async (ctx) => {
             return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        const results = [];
-        for (const user of users) {
+        // Fungsi untuk mengirim pesan ke satu pengguna
+        const sendMessageToUser = async (user) => {
             const chatId = user.user_id;
-            if (chatId === bot.botInfo.id) continue;
+            if (chatId === bot.botInfo.id) return;
 
             try {
                 await ctx.telegram.sendMessage(chatId, `📣 Broadcast by @Reyvinaldo 📣\n\n${message}`, {
                     parse_mode: 'HTML',
                     disable_web_page_preview: true,
                 });
-                results.push({ userId: chatId, status: 'sent' });
+                return { userId: chatId, status: 'sent' };
             } catch (err) {
                 if (err.message.includes('bot was blocked')) {
-                    results.push({ userId: chatId, status: 'blocked' });
+                    return { userId: chatId, status: 'blocked' };
                 } else {
-                    results.push({ userId: chatId, status: 'failed' });
+                    return { userId: chatId, status: 'failed' };
                 }
+            }
+        };
+
+        // Throttling: Kirim maksimal 30 pesan per detik
+        const throttleLimit = 30; // Jumlah pesan per detik
+        const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        let results = [];
+        for (let i = 0; i < users.length; i += throttleLimit) {
+            const batch = users.slice(i, i + throttleLimit);
+
+            // Kirim pesan ke batch pengguna secara paralel
+            const batchResults = await Promise.allSettled(batch.map(sendMessageToUser));
+            results = results.concat(batchResults.map(res => res.value || res.reason));
+
+            // Tunggu sebentar untuk menghindari rate limit
+            if (i + throttleLimit < users.length) {
+                await delay(1000); // Tunggu 1 detik sebelum batch berikutnya
             }
         }
 
+        // Hitung statistik hasil broadcast
         const sentCount = results.filter(r => r.status === 'sent').length;
         const failedCount = results.filter(r => r.status === 'failed').length;
         const blockedCount = results.filter(r => r.status === 'blocked').length;
@@ -650,25 +669,6 @@ bot.command('broadcast', async (ctx) => {
         console.error('Error during broadcast process:', err.message);
         ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
-});
-
-// Handler untuk tombol inline
-bot.action('show_sent', async (ctx) => {
-    const sentUsers = ctx.session.broadcastResults.filter(r => r.status === 'sent');
-    const userList = sentUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
-    ctx.reply(`✅ *Sent Users List*\n${userList}`, { parse_mode: 'Markdown' });
-});
-
-bot.action('show_failed', async (ctx) => {
-    const failedUsers = ctx.session.broadcastResults.filter(r => r.status === 'failed');
-    const userList = failedUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
-    ctx.reply(`❌ *Failed Users List*\n${userList}`, { parse_mode: 'Markdown' });
-});
-
-bot.action('show_blocked', async (ctx) => {
-    const blockedUsers = ctx.session.broadcastResults.filter(r => r.status === 'blocked');
-    const userList = blockedUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
-    ctx.reply(`🚫 *Blocked Users List*\n${userList}`, { parse_mode: 'Markdown' });
 });
 
 bot.command('command', (ctx) => {
