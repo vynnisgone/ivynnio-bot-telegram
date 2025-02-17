@@ -607,53 +607,69 @@ bot.command('broadcast', async (ctx) => {
             return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        const results = await Promise.allSettled(users.map(async (user) => {
+        const results = [];
+        for (const user of users) {
             const chatId = user.user_id;
-            if (chatId === bot.botInfo.id) return;
+            if (chatId === bot.botInfo.id) continue;
 
             try {
-                await ctx.telegram.sendMessage(chatId, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${message}`, {
+                await ctx.telegram.sendMessage(chatId, `📣 Broadcast by @Reyvinaldo 📣\n\n${message}`, {
                     parse_mode: 'HTML',
                     disable_web_page_preview: true,
                 });
-                return { success: true };
+                results.push({ userId: chatId, status: 'sent' });
             } catch (err) {
-                return { success: false, blocked: err.message.includes('bot was blocked') };
+                if (err.message.includes('bot was blocked')) {
+                    results.push({ userId: chatId, status: 'blocked' });
+                } else {
+                    results.push({ userId: chatId, status: 'failed' });
+                }
             }
-        }));
+        }
 
-        const successCount = results.filter(r => r.status === 'fulfilled' && r.value?.success).length;
-        const failedCount = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value?.success)).length;
-        const blockedCount = results.filter(r => r.status === 'fulfilled' && r.value?.blocked).length;
+        const sentCount = results.filter(r => r.status === 'sent').length;
+        const failedCount = results.filter(r => r.status === 'failed').length;
+        const blockedCount = results.filter(r => r.status === 'blocked').length;
 
-        await ctx.reply(`📢 Broadcast sent!\n✅ Sent: ${successCount}\n❌ Failed: ${failedCount}\n🚫 Blocked: ${blockedCount}`, {
-            reply_to_message_id: ctx.message.message_id
-        });
+        // Simpan hasil broadcast ke session untuk digunakan nanti
+        ctx.session.broadcastResults = results;
 
+        // Kirim laporan dengan tombol inline
+        ctx.replyWithMarkdown(
+            `📢 *Broadcast Report*\n` +
+            `✅ Sent: ${sentCount}\n` +
+            `❌ Failed: ${failedCount}\n` +
+            `🚫 Blocked: ${blockedCount}`,
+            Markup.inlineKeyboard([
+                Markup.button.callback('Sent', 'show_sent'),
+                Markup.button.callback('Failed', 'show_failed'),
+                Markup.button.callback('Blocked', 'show_blocked')
+            ])
+        );
     } catch (err) {
         console.error('Error during broadcast process:', err.message);
         ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
 
-// Perintah untuk owner melihat daftar user gagal menerima pesan
-let failedUsers = [];
-
-bot.command('bclist', async (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    if (failedUsers.length === 0) {
-        return ctx.reply('No failed users recorded.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    const failedReport = failedUsers.map(user => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'} (${user.user_id})`).join('\n');
-    failedUsers = []; // Reset daftar setelah dilihat
-
-    await ctx.reply(`❌ Failed Users:\n${failedReport}`, { reply_to_message_id: ctx.message.message_id });
+// Handler untuk tombol inline
+bot.action('show_sent', async (ctx) => {
+    const sentUsers = ctx.session.broadcastResults.filter(r => r.status === 'sent');
+    const userList = sentUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
+    ctx.reply(`✅ *Sent Users List*\n${userList}`, { parse_mode: 'Markdown' });
 });
 
+bot.action('show_failed', async (ctx) => {
+    const failedUsers = ctx.session.broadcastResults.filter(r => r.status === 'failed');
+    const userList = failedUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
+    ctx.reply(`❌ *Failed Users List*\n${userList}`, { parse_mode: 'Markdown' });
+});
+
+bot.action('show_blocked', async (ctx) => {
+    const blockedUsers = ctx.session.broadcastResults.filter(r => r.status === 'blocked');
+    const userList = blockedUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
+    ctx.reply(`🚫 *Blocked Users List*\n${userList}`, { parse_mode: 'Markdown' });
+});
 
 bot.command('command', (ctx) => {
     let commandList = `
