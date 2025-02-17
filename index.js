@@ -399,9 +399,13 @@ bot.command('steamtools', async (ctx) => {
             : {};
 
         await ctx.reply(
-            '❌ You are not premium!\n' +
-            '📌 Buy Steam Unlocker access at https://t.me/reyvinaldo',
-            replyOptions
+            '❌ You are not a premium user.\n\n' +
+            'Please choose an option below:',
+            Markup.inlineKeyboard([
+                [Markup.button.callback('Buy Premium', 'buy_premium')],
+                [Markup.button.callback('Check Price', 'check_price')],
+                [Markup.button.callback('Testimonials', 'testimonials')]
+            ])
         );
 
         await bot.telegram.sendMessage(
@@ -419,7 +423,7 @@ bot.command('steamtools', async (ctx) => {
     const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
 
     if (!fs.existsSync(steamToolsFilePath)) {
-        return ctx.reply('⚠️ File *steamtools.zip* not found.', { reply_to_message_id: ctx.message.message_id });
+        return ctx.reply('⚠️ *steamtools.zip* file not found.', { reply_to_message_id: ctx.message.message_id });
     }
 
     try {
@@ -443,6 +447,32 @@ bot.command('steamtools', async (ctx) => {
         console.error('Failed to send steamtools.zip:', err.message);
         ctx.reply('❌ Failed to send *steamtools.zip*.', { reply_to_message_id: ctx.message.message_id });
     }
+});
+
+// Action handlers for inline buttons
+
+bot.action('buy_premium', async (ctx) => {
+    await ctx.answerCbQuery();  // Close the inline keyboard
+    await ctx.reply(
+        'Do you want to buy Steam Unlocker access?\n' +
+        'Contact us here: @Reyvinaldo'
+    );
+});
+
+bot.action('check_price', async (ctx) => {
+    await ctx.answerCbQuery();  // Close the inline keyboard
+    await ctx.reply(
+        'Check out the price for Steam Unlocker here:\n' +
+        '@Steam_unlocker'
+    );
+});
+
+bot.action('testimonials', async (ctx) => {
+    await ctx.answerCbQuery();  // Close the inline keyboard
+    await ctx.reply(
+        'Here are some testimonials from our buyers:\n' +
+        '@SteamUnlockerTest'
+    );
 });
 
 bot.command('lua', async (ctx) => {
