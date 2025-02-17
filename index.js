@@ -169,14 +169,7 @@ function saveUserToDB(user) {
     );
 }
 
-function getAllUsers() {
-    return new Promise((resolve, reject) => {
-        db.all(`SELECT * FROM users`, [], (err, rows) => {
-            if (err) reject(err);
-            else resolve(rows);
-        });
-    });
-}
+
 bot.use(async (ctx, next) => {
     // Jika pesan sudah dibalas sebelumnya, abaikan
     if (ctx.message?.reply_to_message) {
@@ -592,6 +585,19 @@ ${row ? row.message_time : 'N/A'}
     });
 });
 
+function getAllUsers() {
+    return new Promise((resolve, reject) => {
+        db.all(`SELECT user_id FROM users WHERE status_role = 'active'`, [], (err, rows) => {
+            if (err) {
+                console.error("Database error:", err.message);
+                return reject(err);
+            }
+            resolve(rows.map(row => row.user_id));
+        });
+    });
+}
+
+// Perintah broadcast dengan error handling lebih baik
 bot.command('broadcast', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
@@ -605,10 +611,11 @@ bot.command('broadcast', async (ctx) => {
     try {
         const users = await getAllUsers();
         if (users.length === 0) {
-            return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
+            return ctx.reply('No active users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        // Kirim pesan ke semua user secara paralel
+        console.log(`Sending broadcast to ${users.length} users...`);
+
         const results = await Promise.allSettled(users.map(async (userId) => {
             try {
                 await ctx.telegram.sendMessage(userId, `📣 Broadcast by @Reyvinaldo 📣\n\n${message}`, {
@@ -617,10 +624,18 @@ bot.command('broadcast', async (ctx) => {
                 });
                 return { userId, status: 'sent' };
             } catch (err) {
-                return { 
-                    userId, 
-                    status: err.message.includes('bot was blocked') ? 'blocked' : 'failed' 
-                };
+                console.error(`Failed to send message to ${userId}:`, err.message);
+
+                let status = 'failed';
+                if (err.message.includes('bot was blocked')) {
+                    status = 'blocked';
+                } else if (err.message.includes('user is deactivated')) {
+                    status = 'deactivated';
+                } else if (err.message.includes('chat not found')) {
+                    status = 'not_found';
+                }
+
+                return { userId, status };
             }
         }));
 
@@ -633,11 +648,15 @@ bot.command('broadcast', async (ctx) => {
             `📢 *Broadcast Report*\n` +
             `✅ Sent: ${results.filter(r => r.value?.status === 'sent').length}\n` +
             `❌ Failed: ${results.filter(r => r.value?.status === 'failed').length}\n` +
-            `🚫 Blocked: ${results.filter(r => r.value?.status === 'blocked').length}`,
+            `🚫 Blocked: ${results.filter(r => r.value?.status === 'blocked').length}\n` +
+            `⚠️ Deactivated: ${results.filter(r => r.value?.status === 'deactivated').length}\n` +
+            `❓ Not Found: ${results.filter(r => r.value?.status === 'not_found').length}`,
             Markup.inlineKeyboard([
                 [Markup.button.callback('✅ Sent', 'show_sent')],
                 [Markup.button.callback('❌ Failed', 'show_failed')],
-                [Markup.button.callback('🚫 Blocked', 'show_blocked')]
+                [Markup.button.callback('🚫 Blocked', 'show_blocked')],
+                [Markup.button.callback('⚠️ Deactivated', 'show_deactivated')],
+                [Markup.button.callback('❓ Not Found', 'show_not_found')]
             ])
         );
 
@@ -647,7 +666,7 @@ bot.command('broadcast', async (ctx) => {
     }
 });
 
-// Handler tombol inline
+// Handler tombol inline untuk melihat daftar user
 bot.action('show_sent', async (ctx) => {
     if (!ctx.session || !ctx.session.broadcastResults) {
         return ctx.answerCbQuery('No data available.');
@@ -675,6 +694,23 @@ bot.action('show_blocked', async (ctx) => {
     ctx.editMessageText(`🚫 *Blocked Users List*\n${userList}`, { parse_mode: 'Markdown' });
 });
 
+bot.action('show_deactivated', async (ctx) => {
+    if (!ctx.session || !ctx.session.broadcastResults) {
+        return ctx.answerCbQuery('No data available.');
+    }
+    const deactivatedUsers = ctx.session.broadcastResults.filter(r => r.status === 'deactivated');
+    const userList = deactivatedUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
+    ctx.editMessageText(`⚠️ *Deactivated Users List*\n${userList}`, { parse_mode: 'Markdown' });
+});
+
+bot.action('show_not_found', async (ctx) => {
+    if (!ctx.session || !ctx.session.broadcastResults) {
+        return ctx.answerCbQuery('No data available.');
+    }
+    const notFoundUsers = ctx.session.broadcastResults.filter(r => r.status === 'not_found');
+    const userList = notFoundUsers.map(user => `• User ID: ${user.userId}`).join('\n') || 'No users found.';
+    ctx.editMessageText(`❓ *Not Found Users List*\n${userList}`, { parse_mode: 'Markdown' });
+});
 bot.command('command', (ctx) => {
     let commandList = `
 List Commands :
