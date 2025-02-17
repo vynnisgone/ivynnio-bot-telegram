@@ -229,15 +229,23 @@ const commands = [
     { command: 'command', description: 'List available commands' },
     { command: 'check', description: 'Check user information' },
     { command: 'bot', description: 'Bot information' },
-    { command: 'broadcast', description: 'Send a broadcast message' },
-    { command: 'filter', description: 'Add a filter' },
+    { command: 'broadcast', description: 'Send a broadcast message (Owner only)' },
+    { command: 'filter', description: 'Add a filter (Owner only)' },
     { command: 'filters', description: 'View all filters' },
-    { command: 'unfilter', description: 'Remove a filter' },
-    { command: 'addprem', description: 'Add a premium user' },
-    { command: 'delprem', description: 'Remove a premium user' },
-    { command: 'listprem', description: 'List all premium users' },
-    { command: 'obfus', description: 'Obfuscate a Lua file' },
-    { command: 'lua', description: 'Execute Lua code' }
+    { command: 'unfilter', description: 'Remove a filter (Owner only)' },
+    { command: 'addprem', description: 'Add a premium user (Owner only)' },
+    { command: 'delprem', description: 'Remove a premium user (Owner only)' },
+    { command: 'listprem', description: 'List all premium users (Owner only)' },
+    { command: 'obfus', description: 'Obfuscate a Lua file (Premium only)' },
+    { command: 'lua', description: 'Execute Lua code' },
+    { command: 'steamtools', description: 'Get Steam Tools (Premium only)' },
+    { command: 'update', description: 'Update database to GitHub (Owner only)' },
+    { command: 'send', description: 'Send database file to owner (Owner only)' },
+    { command: 'bclist', description: 'List failed broadcast users (Owner only)' },
+    { command: 'usercommands', description: 'List user commands' },
+    { command: 'premiumcommands', description: 'List premium commands' },
+    { command: 'ownercommands', description: 'List owner commands' },
+    { command: 'allcommands', description: 'List all commands' }
 ];
 
 bot.telegram.setMyCommands(commands).then(() => {
