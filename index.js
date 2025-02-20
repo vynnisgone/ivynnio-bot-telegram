@@ -403,8 +403,6 @@ bot.command('steamtools', async (ctx) => {
             'Please choose an option below:',
             Markup.inlineKeyboard([
                 [Markup.button.callback('Buy Premium', 'buy_premium')],
-                [Markup.button.callback('Check Price', 'check_price')],
-                [Markup.button.callback('Testimonials', 'testimonials')]
             ])
         );
 
