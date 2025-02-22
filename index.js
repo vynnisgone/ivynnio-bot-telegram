@@ -625,6 +625,15 @@ function getAllUsersByStatus() {
     });
 }
 
+// Fungsi untuk memecah array menjadi chunks
+function chunkArray(array, chunkSize) {
+    const result = [];
+    for (let i = 0; i < array.length; i += chunkSize) {
+        result.push(array.slice(i, i + chunkSize));
+    }
+    return result;
+}
+
 // Fungsi untuk format user menjadi link chatable
 function formatUser(user) {
     return user.username
@@ -652,46 +661,49 @@ bot.command('broadcast', async (ctx) => {
         // Tambahkan owner ke dalam list user
         users.push({ user_id: OWNER_USER_ID, username: 'Reyvinaldo' });
 
-        const results = await Promise.allSettled(users.map(async (user) => {
-            try {
-                await ctx.telegram.sendMessage(user.user_id, `📣 Broadcast by @Reyvinaldo 📣\n\n${message}`, {
-                    parse_mode: 'HTML',
-                    disable_web_page_preview: true,
-                });
-                return { userId: user.user_id, username: user.username, status: 'sent' };
-            } catch (err) {
-                let status = 'failed';
-                if (err.response?.error_code === 403) {
-                    status = 'blocked';
-                } else if (err.response?.error_code === 400) {
-                    if (err.response.description.includes('chat not found')) {
-                        status = 'not_found';
-                    } else if (err.response.description.includes('user is deactivated')) {
-                        status = 'deactivated';
-                    }
+        const successfulUsers = [];
+        const failedUsers = [];
+
+        for (let i = 0; i < users.length; i += batchSize) {
+            const batch = users.slice(i, i + batchSize);
+            const batchResults = await Promise.allSettled(batch.map(async (user) => {
+                try {
+                    await ctx.telegram.sendMessage(user.user_id, `📣 Broadcast by @Reyvinaldo 📣\n\n${message}`, {
+                        parse_mode: 'HTML',
+                        disable_web_page_preview: true,
+                    });
+                    successfulUsers.push(user);
+                } catch (err) {
+                    failedUsers.push(user);
                 }
-                return { userId: user.user_id, username: user.username, status };
-            }
-        }));
+            }));
+            await sleep(1000); // Jeda 1 detik antara batch
+        }
 
-        // Simpan hasil broadcast ke session
-        if (!ctx.session) ctx.session = {};
-        ctx.session.broadcastResults = results.map(r => r.value).filter(Boolean);
-
-        // Filter user yang berhasil dikirimi pesan
-        const successfulUsers = results.filter(r => r.value?.status === 'sent').map(r => r.value);
-
-        // Tampilkan laporan dengan list user yang berhasil dikirimi pesan
+        // Format list user yang berhasil dikirimi pesan
         const userList = successfulUsers.map((user, index) => 
-            `${index + 1}. ${user.username ? `${user.username} (@${user.username})` : `User ID: ${user.user_id}`} (${user.user_id})`
-        ).join('\n');
+            `${index + 1}. ${formatUser(user)}`
+        );
 
-        ctx.replyWithHTML(
+        // Pecah list user menjadi chunks untuk menghindari error "Message is too long"
+        const chunkedUserList = chunkArray(userList, 50); // 50 user per pesan (sesuaikan jika perlu)
+
+        // Kirim laporan broadcast
+        await ctx.replyWithHTML(
             `📢 *Broadcast Report*\n` +
-            `✅ Successfully sent to ${successfulUsers.length} users:\n` +
-            `${userList}`,
+            `✅ Successfully sent to ${successfulUsers.length} users.\n` +
+            `❌ Failed to send to ${failedUsers.length} users.`,
             { parse_mode: 'HTML' }
         );
+
+        // Kirim list user dalam beberapa pesan terpisah
+        for (const chunk of chunkedUserList) {
+            await ctx.replyWithHTML(
+                `✅ *Successful Users*\n` +
+                chunk.join('\n'),
+                { parse_mode: 'HTML' }
+            );
+        }
 
     } catch (err) {
         console.error('Error during broadcast:', err.message);
