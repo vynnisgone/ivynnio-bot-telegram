@@ -625,6 +625,10 @@ function getAllUsersByStatus() {
     });
 }
 
+// Definisi batchSize dan sleep
+const batchSize = 30; // Sesuaikan dengan rate limit Telegram (misalnya, 30 pesan per detik)
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
 // Fungsi untuk memecah array menjadi chunks
 function chunkArray(array, chunkSize) {
     const result = [];
@@ -664,6 +668,7 @@ bot.command('broadcast', async (ctx) => {
         const successfulUsers = [];
         const failedUsers = [];
 
+        // Kirim pesan dalam batch
         for (let i = 0; i < users.length; i += batchSize) {
             const batch = users.slice(i, i + batchSize);
             const batchResults = await Promise.allSettled(batch.map(async (user) => {
@@ -710,7 +715,6 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
-
 
 bot.command('command', (ctx) => {
     let commandList = `
