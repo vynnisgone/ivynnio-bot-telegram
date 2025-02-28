@@ -606,58 +606,80 @@ function getAllUsersByStatus() {
 
 bot.command('broadcast', async (ctx) => {
     try {
-        const users = await getAllUsers(); // Ambil semua user dari database
-        if (!users.length) return ctx.reply("❌ Tidak ada user untuk broadcast.");
+        const senderId = ctx.from.id;
 
-        const message = "📣 Broadcast by @Reyvinaldo 📣\n\nPesan kamu di sini"; // Sesuaikan pesan
-        let successfulUsers = [];
-        let failedUsers = [];
+        // Hanya owner yang bisa broadcast
+        if (senderId !== OWNER_USER_ID) {
+            return ctx.reply('❌ You are not authorized to use this command.');
+        }
 
-        // Kirim pesan satu per satu dengan jeda (menghindari rate limit)
-        for (const user of users) {
-            try {
-                await ctx.telegram.sendMessage(user.user_id, message, {
-                    parse_mode: 'HTML',
-                    disable_web_page_preview: true,
-                });
-                successfulUsers.push(user);
-            } catch (err) {
-                failedUsers.push(user);
+        // Ambil semua user dari database
+        db.all(`SELECT user_id FROM users`, async (err, rows) => {
+            if (err) {
+                console.error('Database error:', err.message);
+                return ctx.reply('❌ Failed to fetch users from the database.');
             }
 
-            await new Promise(resolve => setTimeout(resolve, 500)); // Jeda 500ms agar tidak kena rate limit
-        }
+            if (!rows.length) {
+                return ctx.reply('🚫 No users found in the database.');
+            }
 
-        // Format list user yang berhasil menerima pesan
-        const userList = successfulUsers.map((user, index) => 
-            `${index + 1}. ${formatUser(user)}`
-        );
+            const users = rows.map(row => row.user_id);
+            const message = "📣 Broadcast by @Reyvinaldo 📣\n\nPesan kamu di sini"; // Edit pesan di sini
 
-        // Bagi daftar user jika terlalu panjang (50 per batch)
-        const chunkedUserList = chunkArray(userList, 50);
+            let successfulUsers = [];
+            let failedUsers = [];
 
-        // Kirim laporan hasil broadcast
-        await ctx.replyWithHTML(
-            `📢 <b>Broadcast Report</b>\n` +
-            `✅ Terkirim: ${successfulUsers.length} users.\n` +
-            `❌ Gagal: ${failedUsers.length} users.`,
-            { parse_mode: 'HTML' }
-        );
+            // Kirim pesan ke semua user
+            await Promise.all(users.map(async (userId) => {
+                try {
+                    await ctx.telegram.sendMessage(userId, message, {
+                        parse_mode: 'HTML',
+                        disable_web_page_preview: true,
+                    });
+                    successfulUsers.push(userId);
+                } catch (err) {
+                    failedUsers.push(userId);
+                }
+            }));
 
-        // Kirim daftar user yang berhasil menerima pesan
-        for (const chunk of chunkedUserList) {
+            // Kirim laporan hasil broadcast
             await ctx.replyWithHTML(
-                `✅ <b>Daftar User Terkirim</b>\n` +
-                chunk.join('\n'),
+                `📢 <b>Broadcast Report</b>\n` +
+                `✅ Terkirim: ${successfulUsers.length} users.\n` +
+                `❌ Gagal: ${failedUsers.length} users.`,
                 { parse_mode: 'HTML' }
             );
-        }
+
+            // Kirim daftar user yang berhasil menerima pesan (jika ada)
+            if (successfulUsers.length > 0) {
+                const userList = successfulUsers.map((userId, index) => `${index + 1}. <code>${userId}</code>`);
+                const chunkedUserList = chunkArray(userList, 50); // Bagi list jadi 50 user per pesan
+
+                for (const chunk of chunkedUserList) {
+                    await ctx.replyWithHTML(
+                        `✅ <b>Daftar User Terkirim</b>\n` +
+                        chunk.join('\n'),
+                        { parse_mode: 'HTML' }
+                    );
+                }
+            }
+
+        });
 
     } catch (err) {
         console.error('Error during broadcast:', err.message);
         ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
     }
 });
+
+// Fungsi untuk membagi array menjadi beberapa bagian (misal 50 user per batch)
+function chunkArray(array, size) {
+    return Array.from({ length: Math.ceil(array.length / size) }, (_, i) =>
+        array.slice(i * size, i * size + size)
+    );
+}
+
 
 
 
