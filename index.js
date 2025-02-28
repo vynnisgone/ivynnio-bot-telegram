@@ -387,51 +387,18 @@ ${userInfo}
 };
 
 bot.command('steamtools', async (ctx) => {
-    const userId = ctx.from.id;
-    const username = ctx.from.username ? `@${ctx.from.username}` : 'N/A';
-    
-    // Check if the user is a premium member
-    const isPremium = await isPremiumUser(userId);
-
-    if (!isPremium) {
-        const replyOptions = ctx.message.message_id
-            ? { reply_to_message_id: ctx.message.message_id }
-            : {};
-
-        await ctx.reply(
-            '❌ You are not a premium user.\n\n' +
-            'Please choose an option below:',
-            Markup.inlineKeyboard([
-                [Markup.button.callback('Buy Premium', 'buy_premium')],
-            ])
-        );
-
-        await bot.telegram.sendMessage(
-            OWNER_USER_ID,
-            `🚨 *Unauthorized Access Attempt* 🚨\n\n` +
-            `👤 *User:* ${username}\n` +
-            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
-            `❗ This user attempted to access /steamtools without premium access.`,
-            { parse_mode: 'Markdown' }
-        );
-
-        return;
-    }
-
-    const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
-
-    if (!fs.existsSync(steamToolsFilePath)) {
-        return ctx.reply('⚠️ *steamtools.zip* file not found.', { reply_to_message_id: ctx.message.message_id });
-    }
-
     try {
-        await ctx.replyWithDocument({
-            source: fs.createReadStream(steamToolsFilePath),
-            filename: 'steamtools.zip'
-        });
+        const userId = ctx.from.id;
+        const username = ctx.from.username || 'Unknown';
+
+        await ctx.replyWithDocument(
+            { source: 'steamtools.zip' }, 
+            { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
+        );
 
         console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
 
+        // Notifikasi ke OWNER
         await bot.telegram.sendMessage(
             OWNER_USER_ID,
             `✅ *Premium Access Granted* ✅\n\n` +
@@ -441,37 +408,37 @@ bot.command('steamtools', async (ctx) => {
             { parse_mode: 'Markdown' }
         );
 
+        // Kirim menu pilihan
+        await ctx.reply(
+            '💰 Want to check the price before buying?\n' +
+            '🔍 Click the button below to see pricing info:',
+            {
+                reply_markup: {
+                    inline_keyboard: [
+                        [{ text: '💵 Check Price', callback_data: 'check_price' }],
+                        [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
+                    ]
+                }
+            }
+        );
+
     } catch (err) {
         console.error('Failed to send steamtools.zip:', err.message);
-        ctx.reply('❌ Failed to send *steamtools.zip*.', { reply_to_message_id: ctx.message.message_id });
+        ctx.reply('❌ Failed to send *steamtools.zip*.', { parse_mode: 'Markdown' });
     }
 });
 
 // Action handlers for inline buttons
-
 bot.action('buy_premium', async (ctx) => {
-    await ctx.answerCbQuery();  // Close the inline keyboard
-    await ctx.reply(
-        'Do you want to buy Steam Unlocker access?\n' +
-        'Contact us here: @Reyvinaldo'
-    );
+    await ctx.answerCbQuery();
+    await ctx.reply('Do you want to buy Steam Unlocker access?\nContact us here: @Reyvinaldo');
 });
 
 bot.action('check_price', async (ctx) => {
-    await ctx.answerCbQuery();  // Close the inline keyboard
-    await ctx.reply(
-        'Check out the price for Steam Unlocker here:\n' +
-        '@Steam_unlocker'
-    );
+    await ctx.answerCbQuery();
+    await ctx.reply('Check out the price for Steam Unlocker here:\n@Steam_unlocker');
 });
 
-bot.action('testimonials', async (ctx) => {
-    await ctx.answerCbQuery();  // Close the inline keyboard
-    await ctx.reply(
-        'Here are some testimonials from our buyers:\n' +
-        '@SteamUnlockerTest'
-    );
-});
 
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
