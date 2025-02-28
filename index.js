@@ -513,7 +513,11 @@ bot.action('buy_premium', async (ctx) => {
 });
 
 bot.action('check_price', async (ctx) => {
-    await ctx.answerCbQuery();
+    await ctx.answerCbQuery();  // Close the inline keyboard
+    await ctx.reply(
+        'Check out the price for Steam Unlocker here:\n' +
+        '@Steam_unlocker'
+    );
 });
 
 bot.command('command', (ctx) => {
