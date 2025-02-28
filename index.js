@@ -396,7 +396,8 @@ bot.command('steamtools', async (ctx) => {
             return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to unlock Steam Tools.', {
                 reply_markup: {
                     inline_keyboard: [
-                        [{ text: '💵 Buy Premium', callback_data: 'buy_premium' }]
+                        [{ text: '💵 Check Price', callback_data: 'check_price' }],
+                        [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
                     ]
                 }
             });
@@ -418,20 +419,6 @@ bot.command('steamtools', async (ctx) => {
             `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
             `This user successfully accessed /steamtools.`,
             { parse_mode: 'Markdown' }
-        );
-
-        // Kirim menu pilihan
-        await ctx.reply(
-            '💰 Want to check the price before buying?\n' +
-            '🔍 Click the button below to see pricing info:',
-            {
-                reply_markup: {
-                    inline_keyboard: [
-                        [{ text: '💵 Check Price', callback_data: 'check_price' }],
-                        [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
-                    ]
-                }
-            }
         );
 
     } catch (err) {
