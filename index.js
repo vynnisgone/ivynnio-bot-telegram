@@ -595,15 +595,14 @@ function getAllUsersByStatus() {
 bot.command('broadcast', async (ctx) => {
     try {
         const users = await getAllUsers(); // Ambil semua user dari database
-        if (!users.length) return ctx.reply("Tidak ada user untuk broadcast.");
+        if (!users.length) return ctx.reply("❌ Tidak ada user untuk broadcast.");
 
         const message = "📣 Broadcast by @Reyvinaldo 📣\n\nPesan kamu di sini"; // Sesuaikan pesan
-
         let successfulUsers = [];
         let failedUsers = [];
 
-        // Kirim pesan ke semua user secara paralel
-        await Promise.all(users.map(async (user) => {
+        // Kirim pesan satu per satu dengan jeda (menghindari rate limit)
+        for (const user of users) {
             try {
                 await ctx.telegram.sendMessage(user.user_id, message, {
                     parse_mode: 'HTML',
@@ -613,14 +612,16 @@ bot.command('broadcast', async (ctx) => {
             } catch (err) {
                 failedUsers.push(user);
             }
-        }));
 
-        // Format list user yang berhasil dikirimi pesan
+            await new Promise(resolve => setTimeout(resolve, 500)); // Jeda 500ms agar tidak kena rate limit
+        }
+
+        // Format list user yang berhasil menerima pesan
         const userList = successfulUsers.map((user, index) => 
             `${index + 1}. ${formatUser(user)}`
         );
 
-        // Pecah list user jika terlalu panjang (50 per batch)
+        // Bagi daftar user jika terlalu panjang (50 per batch)
         const chunkedUserList = chunkArray(userList, 50);
 
         // Kirim laporan hasil broadcast
@@ -642,9 +643,10 @@ bot.command('broadcast', async (ctx) => {
 
     } catch (err) {
         console.error('Error during broadcast:', err.message);
-        ctx.reply(`Gagal mengirim broadcast: ${err.message}`);
+        ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
     }
 });
+
 
 
 bot.command('command', (ctx) => {
