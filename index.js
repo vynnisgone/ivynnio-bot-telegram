@@ -601,23 +601,17 @@ bot.command('broadcast', async (ctx) => {
                           + `💰 <b>Price Update</b>: $54 at (1 March 2025)\n\n`
                           + `@steam_unlocker`;
 
-            let successfulCount = 0;
-            let failedCount = 0;
+            // Kirim ke semua user secara paralel
+            const results = await Promise.allSettled(users.map(userId => 
+                ctx.telegram.sendMessage(userId, message, {
+                    parse_mode: 'HTML',
+                    disable_web_page_preview: true
+                })
+            ));
 
-            for (const userId of users) {
-                try {
-                    await ctx.telegram.sendMessage(userId, message, {
-                        parse_mode: 'HTML',
-                        disable_web_page_preview: true
-                    });
-                    successfulCount++;
-                } catch (error) {
-                    failedCount++;
-                }
-                
-                // Tambahkan delay (100ms) untuk menghindari rate limit
-                await new Promise(resolve => setTimeout(resolve, 100));
-            }
+            // Hitung sukses & gagal
+            const successfulCount = results.filter(r => r.status === 'fulfilled').length;
+            const failedCount = results.filter(r => r.status === 'rejected').length;
 
             // Kirim laporan hasil broadcast
             await ctx.replyWithHTML(
@@ -633,6 +627,7 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
     }
 });
+
 
 
 
