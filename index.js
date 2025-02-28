@@ -585,6 +585,12 @@ bot.command('broadcast', async (ctx) => {
             return ctx.reply('❌ You are not authorized to use this command.');
         }
 
+        // Ambil pesan yang ingin dibroadcast
+        const broadcastMessage = ctx.message.text.split(' ').slice(1).join(' ');
+        if (!broadcastMessage) {
+            return ctx.reply('❌ Please provide a message to broadcast.');
+        }
+
         // Ambil semua user_id dari tabel users
         db.all(`SELECT user_id FROM users`, async (err, rows) => {
             if (err) {
@@ -597,37 +603,34 @@ bot.command('broadcast', async (ctx) => {
             }
 
             const users = rows.map(row => row.user_id);
-            const message = `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n`
-                          + `💰 <b>Price Update</b>: $54 at (1 March 2025)\n\n`
-                          + `@steam_unlocker`;
-
             let successCount = 0;
             let failedCount = 0;
 
-            const results = await Promise.allSettled(users.map(async (userId) => {
+            // Kirim pesan ke setiap user
+            for (const userId of users) {
                 try {
-                    await ctx.telegram.sendMessage(userId, message, {
+                    await ctx.telegram.sendMessage(userId, broadcastMessage, {
                         parse_mode: 'HTML',
                         disable_web_page_preview: true
                     });
                     successCount++;
                 } catch (err) {
                     failedCount++;
-                    console.error(`❌ Gagal kirim ke ${userId}: ${err.message}`);
+                    console.error(`❌ Failed to send to ${userId}: ${err.message}`);
                 }
-            }));
+            }
 
             // Kirim laporan ke owner
             await ctx.replyWithHTML(
                 `📢 <b>Broadcast Report</b>\n` +
-                `✅ Terkirim: ${successCount} users.\n` +
-                `❌ Gagal: ${failedCount} users.\n`
+                `✅ Sent: ${successCount} users.\n` +
+                `❌ Failed: ${failedCount} users.\n`
             );
         });
 
     } catch (err) {
         console.error('Error during broadcast:', err.message);
-        ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
+        ctx.reply(`❌ Failed to send broadcast: ${err.message}`);
     }
 });
 
