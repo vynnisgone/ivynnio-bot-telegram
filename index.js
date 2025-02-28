@@ -585,7 +585,7 @@ bot.command('broadcast', async (ctx) => {
             return ctx.reply('❌ You are not authorized to use this command.');
         }
 
-        // Ambil semua user dari database
+        // Ambil semua user_id dari tabel users
         db.all(`SELECT user_id FROM users`, async (err, rows) => {
             if (err) {
                 console.error('Database error:', err.message);
@@ -601,24 +601,27 @@ bot.command('broadcast', async (ctx) => {
                           + `💰 <b>Price Update</b>: $54 at (1 March 2025)\n\n`
                           + `@steam_unlocker`;
 
-            // Kirim ke semua user secara paralel
-            const results = await Promise.allSettled(users.map(userId => 
-                ctx.telegram.sendMessage(userId, message, {
-                    parse_mode: 'HTML',
-                    disable_web_page_preview: true
-                })
-            ));
+            let successCount = 0;
+            let failedCount = 0;
 
-            // Hitung sukses & gagal
-            const successfulCount = results.filter(r => r.status === 'fulfilled').length;
-            const failedCount = results.filter(r => r.status === 'rejected').length;
+            const results = await Promise.allSettled(users.map(async (userId) => {
+                try {
+                    await ctx.telegram.sendMessage(userId, message, {
+                        parse_mode: 'HTML',
+                        disable_web_page_preview: true
+                    });
+                    successCount++;
+                } catch (err) {
+                    failedCount++;
+                    console.error(`❌ Gagal kirim ke ${userId}: ${err.message}`);
+                }
+            }));
 
-            // Kirim laporan hasil broadcast
+            // Kirim laporan ke owner
             await ctx.replyWithHTML(
                 `📢 <b>Broadcast Report</b>\n` +
-                `✅ Terkirim: ${successfulCount} users.\n` +
-                `❌ Gagal (dilewati): ${failedCount} users.`,
-                { parse_mode: 'HTML' }
+                `✅ Terkirim: ${successCount} users.\n` +
+                `❌ Gagal: ${failedCount} users.\n`
             );
         });
 
@@ -627,8 +630,6 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
     }
 });
-
-
 
 
 bot.command('command', (ctx) => {
