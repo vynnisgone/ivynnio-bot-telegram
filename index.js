@@ -172,6 +172,7 @@ const commands = [
     { command: 'check', description: 'Check user information' },
     { command: 'bot', description: 'Bot information' },
     { command: 'broadcast', description: 'Send a broadcast message' },
+    { command: 'steamtools', description: 'Steam Unlocker' },
     { command: 'filter', description: 'Add a filter' },
     { command: 'filters', description: 'View all filters' },
     { command: 'unfilter', description: 'Remove a filter' },
@@ -762,10 +763,6 @@ bot.command('broadcast', async (ctx) => {
 📣 *Broadcast by @Reyvinaldo* 📣
 
 ${message}
-
-Join Ivynnio Official Channels:
-- @IvynnioScript
-- @ivynnio
             `;
 
             try {
