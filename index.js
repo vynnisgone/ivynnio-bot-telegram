@@ -595,6 +595,7 @@ bot.command('broadcast', async (ctx) => {
     }
 
     const message = ctx.message.text.replace('/broadcast', '').trim();
+
     if (!message) {
         return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
     }
@@ -605,53 +606,43 @@ bot.command('broadcast', async (ctx) => {
             return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        const results = await Promise.allSettled(users.map(async (user) => {
+        let emojiIndex = 0;
+        const successList = [];
+
+        const promises = users.map(async (user) => {
+            if (user.user_id === bot.botInfo.id) return;
+
             const chatId = user.user_id;
-            if (chatId === bot.botInfo.id) return;
+
+            const initialMessage = `
+📣 *Broadcast by @Reyvinaldo* 📣
+
+${message}
+
 
             try {
-                await ctx.telegram.sendMessage(chatId, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${message}`, {
-                    parse_mode: 'HTML',
-                    disable_web_page_preview: true,
-                });
-                return { success: true };
+                const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
+                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
             } catch (err) {
-                return { success: false, blocked: err.message.includes('bot was blocked') };
+                console.error(`Failed to send to ${chatId}:`, err.message);
             }
-        }));
-
-        const successCount = results.filter(r => r.status === 'fulfilled' && r.value?.success).length;
-        const failedCount = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value?.success)).length;
-        const blockedCount = results.filter(r => r.status === 'fulfilled' && r.value?.blocked).length;
-
-        await ctx.reply(`📢 Broadcast sent!\n✅ Sent: ${successCount}\n❌ Failed: ${failedCount}\n🚫 Blocked: ${blockedCount}`, {
-            reply_to_message_id: ctx.message.message_id
         });
 
+        await Promise.all(promises);
+
+        if (successList.length > 0) {
+            const successMessage = `Message successfully sent to the following users:\n\n` + successList.join('\n');
+            ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
+        } else {
+            ctx.reply('No users received the message.', { reply_to_message_id: ctx.message.message_id });
+        }
+
+        ctx.reply('Broadcast initiated. Messages are being sent.', { reply_to_message_id: ctx.message.message_id });
     } catch (err) {
-        console.error('Error during broadcast process:', err.message);
-        ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+        console.error('Error sending broadcast message:', err.message);
+        ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
 });
-
-// Perintah untuk owner melihat daftar user gagal menerima pesan
-let failedUsers = [];
-
-bot.command('bclist', async (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    if (failedUsers.length === 0) {
-        return ctx.reply('No failed users recorded.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    const failedReport = failedUsers.map(user => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'} (${user.user_id})`).join('\n');
-    failedUsers = []; // Reset daftar setelah dilihat
-
-    await ctx.reply(`❌ Failed Users:\n${failedReport}`, { reply_to_message_id: ctx.message.message_id });
-});
-
 
 bot.command('command', (ctx) => {
     let commandList = `
