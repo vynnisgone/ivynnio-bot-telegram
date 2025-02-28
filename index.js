@@ -6,7 +6,6 @@ const moment = require('moment');
 const { exec } = require('child_process');
 const axios = require('axios');
 const chokidar = require('chokidar');
-const LocalSession = require('telegraf-session-local');
 require('dotenv').config();
 
 const express = require('express');
@@ -30,33 +29,29 @@ const db = new sqlite3.Database(DATABASE_FILE, (err) => {
     console.log('Connected to SQLite database.');
 });
 
-db.run(`CREATE TABLE IF NOT EXISTS users (
-    user_id INTEGER PRIMARY KEY,
-    first_name TEXT,
-    last_name TEXT,
-    username TEXT,
-    status_role TEXT,
-    message_time TEXT
-)`);
+db.run(`
+    CREATE TABLE IF NOT EXISTS users (
+        user_id INTEGER PRIMARY KEY,
+        first_name TEXT,
+        last_name TEXT,
+        username TEXT,
+        status_role TEXT,
+        message_time TEXT
+    )
+`);
 
-db.run(`CREATE TABLE IF NOT EXISTS filters (
-    filter_text TEXT PRIMARY KEY,
-    response_text TEXT
-)`);
+db.run(`
+    CREATE TABLE IF NOT EXISTS filters (
+        filter_text TEXT PRIMARY KEY,
+        response_text TEXT
+    )
+`);
 
 db.run(`CREATE TABLE IF NOT EXISTS premium_users (
     user_id INTEGER PRIMARY KEY
 )`);
 
-db.run(`CREATE TABLE IF NOT EXISTS messages (
-    message_id INTEGER PRIMARY KEY,
-    chat_id INTEGER,
-    user_id INTEGER,
-    timestamp TEXT
-)`);
-
-bot.use(new LocalSession({ database: 'session.json' }).middleware());
-async function updateDatabaseOnGitHub(newUserId) {
+async function updateDatabaseOnGitHub() {
     try {
         const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: 'base64' });
 
@@ -75,7 +70,7 @@ async function updateDatabaseOnGitHub(newUserId) {
         const now = new Date();
         const timestamp = now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' });
 
-        await axios.put(
+        const response = await axios.put(
             `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
             {
                 message: `Auto-update database at ${timestamp}`,
@@ -95,32 +90,7 @@ async function updateDatabaseOnGitHub(newUserId) {
             }
         );
 
-        console.log('Database updated on GitHub.');
-
-        // Hitung total user setelah update
-        db.all(`SELECT COUNT(*) AS total, 
-                       SUM(CASE WHEN status_role = 'active' THEN 1 ELSE 0 END) AS active,
-                       SUM(CASE WHEN status_role = 'inactive' THEN 1 ELSE 0 END) AS inactive 
-                FROM users`, [], (err, rows) => {
-            if (err) {
-                console.error('Database error:', err.message);
-                return;
-            }
-
-            const totalUsers = rows[0].total;
-            const activeUsers = rows[0].active;
-            const inactiveUsers = rows[0].inactive;
-
-            const ownerMessage = `✅ Database berhasil di-update ke GitHub!\n\n` +
-                `🆕 ID User Baru: ${newUserId}\n` +
-                `📊 Statistik Database:\n` +
-                `👥 Total User: ${totalUsers}\n` +
-                `🟢 Aktif: ${activeUsers}\n` +
-                `🔴 Nonaktif: ${inactiveUsers}`;
-
-            bot.telegram.sendMessage(OWNER_USER_ID, ownerMessage);
-        });
-
+        console.log('Database updated on GitHub:', response.data.content.path);
     } catch (error) {
         console.error('Error updating GitHub:', error.response?.data || error.message);
     }
@@ -138,28 +108,18 @@ bot.command('update', (ctx) => {
 });
 
 
-function getAllUsers() {
-    return new Promise((resolve, reject) => {
-        db.all(`SELECT * FROM users`, [], (err, rows) => {
-            if (err) reject(err);
-            else resolve(rows);
-        });
-    });
-}
-
-
 
 let botStartTime = Date.now();
 
-// bot.command('bot', (ctx) => {
-//     const currentTime = Date.now();
-//     const elapsedTime = currentTime - botStartTime;
+bot.command('bot', (ctx) => {
+    const currentTime = Date.now();
+    const elapsedTime = currentTime - botStartTime;
     
-//     const minutes = Math.floor(elapsedTime / 60000);
-//     const seconds = Math.floor((elapsedTime % 60000) / 1000);
+    const minutes = Math.floor(elapsedTime / 60000);
+    const seconds = Math.floor((elapsedTime % 60000) / 1000);
 
-//     ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`, { reply_to_message_id: ctx.message.message_id });
-// });
+    ctx.reply(`Bot running: ${minutes} minutes ${seconds} seconds.\nOwner: @Reyvinaldo\nJoin Here:\n@IvynnioScript\n@ivynnio`, { reply_to_message_id: ctx.message.message_id });
+});
 
 function saveUserToDB(user) {
     const { id, first_name, last_name, username, status, message_time } = user;
@@ -179,42 +139,21 @@ function saveUserToDB(user) {
     );
 }
 
+function getAllUsers() {
+    return new Promise((resolve, reject) => {
+        db.all(`SELECT * FROM users`, [], (err, rows) => {
+            if (err) reject(err);
+            else resolve(rows);
+        });
+    });
+}
 
 bot.use(async (ctx, next) => {
-    // Jika pesan sudah dibalas sebelumnya, abaikan
-    if (ctx.message?.reply_to_message) {
-        console.log('Pesan ini sudah dibalas, mengabaikan...');
-        return; // Menghentikan eksekusi middleware lebih lanjut
-    }
-
-    // Simpan fungsi asli sendMessage
-    const originalSendMessage = ctx.telegram.sendMessage;
-
-    // Override sendMessage untuk menambahkan reply_to_message_id
-    ctx.telegram.sendMessage = async (chatId, text, opts) => {
-        // Cek apakah ctx.message ada dan tentukan reply_to_message_id
-        const replyOptions = ctx.message?.message_id
-            ? { reply_to_message_id: ctx.message.message_id }
-            : {};
-
-        // Gabungkan opsi yang ada dengan replyOptions
-        const combinedOptions = { ...opts, ...replyOptions };
-
-        try {
-            // Panggil sendMessage asli dengan opsi yang sudah diperbarui
-            return await originalSendMessage.call(ctx.telegram, chatId, text, combinedOptions);
-        } catch (error) {
-            // Tangani error jika terjadi
-            console.error('Error saat mengirim pesan:', error.message);
-        }
-    };
-
-    // Proses lainnya (menyimpan data pengguna ke database)
     const user = ctx.from;
     const chatType = ctx.chat?.type || 'unknown';
     const status = chatType === 'private' ? 'Private Chat' : 'Unknown';
-    const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
 
+    const message_time = moment().format('YYYY-MM-DD HH:mm:ss');
     saveUserToDB({
         id: user.id,
         first_name: user.first_name || 'N/A',
@@ -227,29 +166,20 @@ bot.use(async (ctx, next) => {
     await next();
 });
 
-
 const commands = [
     { command: 'start', description: 'Start the bot' },
     { command: 'command', description: 'List available commands' },
     { command: 'check', description: 'Check user information' },
     { command: 'bot', description: 'Bot information' },
-    { command: 'broadcast', description: 'Send a broadcast message (Owner only)' },
-    { command: 'filter', description: 'Add a filter (Owner only)' },
+    { command: 'broadcast', description: 'Send a broadcast message' },
+    { command: 'filter', description: 'Add a filter' },
     { command: 'filters', description: 'View all filters' },
-    { command: 'unfilter', description: 'Remove a filter (Owner only)' },
-    { command: 'addprem', description: 'Add a premium user (Owner only)' },
-    { command: 'delprem', description: 'Remove a premium user (Owner only)' },
-    { command: 'listprem', description: 'List all premium users (Owner only)' },
-    { command: 'obfus', description: 'Obfuscate a Lua file (Premium only)' },
-    { command: 'lua', description: 'Execute Lua code' },
-    { command: 'steamtools', description: 'Get Steam Tools (Premium only)' },
-    { command: 'update', description: 'Update database to GitHub (Owner only)' },
-    { command: 'send', description: 'Send database file to owner (Owner only)' },
-    { command: 'bclist', description: 'List failed broadcast users (Owner only)' },
-    { command: 'usercommands', description: 'List user commands' },
-    { command: 'premiumcommands', description: 'List premium commands' },
-    { command: 'ownercommands', description: 'List owner commands' },
-    { command: 'allcommands', description: 'List all commands' }
+    { command: 'unfilter', description: 'Remove a filter' },
+    { command: 'addprem', description: 'Add a premium user' },
+    { command: 'delprem', description: 'Remove a premium user' },
+    { command: 'listprem', description: 'List all premium users' },
+    { command: 'obfus', description: 'Obfuscate a Lua file' },
+    { command: 'lua', description: 'Execute Lua code' }
 ];
 
 bot.telegram.setMyCommands(commands).then(() => {
@@ -268,8 +198,52 @@ const isPremiumUser = (userId) => {
   });
 };
 
+bot.command('steamtools', async (ctx) => {
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'N/A';
 
+    // Cek apakah pengguna adalah premium user
+    const isPremium = await isPremiumUser(userId);
 
+    if (!isPremium) {
+        // Kirim pesan ke pengguna bahwa mereka belum premium
+        await ctx.reply(
+            'You are not yet registered as a premium user.\n' +
+            'Please contact @Reyvinaldo to purchase premium access.\n' +
+            'For more details about the tools, visit @Steam_unlocker.',
+            { reply_to_message_id: ctx.message.message_id }
+        );
+
+        // Kirim notifikasi ke owner bot bahwa ada pengguna yang mencoba menggunakan /steamtools
+        await bot.telegram.sendMessage(OWNER_USER_ID, `User @${username} tried to access /steamtools.`);
+
+        return; // Hentikan eksekusi lebih lanjut
+    }
+
+    const steamToolsFilePath = path.join(__dirname, 'steamtools.zip');
+
+    // Cek apakah file steamtools.zip ada
+    if (!fs.existsSync(steamToolsFilePath)) {
+        return ctx.reply('File steamtools.zip tidak ditemukan.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    try {
+        // Kirim file steamtools.zip ke pengguna
+        await ctx.replyWithDocument({
+            source: fs.createReadStream(steamToolsFilePath),
+            filename: 'steamtools.zip'
+        });
+
+        console.log(`File steamtools.zip berhasil dikirim ke premium user ${userId}.`);
+
+        // Kirim notifikasi ke owner bot bahwa ada pengguna yang berhasil mengakses /steamtools
+        await bot.telegram.sendMessage(OWNER_USER_ID, `User @${username} accessed /steamtools.`);
+
+    } catch (err) {
+        console.error('Gagal mengirim file steamtools.zip:', err.message);
+        ctx.reply('Gagal mengirim file steamtools.zip.', { reply_to_message_id: ctx.message.message_id });
+    }
+});
 
 bot.command('send', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
@@ -395,59 +369,6 @@ Informasi Pengirim:
 ${userInfo}
     `);
 };
-
-bot.command('steamtools', async (ctx) => {
-    try {
-        const userId = ctx.from.id;
-        const username = ctx.from.username || 'Unknown';
-
-        // Cek apakah user adalah premium
-        if (!(await isPremiumUser(userId))) {
-            return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to unlock Steam Tools.', {
-                reply_markup: {
-                    inline_keyboard: [
-                        [{ text: '💵 Check Price', callback_data: 'check_price' }],
-                        [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
-                    ]
-                }
-            });
-        }
-
-        // Kirim file hanya jika user premium
-        await ctx.replyWithDocument(
-            { source: 'steamtools.zip' }, 
-            { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
-        );
-
-        console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
-
-        // Notifikasi ke OWNER
-        await bot.telegram.sendMessage(
-            OWNER_USER_ID,
-            `✅ *Premium Access Granted* ✅\n\n` +
-            `👤 *User:* ${username}\n` +
-            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
-            `This user successfully accessed /steamtools.`,
-            { parse_mode: 'Markdown' }
-        );
-
-    } catch (err) {
-        console.error('Failed to send steamtools.zip:', err.message);
-        ctx.reply('❌ Failed to send *steamtools.zip*.', { parse_mode: 'Markdown' });
-    }
-});
-
-// Action handlers for inline buttons
-bot.action('buy_premium', async (ctx) => {
-    await ctx.answerCbQuery();
-    await ctx.reply('Do you want to buy Steam Unlocker access?\nContact us here: @Reyvinaldo');
-});
-
-bot.action('check_price', async (ctx) => {
-    await ctx.answerCbQuery();
-    await ctx.reply('Check out the price for Steam Unlocker here:\n@Steam_unlocker');
-});
-
 
 bot.command('lua', async (ctx) => {
     const replyMessage = ctx.message.reply_to_message;
@@ -589,59 +510,55 @@ ${row ? row.message_time : 'N/A'}
     });
 });
 
-bot.command('broadcast', async (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    const message = ctx.message.text.replace('/broadcast', '').trim();
-
-    if (!message) {
-        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
-    }
-
+bot.command('steamtools', async (ctx) => {
     try {
-        const users = await getAllUsers();
-        if (users.length === 0) {
-            return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
+        const userId = ctx.from.id;
+        const username = ctx.from.username || 'Unknown';
+
+        // Cek apakah user adalah premium
+        if (!(await isPremiumUser(userId))) {
+            return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to unlock Steam Tools.', {
+                reply_markup: {
+                    inline_keyboard: [
+                        [{ text: '💵 Check Price', callback_data: 'check_price' }],
+                        [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
+                    ]
+                }
+            });
         }
 
-        let emojiIndex = 0;
-        const successList = [];
+        // Kirim file hanya jika user premium
+        await ctx.replyWithDocument(
+            { source: 'steamtools.zip' }, 
+            { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
+        );
 
-        const promises = users.map(async (user) => {
-            if (user.user_id === bot.botInfo.id) return;
+        console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
 
-            const chatId = user.user_id;
+        // Notifikasi ke OWNER
+        await bot.telegram.sendMessage(
+            OWNER_USER_ID,
+            `✅ *Premium Access Granted* ✅\n\n` +
+            `👤 *User:* ${username}\n` +
+            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
+            `This user successfully accessed /steamtools.`,
+            { parse_mode: 'Markdown' }
+        );
 
-            const initialMessage = `
-📣 *Broadcast by @Reyvinaldo* 📣
-
-${message}
-
-
-            try {
-                const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
-                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
-            } catch (err) {
-                console.error(`Failed to send to ${chatId}:`, err.message);
-            }
-        });
-
-        await Promise.all(promises);
-
-        if (successList.length > 0) {
-            const successMessage = `Message successfully sent to the following users:\n\n` + successList.join('\n');
-            ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
-        } else {
-            ctx.reply('No users received the message.', { reply_to_message_id: ctx.message.message_id });
-        }
-
-        ctx.reply('Broadcast initiated. Messages are being sent.', { reply_to_message_id: ctx.message.message_id });
     } catch (err) {
-        console.error('Error sending broadcast message:', err.message);
-        ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+        console.error('Failed to send steamtools.zip:', err.message);
+        ctx.reply('❌ Failed to send *steamtools.zip*.', { parse_mode: 'Markdown' });
     }
+});
+
+// Action handlers for inline buttons
+bot.action('buy_premium', async (ctx) => {
+    await ctx.answerCbQuery();
+    await ctx.reply('Do you want to buy Steam Unlocker access?\nContact us here: @Reyvinaldo');
+});
+
+bot.action('check_price', async (ctx) => {
+    await ctx.answerCbQuery();
 });
 
 bot.command('command', (ctx) => {
@@ -816,8 +733,64 @@ ${index + 1}. User with ID ${row.user_id} (could not fetch data)
     }
 });
 
+bot.command('broadcast', async (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
+    }
 
+    const message = ctx.message.text.replace('/broadcast', '').trim();
 
+    if (!message) {
+        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    try {
+        const users = await getAllUsers();
+        if (users.length === 0) {
+            return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
+        }
+
+        let emojiIndex = 0;
+        const successList = [];
+
+        const promises = users.map(async (user) => {
+            if (user.user_id === bot.botInfo.id) return;
+
+            const chatId = user.user_id;
+
+            const initialMessage = `
+📣 *Broadcast by @Reyvinaldo* 📣
+
+${message}
+
+Join Ivynnio Official Channels:
+- @IvynnioScript
+- @ivynnio
+            `;
+
+            try {
+                const sentMessage = await ctx.telegram.sendMessage(chatId, initialMessage, { parse_mode: 'Markdown' });
+                successList.push(`${user.first_name || 'N/A'} ${user.last_name || 'N/A'}`);
+            } catch (err) {
+                console.error(`Failed to send to ${chatId}:`, err.message);
+            }
+        });
+
+        await Promise.all(promises);
+
+        if (successList.length > 0) {
+            const successMessage = `Message successfully sent to the following users:\n\n` + successList.join('\n');
+            ctx.reply(successMessage, { reply_to_message_id: ctx.message.message_id });
+        } else {
+            ctx.reply('No users received the message.', { reply_to_message_id: ctx.message.message_id });
+        }
+
+        ctx.reply('Broadcast initiated. Messages are being sent.', { reply_to_message_id: ctx.message.message_id });
+    } catch (err) {
+        console.error('Error sending broadcast message:', err.message);
+        ctx.reply(`Failed to send message: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+    }
+});
 
 bot.command('start', async (ctx) => {
     const username = ctx.from.username || 'N/A';
@@ -973,63 +946,23 @@ async function isBotKicked(groupId) {
 
 bot.on('message', async (ctx) => {
     const chatId = ctx.chat.id;
-    const messageId = ctx.message.message_id; // Ambil ID pesan
-    const user = ctx.from;
-    const message_time = new Date().toISOString();
-
-    // Cek apakah bot sudah diblokir
     const kicked = await isBotKicked(chatId);
+
     if (kicked) {
         console.log(`Bot was kicked from group ${chatId}. Ignoring message.`);
         return;
     }
-
-    // Cek apakah pesan ini sudah dibalas sebelumnya
-    db.get(`SELECT message_id FROM messages WHERE message_id = ?`, [messageId], (err, row) => {
-        if (err) {
-            console.error('Database error:', err.message);
-            return;
-        }
-
-        if (row) {
-            console.log(`Message ${messageId} already replied, ignoring.`);
-            return; // Jika pesan sudah dibalas, abaikan
-        }
-
-        // Cek apakah user sudah ada di database
-        db.get(`SELECT user_id FROM users WHERE user_id = ?`, [user.id], (err, row) => {
-            if (err) {
-                console.error('Database error:', err.message);
-                return;
-            }
-
-            if (!row) {
-                // User belum ada di database, simpan data dan update GitHub
-                db.run(
-                    `INSERT INTO users (user_id, first_name, last_name, username, status_role, message_time) 
-                     VALUES (?, ?, ?, ?, ?, ?)`,
-                    [user.id, user.first_name || '', user.last_name || '', user.username || '', 'active', message_time],
-                    (err) => {
-                        if (err) {
-                            console.error('Error inserting user:', err.message);
-                            return;
-                        }
-
-                        console.log(`New user added: ${user.id}, updating GitHub database...`);
-                        updateDatabaseOnGitHub(user.id);
-                    }
-                );
-            }
-        });
-
-        // Simpan message_id ke database setelah membalas
-        db.run(`INSERT INTO messages (message_id, chat_id, user_id, timestamp) VALUES (?, ?, ?, ?)`, 
-            [messageId, chatId, user.id, message_time], (err) => {
-                if (err) console.error('Error inserting message:', err.message);
-        });
+    const user = ctx.from;
+    const message_time = new Date().toISOString();
+    saveUserToDB({
+        id: user.id,
+        first_name: user.first_name || '',
+        last_name: user.last_name || '',
+        username: user.username || '',
+        status: 'active',
+        message_time
     });
 });
-
 
 bot.launch()
     .then(() => console.log('Bot started successfully!'))
