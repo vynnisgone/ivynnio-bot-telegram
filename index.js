@@ -138,6 +138,16 @@ bot.command('update', (ctx) => {
 });
 
 
+function getAllUsers() {
+    return new Promise((resolve, reject) => {
+        db.all(`SELECT * FROM users`, [], (err, rows) => {
+            if (err) reject(err);
+            else resolve(rows);
+        });
+    });
+}
+
+
 
 let botStartTime = Date.now();
 
