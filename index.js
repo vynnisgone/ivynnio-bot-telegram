@@ -580,58 +580,66 @@ ${row ? row.message_time : 'N/A'}
 });
 
 bot.command('broadcast', async (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    const message = ctx.message.text.replace('/broadcast', '').trim();
+    if (!message) {
+        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
+    }
+
     try {
-        if (ctx.from.id !== OWNER_USER_ID) {
-            return ctx.reply('❌ You are not authorized to use this command.');
+        const users = await getAllUsers();
+        if (users.length === 0) {
+            return ctx.reply('No users to send the message.', { reply_to_message_id: ctx.message.message_id });
         }
 
-        // Ambil pesan yang ingin dibroadcast
-        const broadcastMessage = ctx.message.text.split(' ').slice(1).join(' ');
-        if (!broadcastMessage) {
-            return ctx.reply('❌ Please provide a message to broadcast.');
-        }
+        const results = await Promise.allSettled(users.map(async (user) => {
+            const chatId = user.user_id;
+            if (chatId === bot.botInfo.id) return;
 
-        // Ambil semua user_id dari tabel users
-        db.all(`SELECT user_id FROM users`, async (err, rows) => {
-            if (err) {
-                console.error('Database error:', err.message);
-                return ctx.reply('❌ Failed to fetch users from the database.');
+            try {
+                await ctx.telegram.sendMessage(chatId, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${message}`, {
+                    parse_mode: 'HTML',
+                    disable_web_page_preview: true,
+                });
+                return { success: true };
+            } catch (err) {
+                return { success: false, blocked: err.message.includes('bot was blocked') };
             }
+        }));
 
-            if (!rows.length) {
-                return ctx.reply('🚫 No users found in the database.');
-            }
+        const successCount = results.filter(r => r.status === 'fulfilled' && r.value?.success).length;
+        const failedCount = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value?.success)).length;
+        const blockedCount = results.filter(r => r.status === 'fulfilled' && r.value?.blocked).length;
 
-            const users = rows.map(row => row.user_id);
-            let successCount = 0;
-            let failedCount = 0;
-
-            // Kirim pesan ke setiap user
-            for (const userId of users) {
-                try {
-                    await ctx.telegram.sendMessage(userId, broadcastMessage, {
-                        parse_mode: 'HTML',
-                        disable_web_page_preview: true
-                    });
-                    successCount++;
-                } catch (err) {
-                    failedCount++;
-                    console.error(`❌ Failed to send to ${userId}: ${err.message}`);
-                }
-            }
-
-            // Kirim laporan ke owner
-            await ctx.replyWithHTML(
-                `📢 <b>Broadcast Report</b>\n` +
-                `✅ Sent: ${successCount} users.\n` +
-                `❌ Failed: ${failedCount} users.\n`
-            );
+        await ctx.reply(`📢 Broadcast sent!\n✅ Sent: ${successCount}\n❌ Failed: ${failedCount}\n🚫 Blocked: ${blockedCount}`, {
+            reply_to_message_id: ctx.message.message_id
         });
 
     } catch (err) {
-        console.error('Error during broadcast:', err.message);
-        ctx.reply(`❌ Failed to send broadcast: ${err.message}`);
+        console.error('Error during broadcast process:', err.message);
+        ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
     }
+});
+
+// Perintah untuk owner melihat daftar user gagal menerima pesan
+let failedUsers = [];
+
+bot.command('bclist', async (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    if (failedUsers.length === 0) {
+        return ctx.reply('No failed users recorded.', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    const failedReport = failedUsers.map(user => `${user.first_name || 'N/A'} ${user.last_name || 'N/A'} (${user.user_id})`).join('\n');
+    failedUsers = []; // Reset daftar setelah dilihat
+
+    await ctx.reply(`❌ Failed Users:\n${failedReport}`, { reply_to_message_id: ctx.message.message_id });
 });
 
 
