@@ -579,18 +579,6 @@ ${row ? row.message_time : 'N/A'}
     });
 });
 
-function getAllUsersByStatus() {
-    return new Promise((resolve, reject) => {
-        db.all(`SELECT user_id, username FROM users WHERE status_role = 'active'`, [], (err, rows) => {
-            if (err) {
-                console.error("Database error:", err.message);
-                return reject(err);
-            }
-            resolve(rows);
-        });
-    });
-}
-
 bot.command('broadcast', async (ctx) => {
     try {
         const senderId = ctx.from.id;
@@ -614,43 +602,33 @@ bot.command('broadcast', async (ctx) => {
             const users = rows.map(row => row.user_id);
             const message = "📣 Broadcast by @Reyvinaldo 📣\n\nPesan kamu di sini"; // Edit pesan di sini
 
-            let successfulUsers = [];
-            let failedUsers = [];
+            let successfulCount = 0;
 
             // Kirim pesan ke semua user
-            await Promise.all(users.map(async (userId) => {
+            for (const userId of users) {
                 try {
                     await ctx.telegram.sendMessage(userId, message, {
                         parse_mode: 'HTML',
                         disable_web_page_preview: true,
                     });
-                    successfulUsers.push(userId);
+                    successfulCount++; // Tambah jumlah sukses
                 } catch (err) {
-                    failedUsers.push(userId);
+                    // Jika user blokir bot atau tidak aktif, SKIP saja tanpa menyimpan error
+                    if (err.response && (err.response.error_code === 403 || err.response.error_code === 400)) {
+                        console.log(`User ${userId} blocked the bot or is inactive, skipping...`);
+                    } else {
+                        console.error(`Error sending message to ${userId}:`, err.message);
+                    }
                 }
-            }));
+            }
 
             // Kirim laporan hasil broadcast
             await ctx.replyWithHTML(
                 `📢 <b>Broadcast Report</b>\n` +
-                `✅ Terkirim: ${successfulUsers.length} users.\n` +
-                `❌ Gagal: ${failedUsers.length} users.`,
+                `✅ Terkirim: ${successfulCount} users.\n` +
+                `❌ Gagal (dilewati): ${users.length - successfulCount} users.`,
                 { parse_mode: 'HTML' }
             );
-
-            // Kirim daftar user yang berhasil menerima pesan (jika ada)
-            if (successfulUsers.length > 0) {
-                const userList = successfulUsers.map((userId, index) => `${index + 1}. <code>${userId}</code>`);
-                const chunkedUserList = chunkArray(userList, 50); // Bagi list jadi 50 user per pesan
-
-                for (const chunk of chunkedUserList) {
-                    await ctx.replyWithHTML(
-                        `✅ <b>Daftar User Terkirim</b>\n` +
-                        chunk.join('\n'),
-                        { parse_mode: 'HTML' }
-                    );
-                }
-            }
 
         });
 
@@ -659,15 +637,6 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
     }
 });
-
-// Fungsi untuk membagi array menjadi beberapa bagian (misal 50 user per batch)
-function chunkArray(array, size) {
-    return Array.from({ length: Math.ceil(array.length / size) }, (_, i) =>
-        array.slice(i * size, i * size + size)
-    );
-}
-
-
 
 
 bot.command('command', (ctx) => {
