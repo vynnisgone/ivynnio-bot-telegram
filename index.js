@@ -625,86 +625,49 @@ function getAllUsersByStatus() {
     });
 }
 
-// Definisi batchSize dan sleep
-const batchSize = 30; // Sesuaikan dengan rate limit Telegram (misalnya, 30 pesan per detik)
-const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
-// Fungsi untuk memecah array menjadi chunks
-function chunkArray(array, chunkSize) {
-    const result = [];
-    for (let i = 0; i < array.length; i += chunkSize) {
-        result.push(array.slice(i, i + chunkSize));
-    }
-    return result;
-}
-
-// Fungsi untuk format user menjadi link chatable
-function formatUser(user) {
-    return user.username
-        ? `<a href="tg://user?id=${user.user_id}">@${user.username}</a> (${user.user_id})`
-        : `<a href="tg://user?id=${user.user_id}">User ID: ${user.user_id}</a>`;
-}
-
-// Perintah broadcast dengan error handling lebih baik
 bot.command('broadcast', async (ctx) => {
-    if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
-    }
-
-    const message = ctx.message.text.replace('/broadcast', '').trim();
-    if (!message) {
-        return ctx.reply('Please enter a message to send.', { reply_to_message_id: ctx.message.message_id });
-    }
-
     try {
-        const users = await getAllUsersByStatus();
-        if (users.length === 0) {
-            return ctx.reply('No active users to send the message.', { reply_to_message_id: ctx.message.message_id });
-        }
+        const users = await getAllUsers(); // Ambil semua user dari database
+        if (!users.length) return ctx.reply("Tidak ada user untuk broadcast.");
 
-        // Tambahkan owner ke dalam list user
-        users.push({ user_id: OWNER_USER_ID, username: 'Reyvinaldo' });
+        const message = "📣 Broadcast by @Reyvinaldo 📣\n\nPesan kamu di sini"; // Sesuaikan pesan
 
-        const successfulUsers = [];
-        const failedUsers = [];
+        let successfulUsers = [];
+        let failedUsers = [];
 
-        // Kirim pesan dalam batch
-        for (let i = 0; i < users.length; i += batchSize) {
-            const batch = users.slice(i, i + batchSize);
-            const batchResults = await Promise.allSettled(batch.map(async (user) => {
-                try {
-                    await ctx.telegram.sendMessage(user.user_id, `📣 Broadcast by @Reyvinaldo 📣\n\n${message}`, {
-                        parse_mode: 'HTML',
-                        disable_web_page_preview: true,
-                    });
-                    successfulUsers.push(user);
-                } catch (err) {
-                    failedUsers.push(user);
-                }
-            }));
-            await sleep(1000); // Jeda 1 detik antara batch
-        }
+        // Kirim pesan ke semua user secara paralel
+        await Promise.all(users.map(async (user) => {
+            try {
+                await ctx.telegram.sendMessage(user.user_id, message, {
+                    parse_mode: 'HTML',
+                    disable_web_page_preview: true,
+                });
+                successfulUsers.push(user);
+            } catch (err) {
+                failedUsers.push(user);
+            }
+        }));
 
         // Format list user yang berhasil dikirimi pesan
         const userList = successfulUsers.map((user, index) => 
             `${index + 1}. ${formatUser(user)}`
         );
 
-        // Pecah list user menjadi chunks untuk menghindari error "Message is too long"
-        const chunkedUserList = chunkArray(userList, 50); // 50 user per pesan (sesuaikan jika perlu)
+        // Pecah list user jika terlalu panjang (50 per batch)
+        const chunkedUserList = chunkArray(userList, 50);
 
-        // Kirim laporan broadcast
+        // Kirim laporan hasil broadcast
         await ctx.replyWithHTML(
-            `📢 *Broadcast Report*\n` +
-            `✅ Successfully sent to ${successfulUsers.length} users.\n` +
-            `❌ Failed to send to ${failedUsers.length} users.`,
+            `📢 <b>Broadcast Report</b>\n` +
+            `✅ Terkirim: ${successfulUsers.length} users.\n` +
+            `❌ Gagal: ${failedUsers.length} users.`,
             { parse_mode: 'HTML' }
         );
 
-        // Kirim list user dalam beberapa pesan terpisah
+        // Kirim daftar user yang berhasil menerima pesan
         for (const chunk of chunkedUserList) {
             await ctx.replyWithHTML(
-                `✅ *Successful Users*\n` +
+                `✅ <b>Daftar User Terkirim</b>\n` +
                 chunk.join('\n'),
                 { parse_mode: 'HTML' }
             );
@@ -712,9 +675,10 @@ bot.command('broadcast', async (ctx) => {
 
     } catch (err) {
         console.error('Error during broadcast:', err.message);
-        ctx.reply(`Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+        ctx.reply(`Gagal mengirim broadcast: ${err.message}`);
     }
 });
+
 
 bot.command('command', (ctx) => {
     let commandList = `
