@@ -391,6 +391,18 @@ bot.command('steamtools', async (ctx) => {
         const userId = ctx.from.id;
         const username = ctx.from.username || 'Unknown';
 
+        // Cek apakah user adalah premium
+        if (!(await isPremiumUser(userId))) {
+            return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to unlock Steam Tools.', {
+                reply_markup: {
+                    inline_keyboard: [
+                        [{ text: '💵 Buy Premium', callback_data: 'buy_premium' }]
+                    ]
+                }
+            });
+        }
+
+        // Kirim file hanya jika user premium
         await ctx.replyWithDocument(
             { source: 'steamtools.zip' }, 
             { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
