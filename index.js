@@ -581,10 +581,7 @@ ${row ? row.message_time : 'N/A'}
 
 bot.command('broadcast', async (ctx) => {
     try {
-        const senderId = ctx.from.id;
-
-        // Hanya owner yang bisa broadcast
-        if (senderId !== OWNER_USER_ID) {
+        if (ctx.from.id !== OWNER_USER_ID) {
             return ctx.reply('❌ You are not authorized to use this command.');
         }
 
@@ -600,36 +597,35 @@ bot.command('broadcast', async (ctx) => {
             }
 
             const users = rows.map(row => row.user_id);
-            const message = "📣 Broadcast by @Reyvinaldo 📣\n\nPesan kamu di sini"; // Edit pesan di sini
+            const message = `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n`
+                          + `💰 <b>Price Update</b>: $54 at (1 March 2025)\n\n`
+                          + `@steam_unlocker`;
 
             let successfulCount = 0;
+            let failedCount = 0;
 
-            // Kirim pesan ke semua user
             for (const userId of users) {
                 try {
                     await ctx.telegram.sendMessage(userId, message, {
                         parse_mode: 'HTML',
-                        disable_web_page_preview: true,
+                        disable_web_page_preview: true
                     });
-                    successfulCount++; // Tambah jumlah sukses
-                } catch (err) {
-                    // Jika user blokir bot atau tidak aktif, SKIP saja tanpa menyimpan error
-                    if (err.response && (err.response.error_code === 403 || err.response.error_code === 400)) {
-                        console.log(`User ${userId} blocked the bot or is inactive, skipping...`);
-                    } else {
-                        console.error(`Error sending message to ${userId}:`, err.message);
-                    }
+                    successfulCount++;
+                } catch (error) {
+                    failedCount++;
                 }
+                
+                // Tambahkan delay (100ms) untuk menghindari rate limit
+                await new Promise(resolve => setTimeout(resolve, 100));
             }
 
             // Kirim laporan hasil broadcast
             await ctx.replyWithHTML(
                 `📢 <b>Broadcast Report</b>\n` +
                 `✅ Terkirim: ${successfulCount} users.\n` +
-                `❌ Gagal (dilewati): ${users.length - successfulCount} users.`,
+                `❌ Gagal (dilewati): ${failedCount} users.`,
                 { parse_mode: 'HTML' }
             );
-
         });
 
     } catch (err) {
@@ -637,6 +633,7 @@ bot.command('broadcast', async (ctx) => {
         ctx.reply(`❌ Gagal mengirim broadcast: ${err.message}`);
     }
 });
+
 
 
 bot.command('command', (ctx) => {
