@@ -172,7 +172,7 @@ const commands = [
     { command: 'check', description: 'Check user information' },
     { command: 'bot', description: 'Bot information' },
     { command: 'broadcast', description: 'Send a broadcast message' },
-    { command: 'steamtools', description: 'Steam Unlocker' },
+    { command: 'steamunlocker', description: 'Steam Unlocker' },
     { command: 'filter', description: 'Add a filter' },
     { command: 'filters', description: 'View all filters' },
     { command: 'unfilter', description: 'Remove a filter' },
@@ -470,8 +470,41 @@ bot.command('steamtools', async (ctx) => {
         const userId = ctx.from.id;
         const username = ctx.from.username || 'Unknown';
 
-        // Cek apakah user adalah premium
-        if (!(await isPremiumUser(userId))) {
+        // Redirect user to use /steamunlocker
+        await ctx.reply(
+            'Did you mean /steamunlocker? Click [here](/steamunlocker) to use the correct command.',
+            { parse_mode: 'Markdown', disable_web_page_preview: true }
+        );
+
+        console.log(`User ${userId} attempted to use /steamtools and was redirected to /steamunlocker.`);
+    } catch (err) {
+        console.error('Failed to redirect user to /steamunlocker:', err.message);
+        ctx.reply('❌ An error occurred. Please try again later.');
+    }
+});
+
+// Existing /steamunlocker command logic (assuming it's already defined)
+bot.command('steamunlocker', async (ctx) => {
+    try {
+        const userId = ctx.from.id;
+        const username = ctx.from.username || 'Unknown';
+
+        // Check if user is premium
+        const isPremium = await isPremiumUser(userId);
+
+        // Notify the owner about the access attempt
+        await bot.telegram.sendMessage(
+            OWNER_USER_ID,
+            `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
+            `👤 *User:* ${username}\n` +
+            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
+            `🔑 *Premium User:* ${isPremium ? 'Yes' : 'No'}\n\n` +
+            `This user attempted to access /steamunlocker.`,
+            { parse_mode: 'Markdown' }
+        );
+
+        // Handle access based on premium status
+        if (!isPremium) {
             return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to unlock Steam Tools.', {
                 reply_markup: {
                     inline_keyboard: [
@@ -482,7 +515,7 @@ bot.command('steamtools', async (ctx) => {
             });
         }
 
-        // Kirim file hanya jika user premium
+        // Send file only if user is premium
         await ctx.replyWithDocument(
             { source: 'steamtools.zip' }, 
             { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
@@ -490,13 +523,13 @@ bot.command('steamtools', async (ctx) => {
 
         console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
 
-        // Notifikasi ke OWNER
+        // Notification to OWNER about successful access
         await bot.telegram.sendMessage(
             OWNER_USER_ID,
             `✅ *Premium Access Granted* ✅\n\n` +
             `👤 *User:* ${username}\n` +
             `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
-            `This user successfully accessed /steamtools.`,
+            `This user successfully accessed /steamunlocker.`,
             { parse_mode: 'Markdown' }
         );
 
