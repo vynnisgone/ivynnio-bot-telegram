@@ -505,10 +505,9 @@ bot.command('steamunlocker', async (ctx) => {
 
         // Handle access based on premium status
         if (!isPremium) {
-            return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to unlock Steam Tools.', {
+            return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to use Steam Unlocker.', {
                 reply_markup: {
                     inline_keyboard: [
-                        [{ text: '💵 Check Price', callback_data: 'check_price' }],
                         [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
                     ]
                 }
@@ -539,19 +538,11 @@ bot.command('steamunlocker', async (ctx) => {
     }
 });
 
-// Action handlers for inline buttons
 bot.action('buy_premium', async (ctx) => {
     await ctx.answerCbQuery();
-    await ctx.reply('Do you want to buy Steam Unlocker access?\nContact us here: @Reyvinaldo');
+    await ctx.reply('Do you want to buy Steam Unlocker access?\n' + 'Contact us here: @Reyvinaldo\n\n' + 'Check out the price for Steam Unlocker here:\n' + '@Steam_unlocker');
 });
 
-bot.action('check_price', async (ctx) => {
-    await ctx.answerCbQuery();  // Close the inline keyboard
-    await ctx.reply(
-        'Check out the price for Steam Unlocker here:\n' +
-        '@Steam_unlocker'
-    );
-});
 
 bot.command('command', (ctx) => {
     let commandList = `
