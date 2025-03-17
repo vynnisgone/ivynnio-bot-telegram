@@ -465,7 +465,7 @@ ${row ? row.message_time : 'N/A'}
     });
 });
 
-bot.command('steam_unlocker', async (ctx) => {
+bot.command('steamunlocker', async (ctx) => {
     try {
         const userId = ctx.from.id;
         const username = ctx.from.username || 'Unknown';
@@ -516,11 +516,11 @@ bot.command('steamunlocker', async (ctx) => {
 
         // Send file only if user is premium
         await ctx.replyWithDocument(
-            { source: 'steamtools.zip' }, 
+            { source: 'steam_unlocker.zip' }, 
             { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
         );
 
-        console.log(`File steamtools.zip successfully sent to premium user ${userId}.`);
+        console.log(`File steam_unlocker.zip successfully sent to premium user ${userId}.`);
 
         // Notification to OWNER about successful access
         await bot.telegram.sendMessage(
@@ -533,8 +533,8 @@ bot.command('steamunlocker', async (ctx) => {
         );
 
     } catch (err) {
-        console.error('Failed to send steamtools.zip:', err.message);
-        ctx.reply('❌ Failed to send *steamtools.zip*.', { parse_mode: 'Markdown' });
+        console.error('Failed to send steam_unlocker.zip:', err.message);
+        ctx.reply('❌ Failed to send *steam_unlocker.zip*.', { parse_mode: 'Markdown' });
     }
 });
 
