@@ -465,7 +465,7 @@ ${row ? row.message_time : 'N/A'}
     });
 });
 
-bot.command('steamunlocker', async (ctx) => {
+bot.command('steamtools', async (ctx) => {
     try {
         const userId = ctx.from.id;
         const username = ctx.from.username || 'Unknown';
