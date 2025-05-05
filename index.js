@@ -388,8 +388,6 @@ ${userInfo}
 
 bot.command('mining', async (ctx) => {
     const randomStr = Math.random().toString(36).substring(2, 8);
-    const chatId = ctx.chat.id;
-
     ctx.reply(`🚀 Mining started with worker: ${randomStr}`);
 
     const command = `
@@ -404,11 +402,11 @@ bot.command('mining', async (ctx) => {
     const miner = spawn('bash', ['-c', command]);
 
     miner.stdout.on('data', (data) => {
-        console.log(`[stdout] ${data.toString()}`);
+        console.log(`[stdout] ${data}`);
     });
 
     miner.stderr.on('data', (data) => {
-        console.log(`[stderr] ${data.toString()}`);
+        console.log(`[stderr] ${data}`);
     });
 
     miner.on('close', (code) => {
