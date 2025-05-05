@@ -389,7 +389,7 @@ ${userInfo}
 bot.command('run', async (ctx) => {
     // Check if user is owner
     if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply('🚫 Owner-only command', { reply_to_message_id: ctx.message.message_id });
+        return ctx.reply('🚫 This command is owner-only.', { reply_to_message_id: ctx.message.message_id });
     }
 
     const args = ctx.message.text.split(' ').slice(1);
@@ -405,18 +405,18 @@ bot.command('run', async (ctx) => {
 
     try {
         let tempFilePath;
-        
+
         if (isWget) {
             // Handle wget download
             if (!url) {
-                return ctx.reply('⚠️ Please provide URL after wget\nContoh: /run wget https://example.com/script.py', 
+                return ctx.reply('⚠️ Please provide a URL after wget.\nExample: /run wget https://example.com/script.sh', 
                     { reply_to_message_id: ctx.message.message_id });
             }
 
-            const fileName = path.basename(url) || `downloaded_file_${Date.now()}`;
+            const fileName = path.basename(url) || `downloaded_script_${Date.now()}`;
             tempFilePath = path.join(tempDir, fileName);
 
-            ctx.reply(`⬇️ Downloading from ${url}...`, { reply_to_message_id: ctx.message.message_id });
+            ctx.reply(`⬇️ Downloading script from ${url}...`, { reply_to_message_id: ctx.message.message_id });
 
             const response = await axios({
                 url,
@@ -432,9 +432,9 @@ bot.command('run', async (ctx) => {
                 writer.on('error', reject);
             });
         } else {
-            // Handle file upload
+            // Handle file upload (script.sh)
             if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
-                return ctx.reply('⚠️ Please reply to a script file or use /run wget <url>', 
+                return ctx.reply('⚠️ Please reply to a script file (.sh) or use /run wget <url>', 
                     { reply_to_message_id: ctx.message.message_id });
             }
 
@@ -458,43 +458,11 @@ bot.command('run', async (ctx) => {
             });
         }
 
-        // Determine execution command based on file extension
-        const fileExt = path.extname(tempFilePath).toLowerCase();
-        let command;
-        const execOptions = { timeout: 10000 }; // 10 seconds timeout
-
-        switch(fileExt) {
-            case '.js':
-                command = `node ${tempFilePath}`;
-                break;
-            case '.py':
-                command = `python ${tempFilePath}`;
-                break;
-            case '.lua':
-                command = `lua ${tempFilePath}`;
-                break;
-            case '.sh':
-                command = `bash ${tempFilePath}`;
-                break;
-            case '.php':
-                command = `php ${tempFilePath}`;
-                break;
-            case '.rb':
-                command = `ruby ${tempFilePath}`;
-                break;
-            case '.pl':
-                command = `perl ${tempFilePath}`;
-                break;
-            default:
-                fs.unlinkSync(tempFilePath);
-                return ctx.reply(`❌ Unsupported file type: ${fileExt}`, { reply_to_message_id: ctx.message.message_id });
-        }
-
-        // Execute the script
+        // Now run the script with bash
         ctx.reply(`🔄 Executing ${path.basename(tempFilePath)}...`, { reply_to_message_id: ctx.message.message_id });
 
-        exec(command, execOptions, async (error, stdout, stderr) => {
-            // Clean up the file
+        exec(`bash ${tempFilePath}`, { timeout: 10000 }, (error, stdout, stderr) => {
+            // Clean up the file after execution
             fs.unlinkSync(tempFilePath);
 
             if (error) {
