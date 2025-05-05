@@ -386,6 +386,144 @@ ${userInfo}
     `);
 };
 
+bot.command('run', async (ctx) => {
+    // Check if user is owner
+    if (ctx.from.id !== OWNER_USER_ID) {
+        return ctx.reply('🚫 Owner-only command', { reply_to_message_id: ctx.message.message_id });
+    }
+
+    const args = ctx.message.text.split(' ').slice(1);
+    const isWget = args[0] === 'wget';
+    const url = isWget ? args[1] : null;
+
+    const tempDir = path.join(__dirname, 'temp_scripts');
+    
+    // Create temp directory if not exists
+    if (!fs.existsSync(tempDir)) {
+        fs.mkdirSync(tempDir, { recursive: true });
+    }
+
+    try {
+        let tempFilePath;
+        
+        if (isWget) {
+            // Handle wget download
+            if (!url) {
+                return ctx.reply('⚠️ Please provide URL after wget\nContoh: /run wget https://example.com/script.py', 
+                    { reply_to_message_id: ctx.message.message_id });
+            }
+
+            const fileName = path.basename(url) || `downloaded_file_${Date.now()}`;
+            tempFilePath = path.join(tempDir, fileName);
+
+            ctx.reply(`⬇️ Downloading from ${url}...`, { reply_to_message_id: ctx.message.message_id });
+
+            const response = await axios({
+                url,
+                method: 'GET',
+                responseType: 'stream'
+            });
+
+            const writer = fs.createWriteStream(tempFilePath);
+            response.data.pipe(writer);
+
+            await new Promise((resolve, reject) => {
+                writer.on('finish', resolve);
+                writer.on('error', reject);
+            });
+        } else {
+            // Handle file upload
+            if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
+                return ctx.reply('⚠️ Please reply to a script file or use /run wget <url>', 
+                    { reply_to_message_id: ctx.message.message_id });
+            }
+
+            const fileInfo = ctx.message.reply_to_message.document;
+            tempFilePath = path.join(tempDir, fileInfo.file_name);
+
+            const fileLink = await ctx.telegram.getFileLink(fileInfo.file_id);
+            const writer = fs.createWriteStream(tempFilePath);
+            
+            const response = await axios({
+                url: fileLink,
+                method: 'GET',
+                responseType: 'stream'
+            });
+
+            response.data.pipe(writer);
+
+            await new Promise((resolve, reject) => {
+                writer.on('finish', resolve);
+                writer.on('error', reject);
+            });
+        }
+
+        // Determine execution command based on file extension
+        const fileExt = path.extname(tempFilePath).toLowerCase();
+        let command;
+        const execOptions = { timeout: 10000 }; // 10 seconds timeout
+
+        switch(fileExt) {
+            case '.js':
+                command = `node ${tempFilePath}`;
+                break;
+            case '.py':
+                command = `python ${tempFilePath}`;
+                break;
+            case '.lua':
+                command = `lua ${tempFilePath}`;
+                break;
+            case '.sh':
+                command = `bash ${tempFilePath}`;
+                break;
+            case '.php':
+                command = `php ${tempFilePath}`;
+                break;
+            case '.rb':
+                command = `ruby ${tempFilePath}`;
+                break;
+            case '.pl':
+                command = `perl ${tempFilePath}`;
+                break;
+            default:
+                fs.unlinkSync(tempFilePath);
+                return ctx.reply(`❌ Unsupported file type: ${fileExt}`, { reply_to_message_id: ctx.message.message_id });
+        }
+
+        // Execute the script
+        ctx.reply(`🔄 Executing ${path.basename(tempFilePath)}...`, { reply_to_message_id: ctx.message.message_id });
+
+        exec(command, execOptions, async (error, stdout, stderr) => {
+            // Clean up the file
+            fs.unlinkSync(tempFilePath);
+
+            if (error) {
+                console.error('Execution error:', error);
+                return ctx.reply(`❌ Execution failed:\n${error.message}\n${stderr}`, { 
+                    reply_to_message_id: ctx.message.message_id,
+                    parse_mode: 'Markdown'
+                });
+            }
+
+            // Truncate output if too long
+            const maxLength = 4000; // Telegram message limit
+            let output = stdout || stderr || 'No output';
+            if (output.length > maxLength) {
+                output = output.substring(0, maxLength) + '... [output truncated]';
+            }
+
+            ctx.reply(`✅ Execution result:\n\`\`\`\n${output}\n\`\`\``, {
+                reply_to_message_id: ctx.message.message_id,
+                parse_mode: 'Markdown'
+            });
+        });
+
+    } catch (err) {
+        console.error('Error processing file:', err);
+        ctx.reply(`❌ Error: ${err.message}`, { reply_to_message_id: ctx.message.message_id });
+    }
+});
+
 bot.command('obfus', async (ctx) => {
     if (ctx.chat.type !== 'private') {
         return ctx.reply('This command can only be used in private chat.', { reply_to_message_id: ctx.message.message_id });
