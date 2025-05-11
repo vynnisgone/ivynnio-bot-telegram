@@ -594,58 +594,126 @@ bot.command('steamtools', async (ctx) => {
 });
 
 // Existing /steamunlocker command logic (assuming it's already defined)
+// bot.command('steamunlocker', async (ctx) => {
+//     try {
+//         const userId = ctx.from.id;
+//         const username = ctx.from.username || 'Unknown';
+
+//         // Check if user is premium
+//         const isPremium = await isPremiumUser(userId);
+
+//         // Notify the owner about the access attempt
+//         await bot.telegram.sendMessage(
+//             OWNER_USER_ID,
+//             `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
+//             `👤 *User:* ${username}\n` +
+//             `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
+//             `🔑 *Premium User:* ${isPremium ? 'Yes' : 'No'}\n\n` +
+//             `This user attempted to access /steamunlocker.`,
+//             { parse_mode: 'Markdown' }
+//         );
+
+//         // Handle access based on premium status
+//         if (!isPremium) {
+//             return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to use Steam Unlocker.', {
+//                 reply_markup: {
+//                     inline_keyboard: [
+//                         [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
+//                     ]
+//                 }
+//             });
+//         }
+
+//         // Send file only if user is premium
+//         await ctx.replyWithDocument(
+//             { source: 'steam_unlocker.zip' }, 
+//             { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
+//         );
+
+//         console.log(`File steam_unlocker.zip successfully sent to premium user ${userId}.`);
+
+//         // Notification to OWNER about successful access
+//         await bot.telegram.sendMessage(
+//             OWNER_USER_ID,
+//             `✅ *Premium Access Granted* ✅\n\n` +
+//             `👤 *User:* ${username}\n` +
+//             `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
+//             `This user successfully accessed /steamunlocker.`,
+//             { parse_mode: 'Markdown' }
+//         );
+
+//     } catch (err) {
+//         console.error('Failed to send steam_unlocker.zip:', err.message);
+//         ctx.reply('❌ Failed to send *steam_unlocker.zip*.', { parse_mode: 'Markdown' });
+//     }
+// });
+
 bot.command('steamunlocker', async (ctx) => {
-    try {
-        const userId = ctx.from.id;
-        const username = ctx.from.username || 'Unknown';
-
-        // Check if user is premium
-        const isPremium = await isPremiumUser(userId);
-
-        // Notify the owner about the access attempt
-        await bot.telegram.sendMessage(
-            OWNER_USER_ID,
-            `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
-            `👤 *User:* ${username}\n` +
-            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
-            `🔑 *Premium User:* ${isPremium ? 'Yes' : 'No'}\n\n` +
-            `This user attempted to access /steamunlocker.`,
-            { parse_mode: 'Markdown' }
-        );
-
-        // Handle access based on premium status
-        if (!isPremium) {
-            return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to use Steam Unlocker.', {
-                reply_markup: {
-                    inline_keyboard: [
-                        [{ text: '🛒 Buy Premium', callback_data: 'buy_premium' }]
-                    ]
-                }
-            });
-        }
-
-        // Send file only if user is premium
-        await ctx.replyWithDocument(
-            { source: 'steam_unlocker.zip' }, 
-            { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
-        );
-
-        console.log(`File steam_unlocker.zip successfully sent to premium user ${userId}.`);
-
-        // Notification to OWNER about successful access
-        await bot.telegram.sendMessage(
-            OWNER_USER_ID,
-            `✅ *Premium Access Granted* ✅\n\n` +
-            `👤 *User:* ${username}\n` +
-            `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
-            `This user successfully accessed /steamunlocker.`,
-            { parse_mode: 'Markdown' }
-        );
-
-    } catch (err) {
-        console.error('Failed to send steam_unlocker.zip:', err.message);
-        ctx.reply('❌ Failed to send *steam_unlocker.zip*.', { parse_mode: 'Markdown' });
+        [{ text: '☕ Ko-fi', callback_data: 'buy_kofi' }],
+        [{ text: '🪙 Crypto', callback_data: 'buy_crypto' }]
+      ]
     }
+  });
+});
+
+bot.action('buy_paypal', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.replyWithMarkdown(`
+💸 *PayPal Payment*
+
+💰 *Price:* $25 USD  
+🔗 [rreyvinaldo.com](https://rreyvinaldo.com)  
+➡️ *Use "Friends and Family" option*
+
+After payment, send your proof to @Reyvinaldo.
+  `);
+});
+
+bot.action('buy_qris', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.replyWithMarkdown(`
+📱 *QRIS Payment (Southeast Asia Only)*
+
+💰 *Regional Prices:*
+🇮🇩 Indonesia: Rp450,000  
+🇲🇾 Malaysia: RM 135  
+🇸🇬 Singapore: SGD 40  
+🇵🇭 Philippines: PHP 1000  
+🇹🇭 Thailand: THB 950  
+🇻🇳 Vietnam: VND 875,000  
+🇰🇭 Cambodia: KHR 100,000  
+🇧🇳 Brunei: BND 38  
+🇱🇦 Laos: LAK 475,000  
+🇲🇲 Myanmar: MMK 75,000
+
+➡️ Use /qris to get your QR code.
+Then send proof to @Reyvinaldo.
+  `);
+});
+
+bot.action('buy_kofi', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.replyWithMarkdown(`
+☕ *Ko-fi Payment*
+
+💳 Supports PayPal, Mastercard, Visa  
+💰 *Price:* $28 USD (includes tax)
+
+🔗 [ko-fi.com/reyvinaldo](https://ko-fi.com/reyvinaldo)
+
+After payment, send your proof to @Reyvinaldo.
+  `);
+});
+
+bot.action('buy_crypto', async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.replyWithMarkdown(`
+🪙 *Crypto Payment*
+
+To pay with crypto, please contact @Reyvinaldo to receive the wallet address.
+
+After payment, send your proof to @Reyvinaldo.
+  `);
 });
 
 bot.action('buy_premium', async (ctx) => {
