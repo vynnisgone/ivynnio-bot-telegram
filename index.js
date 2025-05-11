@@ -648,13 +648,58 @@ bot.command('steamtools', async (ctx) => {
 //     }
 // });
 
+// === /steamunlocker Command ===
 bot.command('steamunlocker', async (ctx) => {
-        [{ text: '☕ Ko-fi', callback_data: 'buy_kofi' }],
-        [{ text: '🪙 Crypto', callback_data: 'buy_crypto' }]
-      ]
+  try {
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'Unknown';
+
+    const isPremium = await isPremiumUser(userId);
+
+    await bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
+      `👤 *User:* ${username}\n` +
+      `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
+      `🔑 *Premium User:* ${isPremium ? 'Yes' : 'No'}\n\n` +
+      `This user attempted to access /steamunlocker.`,
+      { parse_mode: 'Markdown' }
+    );
+
+    if (!isPremium) {
+      return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to use Steam Unlocker.', {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '💳 PayPal ($25)', callback_data: 'buy_paypal' }],
+            [{ text: '📱 QRIS (SEA only)', callback_data: 'buy_qris' }],
+            [{ text: '☕ Ko-fi ($28)', callback_data: 'buy_kofi' }],
+            [{ text: '🪙 Crypto', callback_data: 'buy_crypto' }]
+          ]
+        }
+      });
     }
-  });
+
+    await ctx.replyWithDocument(
+      { source: 'steam_unlocker.zip' },
+      { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
+    );
+
+    await bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `✅ *Premium Access Granted* ✅\n\n` +
+      `👤 *User:* ${username}\n` +
+      `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
+      `This user successfully accessed /steamunlocker.`,
+      { parse_mode: 'Markdown' }
+    );
+
+  } catch (err) {
+    console.error('Failed to send steam_unlocker.zip:', err.message);
+    ctx.reply('❌ Failed to send *steam_unlocker.zip*.', { parse_mode: 'Markdown' });
+  }
 });
+
+// === Buy Menu Callbacks ===
 
 bot.action('buy_paypal', async (ctx) => {
   await ctx.answerCbQuery();
@@ -691,6 +736,13 @@ Then send proof to @Reyvinaldo.
   `);
 });
 
+bot.command('qris', async (ctx) => {
+  await ctx.replyWithPhoto({ source: './qris.png' }, {
+    caption: '📱 Scan this QRIS code to pay.\nAfter payment, send proof to @Reyvinaldo.'
+  });
+});
+
+
 bot.action('buy_kofi', async (ctx) => {
   await ctx.answerCbQuery();
   await ctx.replyWithMarkdown(`
@@ -700,9 +752,7 @@ bot.action('buy_kofi', async (ctx) => {
 💰 *Price:* $28 USD (includes tax)
 
 🔗 [ko-fi.com/reyvinaldo](https://ko-fi.com/reyvinaldo)
-
-After payment, send your proof to @Reyvinaldo.
-  `);
+`);
 });
 
 bot.action('buy_crypto', async (ctx) => {
@@ -710,15 +760,9 @@ bot.action('buy_crypto', async (ctx) => {
   await ctx.replyWithMarkdown(`
 🪙 *Crypto Payment*
 
-To pay with crypto, please contact @Reyvinaldo to receive the wallet address.
-
-After payment, send your proof to @Reyvinaldo.
+💰 *Price:* $25 USD  
+Please contact @Reyvinaldo to request a wallet address.
   `);
-});
-
-bot.action('buy_premium', async (ctx) => {
-    await ctx.answerCbQuery();
-    await ctx.reply('Do you want to buy Steam Unlocker access?\n' + 'Contact us here: @Reyvinaldo\n\n' + 'Check out the price for Steam Unlocker here:\n' + '@Steam_unlocker');
 });
 
 
