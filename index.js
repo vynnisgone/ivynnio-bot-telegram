@@ -872,6 +872,35 @@ bot.command('addprem', async (ctx) => {
     }
 });
 
+bot.command('delallprem', async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply('You do not have permission to use this command.', {
+      reply_to_message_id: ctx.message.message_id
+    });
+  }
+
+  try {
+    db.run('DELETE FROM premium_users', (err) => {
+      if (err) {
+        console.error('Error deleting all premium users:', err.message);
+        return ctx.reply('Failed to delete all premium users.', {
+          reply_to_message_id: ctx.message.message_id
+        });
+      }
+
+      ctx.reply('✅ All premium users have been removed successfully.', {
+        reply_to_message_id: ctx.message.message_id
+      });
+    });
+  } catch (err) {
+    console.error('Error processing delallprem command:', err.message);
+    ctx.reply('Failed to delete all premium users.', {
+      reply_to_message_id: ctx.message.message_id
+    });
+  }
+});
+
+
 bot.command('delprem', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply('You do not have permission to use this command.', { reply_to_message_id: ctx.message.message_id });
