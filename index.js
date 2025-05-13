@@ -651,19 +651,28 @@ bot.command('steamtools', async (ctx) => {
 
 bot.command('buy', async (ctx) => {
     try {
+        console.log(`/buy command received from ${ctx.from.id}`);
+        
         const userId = ctx.from.id;
         const username = ctx.from.username || 'Unknown';
         const firstName = ctx.from.first_name || 'User';
 
-        // Check if user is already premium
-        const isPremium = await isPremiumUser(userId);
+        // Debug: Check premium status
+        console.log(`Checking premium status for user ${userId}`);
+        const isPremium = await isPremiumUser(userId).catch(err => {
+            console.error('Error checking premium status:', err);
+            throw new Error('Failed to check premium status');
+        });
+
         if (isPremium) {
+            console.log(`User ${userId} is already premium`);
             return ctx.reply('🎉 You are already a premium user! No need to purchase again.', {
                 reply_to_message_id: ctx.message.message_id
             });
         }
 
-        // Create the payment options keyboard
+        // Debug: Building payment options
+        console.log('Building payment options keyboard');
         const paymentOptions = Markup.inlineKeyboard([
             [
                 Markup.button.callback('💳 PayPal ($25)', 'buy_paypal'),
@@ -678,9 +687,10 @@ bot.command('buy', async (ctx) => {
             ]
         ]);
 
-        // Send the payment options
+        // Debug: Sending message
+        console.log('Attempting to send payment options');
         await ctx.replyWithMarkdownV2(
-            `👋 *Hello ${firstName}* \\!\n\n` +
+            `👋 *Hello ${escapeMarkdownV2(firstName)}* \\!\n\n` +
             `💰 *Premium Membership Benefits:*\n` +
             `✅ Access to /obfus command\n` +
             `✅ Priority support\n` +
@@ -693,11 +703,13 @@ bot.command('buy', async (ctx) => {
             `🔹 *Select your payment method below:*`,
             {
                 reply_markup: paymentOptions.reply_markup,
-                reply_to_message_id: ctx.message.message_id
+                reply_to_message_id: ctx.message.message_id,
+                disable_web_page_preview: true
             }
         );
 
-        // Notify owner about purchase inquiry
+        // Debug: Notifying owner
+        console.log('Notifying owner about purchase inquiry');
         await bot.telegram.sendMessage(
             OWNER_USER_ID,
             `🛒 *Purchase Inquiry* 🛒\n\n` +
@@ -706,15 +718,29 @@ bot.command('buy', async (ctx) => {
             `📛 *Username:* @${username}\n\n` +
             `This user is interested in purchasing premium access.`,
             { parse_mode: 'Markdown' }
-        );
+        ).catch(err => console.error('Failed to notify owner:', err));
 
     } catch (err) {
-        console.error('Error in /buy command:', err);
-        ctx.reply('❌ An error occurred while processing your request. Please try again later.', {
+        console.error('Error in /buy command:', err.stack || err);
+        
+        // More specific error messages
+        let errorMsg = '❌ An error occurred while processing your request. ';
+        if (err.message.includes('premium status')) {
+            errorMsg += 'Please try again in a few minutes.';
+        } else {
+            errorMsg += 'Please contact @Reyvinaldo for assistance.';
+        }
+
+        await ctx.reply(errorMsg, {
             reply_to_message_id: ctx.message.message_id
-        });
+        }).catch(e => console.error('Failed to send error message:', e));
     }
 });
+
+// Helper function to escape MarkdownV2 special characters
+function escapeMarkdownV2(text) {
+    return text.replace(/[_*[\]()~`>#+-=|{}.!]/g, '\\$&');
+}
 
 // === /steamunlocker Command ===
 bot.command('steamunlocker', async (ctx) => {
@@ -735,7 +761,7 @@ bot.command('steamunlocker', async (ctx) => {
     );
 
     if (!isPremium) {
-      return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to use Steam Unlocker.', {
+      return ctx.reply('❌ You are not a premium user!\n💰 Buy premium access to use Steam Unlocker.\n\nJoin Group : @STEAM_UNLOCKER', {
         reply_markup: {
           inline_keyboard: [
             [{ text: '💳 PayPal ($25)', callback_data: 'buy_paypal' }],
