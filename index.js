@@ -797,7 +797,7 @@ bot.action('buy_paypal', async (ctx) => {
 💸 *PayPal Payment*
 
 💰 *Price:* $25 USD  
-🔗 [rreyvinaldo.com](https://paypal.me/rreyvinaldo)  
+🔗 [rreyvinaldo paypal](https://paypal.me/reyvinaldo)  
 ➡️ *Use "Friends and Family" option*
 
 After payment, send your proof to @Reyvinaldo.
