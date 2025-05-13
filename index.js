@@ -648,6 +648,74 @@ bot.command('steamtools', async (ctx) => {
 //     }
 // });
 
+
+bot.command('buy', async (ctx) => {
+    try {
+        const userId = ctx.from.id;
+        const username = ctx.from.username || 'Unknown';
+        const firstName = ctx.from.first_name || 'User';
+
+        // Check if user is already premium
+        const isPremium = await isPremiumUser(userId);
+        if (isPremium) {
+            return ctx.reply('🎉 You are already a premium user! No need to purchase again.', {
+                reply_to_message_id: ctx.message.message_id
+            });
+        }
+
+        // Create the payment options keyboard
+        const paymentOptions = Markup.inlineKeyboard([
+            [
+                Markup.button.callback('💳 PayPal ($25)', 'buy_paypal'),
+                Markup.button.callback('📱 QRIS (SEA)', 'buy_qris')
+            ],
+            [
+                Markup.button.callback('☕ Ko-fi ($28)', 'buy_kofi'),
+                Markup.button.callback('🪙 Crypto', 'buy_crypto')
+            ],
+            [
+                Markup.button.url('❓ Help', 'https://t.me/Reyvinaldo')
+            ]
+        ]);
+
+        // Send the payment options
+        await ctx.replyWithMarkdownV2(
+            `👋 *Hello ${firstName}* \\!\n\n` +
+            `💰 *Premium Membership Benefits:*\n` +
+            `✅ Access to /obfus command\n` +
+            `✅ Priority support\n` +
+            `✅ Exclusive tools access\n\n` +
+            `💳 *Payment Options:*\n` +
+            `\\- PayPal: $25 USD\n` +
+            `\\- QRIS: Regional pricing\n` +
+            `\\- Ko\\-fi: $28 USD\n` +
+            `\\- Crypto: $25 USD\n\n` +
+            `🔹 *Select your payment method below:*`,
+            {
+                reply_markup: paymentOptions.reply_markup,
+                reply_to_message_id: ctx.message.message_id
+            }
+        );
+
+        // Notify owner about purchase inquiry
+        await bot.telegram.sendMessage(
+            OWNER_USER_ID,
+            `🛒 *Purchase Inquiry* 🛒\n\n` +
+            `👤 *User:* ${firstName}\n` +
+            `🆔 *ID:* [${userId}](tg://user?id=${userId})\n` +
+            `📛 *Username:* @${username}\n\n` +
+            `This user is interested in purchasing premium access.`,
+            { parse_mode: 'Markdown' }
+        );
+
+    } catch (err) {
+        console.error('Error in /buy command:', err);
+        ctx.reply('❌ An error occurred while processing your request. Please try again later.', {
+            reply_to_message_id: ctx.message.message_id
+        });
+    }
+});
+
 // === /steamunlocker Command ===
 bot.command('steamunlocker', async (ctx) => {
   try {
