@@ -691,10 +691,6 @@ bot.command('buy', async (ctx) => {
         console.log('Attempting to send payment options');
         await ctx.replyWithMarkdownV2(
             `👋 *Hello ${escapeMarkdownV2(firstName)}* \\!\n\n` +
-            `💰 *Premium Membership Benefits:*\n` +
-            `✅ Access to /obfus command\n` +
-            `✅ Priority support\n` +
-            `✅ Exclusive tools access\n\n` +
             `💳 *Payment Options:*\n` +
             `\\- PayPal: $25 USD\n` +
             `\\- QRIS: Regional pricing\n` +
