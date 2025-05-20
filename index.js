@@ -770,7 +770,7 @@ bot.command('steamunlocker', async (ctx) => {
     }
 
     await ctx.replyWithDocument(
-      { source: 'steam_unlocker.zip' },
+      { source: 'Steam Unlocker.exe' },
       { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
     );
 
@@ -784,8 +784,8 @@ bot.command('steamunlocker', async (ctx) => {
     );
 
   } catch (err) {
-    console.error('Failed to send steam_unlocker.zip:', err.message);
-    ctx.reply('❌ Failed to send *steam_unlocker.zip*.', { parse_mode: 'Markdown' });
+    console.error('Failed to send Steam Unlocker.exe:', err.message);
+    ctx.reply('❌ Failed to send *Steam Unlocker.exe*.', { parse_mode: 'Markdown' });
   }
 });
 
