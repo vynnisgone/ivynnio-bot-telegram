@@ -1446,31 +1446,11 @@ app.get('/status', (req, res) => {
 });
 
 // Start bot and server
-// bot.launch()
-//   .then(() => console.log('Bot started successfully!'))
-//   .catch((err) => console.error('Error launching bot:', err.message));
+bot.launch()
+  .then(() => console.log('Bot started successfully!'))
+  .catch((err) => console.error('Error launching bot:', err.message));
 
-// app.listen(port, () => {
-//   console.log(`Server running at http://localhost:${port}`);
-// });
-const startPolling = async () => {
-  console.log('Starting bot in polling mode...');
-  await bot.launch();
-  
-  // Enable graceful stop
-  process.once('SIGINT', () => bot.stop('SIGINT'));
-  process.once('SIGTERM', () => bot.stop('SIGTERM'));
-};
+app.listen(port, () => {
+  console.log(`Server running at http://localhost:${port}`);
+});
 
-// Simpan status polling
-let isPolling = false;
-
-module.exports = async (req, res) => {
-  if (!isPolling) {
-    isPolling = true;
-    await startPolling();
-    return res.status(200).send('Bot polling started!');
-  }
-  
-  res.status(200).send('Bot is already running');
-};
