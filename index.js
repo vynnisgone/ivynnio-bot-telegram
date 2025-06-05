@@ -664,9 +664,42 @@ bot.command('steamunlocker', async (ctx) => {
 
     // Handle access based on premium status
     if (!isPremium) {
-      return ctx.reply('❌ You are not a premium user!\n\nTo get access to Steam Unlocker, please contact @Reyvinaldo directly.\n\nJoin Group: @STEAM_UNLOCKER', 
-        { reply_to_message_id: ctx.message.message_id });
-    }
+  return ctx.reply(
+    `❌ You are not a premium user!
+    
+To get access to Steam Unlocker, please contact @Reyvinaldo directly.
+Join Group: @STEAM_UNLOCKER
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💎  VIP Access — $40
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Included Features:
+✅  Library Adder  
+✅  Integrated Online Fix  
+✅  All DLCs  
+✅  Achievements Support  
+✅  Free Automatic Software Updates  
+✅  Cloud Saves  
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👑  Premium Access — $80
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Included Features:
+✅  Library Adder  
+✅  Integrated Online Fix  
+✅  All DLCs  
+✅  Achievements Support  
+✅  Free Automatic Software Updates  
+✅  Cloud Saves  
+
+Bonus Features:
+🎁  Invite 2 friends to use SteamUnlock for free  
+🎮  Play online together with your invited friends  
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+    { reply_to_message_id: ctx.message.message_id }
+  );
+}
+
 
     // Send file only if user is premium
     await ctx.replyWithDocument(
