@@ -696,7 +696,19 @@ Bonus Features:
 🎁  Invite 2 friends to use SteamUnlock for free  
 🎮  Play online together with your invited friends  
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-    { reply_to_message_id: ctx.message.message_id }
+    {
+      reply_to_message_id: ctx.message.message_id,
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: "💰 BUY TOOLS",
+              url: "https://t.me/Reyvinaldo"
+            }
+          ]
+        ]
+      }
+    }
   );
 }
 
