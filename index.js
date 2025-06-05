@@ -770,7 +770,7 @@ bot.command('steamunlocker', async (ctx) => {
     }
 
     await ctx.replyWithDocument(
-      { source: 'Steam Unlocker.exe' },
+      { source: 'SteamU.exe' },
       { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
     );
 
