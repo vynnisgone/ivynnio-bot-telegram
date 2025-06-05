@@ -664,11 +664,9 @@ bot.command('steamunlocker', async (ctx) => {
 
     // Handle access based on premium status
     if (!isPremium) {
-  return ctx.reply(
+  await ctx.reply(
     `❌ You are not a premium user!
-    
 To get access to Steam Unlocker, please contact @Reyvinaldo directly.
-Join Group: @STEAM_UNLOCKER
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎  VIP Access — $40
@@ -705,12 +703,19 @@ Bonus Features:
               text: "💰 BUY TOOLS",
               url: "https://t.me/Reyvinaldo"
             }
+          ],
+          [
+            {
+              text: "📢 JOIN STEAM UNLOCKER CHANNEL",
+              url: "https://t.me/STEAM_UNLOCKER"
+            }
           ]
         ]
       }
     }
   );
 }
+
 
 
     // Send file only if user is premium
