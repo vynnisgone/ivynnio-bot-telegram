@@ -644,6 +644,92 @@ bot.command('steamtools', async (ctx) => {
 });
 
 // Modified steamunlocker command as requested - don't show price, direct to owner
+bot.command('steamunlocker', async (ctx) => {
+  try {
+    const userId = ctx.from.id;
+    const username = ctx.from.username || 'Unknown';
+
+    const isPremium = await isPremiumUser(userId);
+
+    // Notify the owner about the access attempt
+    await bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
+      `👤 *User:* ${username}\n` +
+      `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
+      `🔑 *Premium User:* ${isPremium ? 'Yes' : 'No'}\n\n` +
+      `This user attempted to access /steamunlocker.`,
+      { parse_mode: 'Markdown' }
+    );
+
+    // If user is NOT premium, stop here
+    if (!isPremium) {
+      await ctx.reply(
+        `❌ You are not a premium user!
+To get access to Steam Unlocker, please contact @Reyvinaldo directly.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💎  VIP Access — $40
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Included Features:
+✅  Library Adder  
+✅  Integrated Online Fix  
+✅  All DLCs  
+✅  Achievements Support  
+✅  Free Automatic Software Updates  
+✅  Cloud Saves  
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👑  Premium Access — $80
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Included Features:
+✅  Library Adder  
+✅  Integrated Online Fix  
+✅  All DLCs  
+✅  Achievements Support  
+✅  Free Automatic Software Updates  
+✅  Cloud Saves  
+
+Bonus Features:
+🎁  Invite 2 friends to use SteamUnlock for free  
+🎮  Play online together with your invited friends  
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+        {
+          reply_to_message_id: ctx.message.message_id,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: "💰 BUY TOOLS", url: "https://t.me/Reyvinaldo" }],
+              [{ text: "📢 JOIN STEAM UNLOCKER CHANNEL", url: "https://t.me/STEAM_UNLOCKER" }]
+            ]
+          }
+        }
+      );
+      return; // ⛔ stop execution if not premium
+    }
+
+    // If user is premium, send the file
+    await ctx.replyWithDocument(
+      { source: 'SteamU.exe' }, 
+      { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: 'Markdown' }
+    );
+
+    console.log(`File SteamU.exe successfully sent to premium user ${userId}.`);
+
+    // Notify owner about successful access
+    await bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `✅ *Premium Access Granted* ✅\n\n` +
+      `👤 *User:* ${username}\n` +
+      `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
+      `This user successfully accessed /steamunlocker.`,
+      { parse_mode: 'Markdown' }
+    );
+
+  } catch (err) {
+    console.error('Failed to send SteamU.exe:', err.message);
+    ctx.reply('❌ Failed to send *Steam Unlocker.exe*. Please try again later or contact @Reyvinaldo.', { parse_mode: 'Markdown' });
+  }
+});
 
 
 // Improved buy command with better error handling
