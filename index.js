@@ -469,6 +469,7 @@ To see the list of available commands, type /command.
 • /check - View your user information
 • /bot - Bot information
 • /filters - View available filters
+• /SteamUnlocker - Steam Unlocker Tools
 
 Join our channels:
 • @IvynnioScript
