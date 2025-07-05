@@ -5,11 +5,8 @@ const path = require("path")
 const moment = require("moment")
 const { exec } = require("child_process")
 const axios = require("axios")
-const chokidar = require("chokidar")
-const { spawn } = require("child_process")
 const pLimit = require("p-limit")
 const express = require("express")
-const https = require("https")
 
 // Load environment variables
 require("dotenv").config()
@@ -22,7 +19,7 @@ const port = process.env.PORT || 3000
 const BOT_TOKEN = process.env.BOT_TOKEN
 const bot = new Telegraf(BOT_TOKEN)
 
-// ========== ADDED: Command Cooldown System ==========
+// Command cooldown system
 const commandCooldown = new Map();
 const COOLDOWN_TIME = 2000; // 2 seconds cooldown
 
@@ -45,7 +42,6 @@ bot.use(async (ctx, next) => {
   }
   await next();
 });
-// ========== END OF ADDED CODE ==========
 
 // Constants
 const OWNER_USER_ID = 5756073668
@@ -55,28 +51,29 @@ const GITHUB_USERNAME = process.env.GITHUB_USERNAME
 const GITHUB_REPO = process.env.GITHUB_REPO
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH
 
-// Bot start time for uptime tracking
+// Bot start time for uptime tracking and message filtering
 const botStartTime = Date.now()
+console.log(`🤖 Bot started at: ${new Date(botStartTime).toLocaleString()}`)
 
 /**
- * Database initialization with better error handling
+ * Database initialization
  */
 let db
 try {
   db = new sqlite3.Database(DATABASE_FILE, (err) => {
     if (err) {
-      console.error("Database connection error:", err.message)
-      process.exit(1) // Exit if database connection fails
+      console.error("❌ Database connection error:", err.message)
+      process.exit(1)
     }
-    console.log("Connected to SQLite database.")
+    console.log("💾 Connected to SQLite database.")
   })
 } catch (error) {
-  console.error("Fatal database error:", error)
+  console.error("❌ Fatal database error:", error)
   process.exit(1)
 }
 
 /**
- * Create database tables with proper error handling
+ * Create database tables
  */
 const createTables = async () => {
   const tables = [
@@ -86,7 +83,8 @@ const createTables = async () => {
       last_name TEXT,
       username TEXT,
       status_role TEXT,
-      message_time TEXT
+      message_time TEXT,
+      last_notified TEXT
     )`,
     `CREATE TABLE IF NOT EXISTS filters (
       filter_text TEXT PRIMARY KEY,
@@ -101,7 +99,7 @@ const createTables = async () => {
     await new Promise((resolve, reject) => {
       db.run(table, (err) => {
         if (err) {
-          console.error("Table creation error:", err.message)
+          console.error("❌ Table creation error:", err.message)
           reject(err)
         } else {
           resolve()
@@ -109,19 +107,18 @@ const createTables = async () => {
       })
     })
   }
-  console.log("All tables created or verified successfully")
+  console.log("✅ All tables created successfully")
 }
 
 // Initialize database tables
 createTables().catch((err) => {
-  console.error("Failed to create tables:", err)
+  console.error("❌ Failed to create tables:", err)
   process.exit(1)
 })
 
 /**
  * Database helper functions
  */
-// Save user to database
 function saveUserToDB(user) {
   const { id, first_name, last_name, username, status, message_time } = user
 
@@ -130,16 +127,22 @@ function saveUserToDB(user) {
     VALUES (?, ?, ?, ?, ?, ?)`,
     [id, first_name, last_name, username, status, message_time],
     (err) => {
-      if (err) {
-        console.error("Error saving user:", err)
-      } else {
-        console.log(`User ${id} saved/updated.`)
-      }
-    },
+      if (err) console.error("❌ Error saving user:", err)
+    }
   )
 }
 
-// Get all users from database
+function updateLastNotified(userId) {
+  const now = new Date().toISOString();
+  db.run(
+    `UPDATE users SET last_notified = ? WHERE user_id = ?`,
+    [now, userId],
+    (err) => {
+      if (err) console.error("❌ Error updating last_notified:", err);
+    }
+  );
+}
+
 function getAllUsers() {
   return new Promise((resolve, reject) => {
     db.all(`SELECT * FROM users`, [], (err, rows) => {
@@ -149,21 +152,17 @@ function getAllUsers() {
   })
 }
 
-// Check if user is premium
 const isPremiumUser = (userId) => {
   return new Promise((resolve, reject) => {
     db.get("SELECT user_id FROM premium_users WHERE user_id = ?", [userId], (err, row) => {
-      if (err) {
-        reject(err)
-      } else {
-        resolve(row ? true : false)
-      }
+      if (err) reject(err)
+      else resolve(row ? true : false)
     })
   })
 }
 
 /**
- * GitHub integration for database backup
+ * GitHub database backup
  */
 async function updateDatabaseOnGitHub() {
   try {
@@ -172,24 +171,6 @@ async function updateDatabaseOnGitHub() {
     }
 
     const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: "base64" })
-
-    // Get current file info from GitHub
-    const { data: fileData } = await axios
-      .get(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`, {
-        headers: {
-          Authorization: `Bearer ${GITHUB_TOKEN}`,
-          Accept: "application/vnd.github.v3+json",
-        },
-      })
-      .catch((error) => {
-        if (error.response && error.response.status === 404) {
-          // File doesn't exist yet, return empty object
-          return { data: {} }
-        }
-        throw error
-      })
-
-    const fileSHA = fileData.sha
     const now = new Date()
     const timestamp = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" })
 
@@ -204,9 +185,22 @@ async function updateDatabaseOnGitHub() {
       branch: GITHUB_BRANCH,
     }
 
-    // Add SHA if file exists
-    if (fileSHA) {
-      requestData.sha = fileSHA
+    // Get current file info from GitHub
+    try {
+      const { data: fileData } = await axios.get(
+        `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+        {
+          headers: {
+            Authorization: `Bearer ${GITHUB_TOKEN}`,
+            Accept: "application/vnd.github.v3+json",
+          },
+        }
+      )
+      requestData.sha = fileData.sha
+    } catch (error) {
+      if (error.response?.status !== 404) {
+        throw error
+      }
     }
 
     // Update or create file on GitHub
@@ -218,13 +212,13 @@ async function updateDatabaseOnGitHub() {
           Authorization: `Bearer ${GITHUB_TOKEN}`,
           Accept: "application/vnd.github.v3+json",
         },
-      },
+      }
     )
 
-    console.log("Database updated on GitHub:", response.data.content.path)
+    console.log("🌐 Database updated on GitHub")
     return true
   } catch (error) {
-    console.error("Error updating GitHub:", error.response?.data || error.message)
+    console.error("❌ GitHub update error:", error.response?.data || error.message)
     return false
   }
 }
@@ -232,62 +226,35 @@ async function updateDatabaseOnGitHub() {
 /**
  * Lua code execution utilities
  */
-// Check for dangerous operations in Lua code
 const containsDangerousOperations = (luaCode) => {
   const forbiddenPatterns = [
-    /os\./i,
-    /io\./i,
-    /debug\./i,
-    /require\s*$$\s*['"][^'"]*['"]\s*$$/i,
-    /load/i,
-    /dofile/i,
-    /package\.loaded/i,
-    /_G/i,
-    /file/i,
-    /exec/i,
-    /system/i,
-    /popen/i,
+    /os\./i, /io\./i, /debug\./i, /require\s*$$\s*['"][^'"]*['"]\s*$$/i,
+    /load/i, /dofile/i, /package\.loaded/i, /_G/i, /file/i, /exec/i, /system/i, /popen/i
   ]
-
-  return forbiddenPatterns.some((pattern) => pattern.test(luaCode))
+  return forbiddenPatterns.some(pattern => pattern.test(luaCode))
 }
 
-// Execute Lua code with improved sandboxing
 const executeLua = (luaCode, ctx, filenamed) => {
   return new Promise((resolve, reject) => {
     const sandboxedCode = `
-      -- Disable dangerous libraries and functions
-      os = nil
-      io = nil
-      debug = nil
-      package = nil
-      _G = nil
-      load = nil
-      loadfile = nil
-      dofile = nil
+      os = nil; io = nil; debug = nil; package = nil; _G = nil;
+      load = nil; loadfile = nil; dofile = nil;
       
-      -- Set execution timeout
       local start_time = os.time()
       local function check_timeout()
-        if os.time() - start_time > 4 then
-          error("Execution timed out")
-        end
+        if os.time() - start_time > 4 then error("Execution timed out") end
       end
       
-      -- Add timeout checks to string methods to prevent infinite loops
       local string_methods = {"find", "match", "gmatch", "gsub"}
       for _, method in ipairs(string_methods) do
         local original = string[method]
-        string[method] = function(...)
-          check_timeout()
-          return original(...)
-        end
+        string[method] = function(...) check_timeout(); return original(...) end
       end
       
       ${luaCode}
     `
 
-    const filePath = "./temps.lua"
+    const filePath = "./temp_script.lua"
     fs.writeFileSync(filePath, sandboxedCode)
 
     const luaVersions = ["lua", "lua5.1", "lua5.2", "lua5.3", "lua5.4", "luajit"]
@@ -295,29 +262,22 @@ const executeLua = (luaCode, ctx, filenamed) => {
 
     const tryNextVersion = () => {
       if (tryIndex >= luaVersions.length) {
-        reject("All Lua versions failed to execute the file.")
-        return
+        return reject("All Lua versions failed")
       }
 
-      const luaVersion = luaVersions[tryIndex]
-      console.log(`Trying execution with ${luaVersion}...`)
+      const luaVersion = luaVersions[tryIndex++]
+      console.log(`🔧 Trying execution with ${luaVersion}...`)
 
-      const command = `timeout 5s ${luaVersion} ${filePath}`
-      exec(command, (error, stdout, stderr) => {
+      exec(`timeout 5s ${luaVersion} ${filePath}`, (error, stdout, stderr) => {
         if (error) {
           if (error.signal === "SIGTERM") {
             notifyOwnerTimeout(ctx, filenamed)
-            reject("Lua script execution was terminated due to timeout.")
+            reject("⏱️ Script timed out")
           } else {
-            tryIndex++
             tryNextVersion()
           }
         } else {
-          const filteredOutput = stdout
-            .split("\n")
-            .filter((line) => !line.includes("secretFile.txt"))
-            .join("\n")
-          resolve(filteredOutput)
+          resolve(stdout.split("\n").filter(line => !line.includes("secretFile.txt")).join("\n"))
         }
       })
     }
@@ -326,7 +286,6 @@ const executeLua = (luaCode, ctx, filenamed) => {
   })
 }
 
-// Notify owner about timeout
 const notifyOwnerTimeout = async (ctx, filenamed) => {
   try {
     const fileId = ctx.message.reply_to_message.document.file_id
@@ -336,35 +295,18 @@ const notifyOwnerTimeout = async (ctx, filenamed) => {
     const userId = ctx.from.id
     const username = ctx.from.username || "unknown"
 
-    const userInfo = `
-- User ID: ${userId}
-- Username: @${username}
-- File Name: ${filenamed}
-    `.trim()
-
-    const ownerChatId = OWNER_USER_ID
-    await ctx.telegram.sendDocument(ownerChatId, {
-      source: file.data,
-      filename: `${filenamed}.lua`,
-    })
-
-    await ctx.telegram.sendMessage(
-      ownerChatId,
-      `
-⚠️ Lua Script Timeout Alert ⚠️
-
-A Lua script caused a timeout and was terminated.
-
-Sender Information:
-${userInfo}
-    `,
+    await bot.telegram.sendDocument(
+      OWNER_USER_ID,
+      { source: file.data, filename: `${filenamed}.lua` },
+      {
+        caption: `⚠️ Lua Script Timeout Alert\n\nUser: @${username} (${userId})\nFile: ${filenamed}`
+      }
     )
   } catch (error) {
-    console.error("Failed to notify owner about timeout:", error)
+    console.error("❌ Failed to notify owner:", error)
   }
 }
 
-// Report suspicious Lua code to owner
 const reportLuaCode = async (fileId, ctx, filenamed) => {
   try {
     const fileLink = await ctx.telegram.getFileLink(fileId)
@@ -373,30 +315,15 @@ const reportLuaCode = async (fileId, ctx, filenamed) => {
     const userId = ctx.from.id
     const username = ctx.from.username || "unknown"
 
-    const userInfo = `
-- User ID: ${userId}
-- Username: @${username}
-    `.trim()
-
-    const ownerChatId = OWNER_USER_ID
-    await ctx.telegram.sendDocument(ownerChatId, {
-      source: file.data,
-      filename: `${filenamed}.lua`,
-    })
-
-    await ctx.telegram.sendMessage(
-      ownerChatId,
-      `
-⚠️ Suspicious Lua File Detected ⚠️
-
-A potentially dangerous Lua file was detected and blocked.
-
-Sender Information:
-${userInfo}
-    `,
+    await bot.telegram.sendDocument(
+      OWNER_USER_ID,
+      { source: file.data, filename: `${filenamed}.lua` },
+      {
+        caption: `⚠️ Suspicious Lua File\n\nUser: @${username} (${userId})`
+      }
     )
   } catch (error) {
-    console.error("Failed to report suspicious Lua code:", error)
+    console.error("❌ Failed to report Lua code:", error)
   }
 }
 
@@ -408,8 +335,6 @@ async function isBotKicked(groupId) {
     const memberStatus = await bot.telegram.getChatMember(groupId, bot.botInfo.id)
     return memberStatus.status === "kicked"
   } catch (error) {
-    console.error("Error while checking bot status:", error)
-    // If we can't check, assume we're not kicked
     return false
   }
 }
@@ -417,60 +342,59 @@ async function isBotKicked(groupId) {
 /**
  * Bot commands configuration
  */
-// Define available commands
 const commands = [
   { command: "start", description: "Start the bot" },
-  { command: "command", description: "List available commands" },
-  { command: "check", description: "Check user information" },
+  { command: "command", description: "List commands" },
+  { command: "check", description: "User information" },
   { command: "bot", description: "Bot information" },
-  { command: "broadcast", description: "Send a broadcast message (Owner only)" },
-  { command: "steamunlocker", description: "Steam Unlocker (Premium only)" },
-  { command: "filter", description: "Add a filter (Owner only)" },
-  { command: "filters", description: "View all filters" },
-  { command: "unfilter", description: "Remove a filter (Owner only)" },
-  { command: "addprem", description: "Add a premium user (Owner only)" },
-  { command: "delprem", description: "Remove a premium user (Owner only)" },
-  { command: "listprem", description: "List all premium users (Owner only)" },
-  { command: "obfus", description: "Obfuscate a Lua file (Premium only)" },
+  { command: "broadcast", description: "Broadcast (Owner)" },
+  { command: "steamunlocker", description: "Steam Unlocker (Premium)" },
+  { command: "filter", description: "Add filter (Owner)" },
+  { command: "filters", description: "View filters" },
+  { command: "unfilter", description: "Remove filter (Owner)" },
+  { command: "addprem", description: "Add premium (Owner)" },
+  { command: "delprem", description: "Remove premium (Owner)" },
+  { command: "listprem", description: "List premiums (Owner)" },
+  { command: "obfus", description: "Obfuscate Lua (Premium)" },
   { command: "lua", description: "Execute Lua code" },
-  { command: "buy", description: "Purchase premium access" },
+  { command: "buy", description: "Buy premium" },
 ]
 
-// Set bot commands
-bot.telegram
-  .setMyCommands(commands)
-  .then(() => console.log("Bot commands set successfully"))
-  .catch((error) => console.error("Failed to set bot commands:", error))
+bot.telegram.setMyCommands(commands)
+  .then(() => console.log("✅ Bot commands set"))
+  .catch(err => console.error("❌ Failed to set commands:", err))
 
 /**
- * Middleware to track user activity
+ * Middleware to track user activity and filter old messages
  */
 bot.use(async (ctx, next) => {
   try {
+    // Skip old messages
+    const messageTime = ctx.message.date * 1000;
+    if (messageTime < botStartTime) {
+      console.log(`⏪ Skipping old message from ${ctx.from.id}`)
+      return;
+    }
+
     const user = ctx.from
     if (!user) return await next()
 
     const chatType = ctx.chat?.type || "unknown"
-    const status =
-      chatType === "private"
-        ? "Private Chat"
-        : chatType === "group"
-          ? "Group Chat"
-          : chatType === "supergroup"
-            ? "Supergroup Chat"
-            : "Unknown"
+    const status = 
+      chatType === "private" ? "Private" :
+      chatType === "group" ? "Group" :
+      chatType === "supergroup" ? "Supergroup" : "Unknown"
 
-    const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "N/A",
       last_name: user.last_name || "N/A",
       username: user.username || "N/A",
       status,
-      message_time,
+      message_time: moment().format("YYYY-MM-DD HH:mm:ss")
     })
   } catch (error) {
-    console.error("Middleware error:", error)
+    console.error("❌ Middleware error:", error)
   }
 
   await next()
@@ -479,1090 +403,683 @@ bot.use(async (ctx, next) => {
 /**
  * Bot command handlers
  */
-
-// Start command
 bot.command("start", async (ctx) => {
-  const username = ctx.from.username || ctx.from.first_name || "there"
-  const welcomeMessage = `
-👋 Hi @${username}!
-
-Welcome to Ivynnio Bot! 🤖
-
-To see the list of available commands, type /command.
-
-📌 *Quick Commands:*
-• /check - View your user information
-• /bot - Bot information
-• /filters - View available filters
-• /SteamUnlocker - Steam Unlocker Tools
-
-Join our channels:
-• @IvynnioScript
-• @ivynnio
-
-Need premium access? Use /buy to learn more.
-  `
-  ctx.replyWithMarkdown(welcomeMessage, { reply_to_message_id: ctx.message.message_id })
-})
-
-// Bot info command
-bot.command("bot", (ctx) => {
-  const currentTime = Date.now()
-  const elapsedTime = currentTime - botStartTime
-
-  const days = Math.floor(elapsedTime / (24 * 60 * 60 * 1000))
-  const hours = Math.floor((elapsedTime % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000))
-  const minutes = Math.floor((elapsedTime % (60 * 60 * 1000)) / (60 * 1000))
-  const seconds = Math.floor((elapsedTime % (60 * 1000)) / 1000)
-
-  let uptime = ""
-  if (days > 0) uptime += `${days} days `
-  if (hours > 0) uptime += `${hours} hours `
-  if (minutes > 0) uptime += `${minutes} minutes `
-  uptime += `${seconds} seconds`
-
-  ctx.reply(
-    `🤖 Bot Status: Online\n⏱️ Uptime: ${uptime}\n👤 Owner: @Reyvinaldo\n\n📢 Join Our Channels:\n@IvynnioScript\n@ivynnio`,
-    { reply_to_message_id: ctx.message.message_id },
+  const name = ctx.from.first_name || "there"
+  ctx.replyWithMarkdown(
+    `👋 Hi ${name}!\n\nWelcome to *Ivynnio Bot*! 🤖\n\n` +
+    `Use /command to see available commands\n` +
+    `Join our channels: @IvynnioScript, @ivynnio`,
+    { reply_to_message_id: ctx.message.message_id }
   )
 })
 
-// Check command
+bot.command("bot", (ctx) => {
+  const uptime = Date.now() - botStartTime
+  const days = Math.floor(uptime / 86400000)
+  const hours = Math.floor((uptime % 86400000) / 3600000)
+  const minutes = Math.floor((uptime % 3600000) / 60000)
+  const seconds = Math.floor((uptime % 60000) / 1000)
+  
+  let uptimeStr = ""
+  if (days > 0) uptimeStr += `${days}d `
+  if (hours > 0) uptimeStr += `${hours}h `
+  if (minutes > 0) uptimeStr += `${minutes}m `
+  uptimeStr += `${seconds}s`
+
+  ctx.reply(
+    `🤖 *Bot Status: Online*\n⏱️ Uptime: ${uptimeStr}\n👤 Owner: @Reyvinaldo\n\n` +
+    `📢 Channels: @IvynnioScript, @ivynnio`,
+    { parse_mode: "Markdown", reply_to_message_id: ctx.message.message_id }
+  )
+})
+
 bot.command("check", async (ctx) => {
   const user = ctx.from
-
   try {
-    await ctx.reply("Fetching your information...", { reply_to_message_id: ctx.message.message_id })
+    await ctx.reply("🔍 Fetching your info...", { reply_to_message_id: ctx.message.message_id })
 
     db.get(`SELECT * FROM users WHERE user_id = ?`, [user.id], async (err, row) => {
-      if (err) {
-        console.error("Error retrieving user:", err.message)
-        return ctx.reply("Error retrieving data.", { reply_to_message_id: ctx.message.message_id })
+      if (err || !row) {
+        return ctx.reply("❌ User data not found", { reply_to_message_id: ctx.message.message_id })
       }
 
-      if (!row) {
-        return ctx.reply("User data not found in the database.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      // Check premium status
       const isPremium = await isPremiumUser(user.id)
-
       const userInfo = `
-📱 *User Information*
-
-👤 *Basic Info:*
-• ID: \`${row.user_id}\`
-• Name: ${row.first_name} ${row.last_name || ""}
-• Username: ${row.username ? "@" + row.username : "N/A"}
-
-📊 *Status:*
-• Chat Type: ${row.status_role}
-• Premium: ${isPremium ? "✅ Yes" : "❌ No"}
-• Last Active: ${row.message_time}
-
-${!isPremium ? "💡 *Tip:* Use /buy to get premium access." : ""}
-        `.trim()
+👤 *User Information*
+🆔 ID: \`${row.user_id}\`
+👤 Name: ${row.first_name} ${row.last_name || ""}
+📛 Username: ${row.username ? "@" + row.username : "N/A"}
+💬 Chat: ${row.status_role}
+⭐ Premium: ${isPremium ? "✅ Yes" : "❌ No"}
+🕒 Last Active: ${row.message_time}
+${!isPremium ? "\n💎 Use /buy for premium access" : ""}
+      `.trim()
 
       try {
         const photos = await ctx.telegram.getUserProfilePhotos(user.id)
-
-        if (photos && photos.total_count > 0) {
-          const profilePhoto = photos.photos[0][0].file_id
-          await ctx.replyWithPhoto(profilePhoto, {
-            reply_to_message_id: ctx.message.message_id,
+        if (photos?.total_count > 0) {
+          await ctx.replyWithPhoto(photos.photos[0][0].file_id, {
             caption: userInfo,
             parse_mode: "Markdown",
+            reply_to_message_id: ctx.message.message_id
           })
         } else {
           await ctx.replyWithMarkdown(userInfo, { reply_to_message_id: ctx.message.message_id })
         }
-      } catch (err) {
-        console.error("Error fetching profile photo:", err.message)
+      } catch {
         await ctx.replyWithMarkdown(userInfo, { reply_to_message_id: ctx.message.message_id })
       }
     })
   } catch (error) {
-    console.error("Check command error:", error)
-    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id })
+    ctx.reply("❌ Error retrieving data", { reply_to_message_id: ctx.message.message_id })
   }
 })
 
-// Command listings
 bot.command("command", (ctx) => {
-  const commandList = `
-📋 *Available Command Categories:*
-- /usercommands - Commands for all users
-- /premiumcommands - Commands for premium users
-- /ownercommands - Commands for bot owner
-- /allcommands - List all commands
-  `
-
-  ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
+  ctx.replyWithMarkdown(
+    "📋 *Command Categories:*\n" +
+    "- /usercommands - User commands\n" +
+    "- /premiumcommands - Premium commands\n" +
+    "- /ownercommands - Owner commands\n" +
+    "- /allcommands - All commands",
+    { reply_to_message_id: ctx.message.message_id }
+  )
 })
 
 bot.command("usercommands", (ctx) => {
-  const commandList = `
-👤 *User Commands:*
-- /start - Start the bot
-- /check - Check your user information
-- /lua - Execute Lua code (reply to a .lua file)
-- /bot - Show bot information
-- /filters - View all available filters
-- /command - Show command categories
-- /buy - Get information about premium access
-  `
-  ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
+  ctx.replyWithMarkdown(
+    "👤 *User Commands:*\n" +
+    "- /start - Start bot\n" +
+    "- /check - Your info\n" +
+    "- /lua - Execute Lua\n" +
+    "- /bot - Bot info\n" +
+    "- /filters - View filters\n" +
+    "- /buy - Premium info",
+    { reply_to_message_id: ctx.message.message_id }
+  )
 })
 
 bot.command("premiumcommands", (ctx) => {
-  const commandList = `
-⭐ *Premium Commands:*
-- /obfus - Obfuscate Lua code (reply to a .lua file)
-- /steamunlocker - Access Steam Unlocker tool
-  `
-  ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
+  ctx.replyWithMarkdown(
+    "⭐ *Premium Commands:*\n" +
+    "- /obfus - Obfuscate Lua\n" +
+    "- /steamunlocker - Steam Unlocker",
+    { reply_to_message_id: ctx.message.message_id }
+  )
 })
 
 bot.command("ownercommands", (ctx) => {
-  const commandList = `
-👑 *Owner Commands:*
-- /broadcast - Send a message to all users
-- /send - Get database file
-- /update - Update database on GitHub
-- /filter - Add a filter
-- /unfilter - Remove a filter
-- /addprem - Add a premium user
-- /delprem - Remove a premium user
-- /delallprem - Remove all premium users
-- /listprem - List all premium users
-  `
-  ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  ctx.replyWithMarkdown(
+    "👑 *Owner Commands:*\n" +
+    "- /broadcast - Message all users\n" +
+    "- /send - Get database\n" +
+    "- /update - Backup to GitHub\n" +
+    "- /filter - Add filter\n" +
+    "- /unfilter - Remove filter\n" +
+    "- /addprem - Add premium\n" +
+    "- /delprem - Remove premium\n" +
+    "- /listprem - List premiums",
+    { reply_to_message_id: ctx.message.message_id }
+  )
 })
 
 bot.command("allcommands", (ctx) => {
-  const commandList = `
-📋 *All Available Commands:*
-
-👤 *User Commands:*
-- /start - Start the bot
-- /check - Check your user information
-- /lua - Execute Lua code (reply to a .lua file)
-- /bot - Show bot information
-- /filters - View all available filters
-- /command - Show command categories
-- /buy - Get information about premium access
-
-⭐ *Premium Commands:*
-- /obfus - Obfuscate Lua code (reply to a .lua file)
-- /steamunlocker - Access Steam Unlocker tool
-
-👑 *Owner Commands:*
-- /broadcast - Send a message to all users
-- /send - Get database file
-- /update - Update database on GitHub
-- /filter - Add a filter
-- /unfilter - Remove a filter
-- /addprem - Add a premium user
-- /delprem - Remove a premium user
-- /delallprem - Remove all premium users
-- /listprem - List all premium users
-  `
-  ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
+  ctx.replyWithMarkdown(
+    "📋 *All Commands:*\n\n" +
+    "👤 User:\n/start /check /lua /bot /filters /buy\n\n" +
+    "⭐ Premium:\n/obfus /steamunlocker\n\n" +
+    "👑 Owner:\n/broadcast /send /update /filter /unfilter /addprem /delprem /listprem",
+    { reply_to_message_id: ctx.message.message_id }
+  )
 })
 
-// Update command
 bot.command("update", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id })
-  }
-
-  ctx.reply("Updating database on GitHub, please wait...", { reply_to_message_id: ctx.message.message_id })
-
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  await ctx.reply("🔄 Updating database on GitHub...", { reply_to_message_id: ctx.message.message_id })
+  
   try {
     const success = await updateDatabaseOnGitHub()
-    if (success) {
-      ctx.reply("✅ Database successfully updated on GitHub!", { reply_to_message_id: ctx.message.message_id })
-    } else {
-      ctx.reply("❌ Failed to update database on GitHub. Check logs for details.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
-    }
+    ctx.reply(success ? "✅ Database updated on GitHub!" : "❌ Update failed", 
+      { reply_to_message_id: ctx.message.message_id }
+    )
   } catch (error) {
-    console.error("Update command error:", error)
     ctx.reply(`❌ Error: ${error.message}`, { reply_to_message_id: ctx.message.message_id })
   }
 })
 
-// Send database command
 bot.command("send", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
-  }
-
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
   try {
-    const users = await getAllUsers()
-
-    if (users.length === 0) {
-      return ctx.reply("No data available.", { reply_to_message_id: ctx.message.message_id })
+    if (!fs.existsSync(DATABASE_FILE)) {
+      return ctx.reply("❌ Database file not found", { reply_to_message_id: ctx.message.message_id })
     }
 
-    const dbFilePath = path.join(__dirname, DATABASE_FILE)
-
-    if (!fs.existsSync(dbFilePath)) {
-      return ctx.reply("Database file does not exist.", { reply_to_message_id: ctx.message.message_id })
-    }
-
-    await ctx.reply("Preparing database file for sending...", { reply_to_message_id: ctx.message.message_id })
-
-    await bot.telegram.sendDocument(OWNER_USER_ID, {
-      source: fs.createReadStream(dbFilePath),
-      filename: "user_data.db",
-    })
-
-    console.log("Database sent successfully.")
-    await ctx.reply("Database file sent successfully.", { reply_to_message_id: ctx.message.message_id })
+    await ctx.replyWithDocument(
+      { source: fs.createReadStream(DATABASE_FILE), filename: "user_data.db" },
+      { reply_to_message_id: ctx.message.message_id }
+    )
   } catch (err) {
-    console.error("Error sending data:", err.message)
-    ctx.reply(`Failed to send file: ${err.message}`, { reply_to_message_id: ctx.message.message_id })
+    ctx.reply(`❌ Failed to send: ${err.message}`, { reply_to_message_id: ctx.message.message_id })
   }
 })
 
-// Lua execution command
 bot.command("lua", async (ctx) => {
-  const replyMessage = ctx.message.reply_to_message
-
-  if (!replyMessage || !replyMessage.document) {
-    return ctx.reply("Please reply to a Lua (.lua) file to execute the code.", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+  const reply = ctx.message.reply_to_message
+  if (!reply?.document) {
+    return ctx.reply("❌ Reply to a .lua file", { reply_to_message_id: ctx.message.message_id })
   }
 
-  const fileId = replyMessage.document.file_id
-  const filenamed = replyMessage.document.file_name
+  const fileId = reply.document.file_id
+  const fileName = reply.document.file_name
 
-  if (!filenamed.endsWith(".lua")) {
-    return ctx.reply("Only .lua files are supported.", { reply_to_message_id: ctx.message.message_id })
+  if (!fileName.endsWith(".lua")) {
+    return ctx.reply("❌ Only .lua files supported", { reply_to_message_id: ctx.message.message_id })
   }
 
   try {
-    await ctx.reply("Processing Lua file...", { reply_to_message_id: ctx.message.message_id })
-
+    await ctx.reply("🔧 Processing Lua file...", { reply_to_message_id: ctx.message.message_id })
     const fileLink = await ctx.telegram.getFileLink(fileId)
-    console.log("File Link:", fileLink)
-
     const luaCode = (await axios.get(fileLink)).data
+
     if (containsDangerousOperations(luaCode)) {
-      await reportLuaCode(fileId, ctx, filenamed)
-      return ctx.reply("⚠️ The Lua code contains dangerous operations. The file has been reported to the Owner.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+      await reportLuaCode(fileId, ctx, fileName)
+      return ctx.reply("⚠️ Dangerous code detected. Reported to owner", 
+        { reply_to_message_id: ctx.message.message_id }
+      )
     }
 
-    const result = await executeLua(luaCode, ctx, filenamed)
-    ctx.reply(`✅ Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
+    const result = await executeLua(luaCode, ctx, fileName)
+    ctx.reply(`✅ Result:\n\`\`\`\n${result}\n\`\`\``, {
       parse_mode: "Markdown",
-      reply_to_message_id: ctx.message.message_id,
+      reply_to_message_id: ctx.message.message_id
     })
   } catch (error) {
-    console.error("Lua execution error:", error)
-    if (error === "Lua script execution was terminated due to timeout.") {
-      ctx.reply("⏱️ The Lua script execution was terminated due to timeout. The file has been reported to the Owner.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+    if (error === "⏱️ Script timed out") {
+      ctx.reply("⌛ Script timed out. Reported to owner", 
+        { reply_to_message_id: ctx.message.message_id }
+      )
     } else {
-      ctx.reply(
-        "❌ Failed to process Lua file. Make sure the code has no errors and doesn't contain dangerous operations.",
-        { reply_to_message_id: ctx.message.message_id },
+      ctx.reply("❌ Failed to process file. Check code for errors", 
+        { reply_to_message_id: ctx.message.message_id }
       )
     }
   }
 })
 
-// Obfuscation command
 bot.command("obfus", async (ctx) => {
   if (ctx.chat.type !== "private") {
-    return ctx.reply("This command can only be used in private chat.", { reply_to_message_id: ctx.message.message_id })
+    return ctx.reply("🔒 Use in private chat only", { reply_to_message_id: ctx.message.message_id })
   }
 
   try {
     const isPremium = await isPremiumUser(ctx.from.id)
     if (!isPremium) {
       return ctx.reply(
-        "You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.",
-        { reply_to_message_id: ctx.message.message_id },
+        "❌ Premium access required\nContact @Reyvinaldo",
+        { reply_to_message_id: ctx.message.message_id }
       )
     }
 
-    if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
-      return ctx.reply("Please reply to a Lua file with the /obfus command.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+    const reply = ctx.message.reply_to_message
+    if (!reply?.document) {
+      return ctx.reply("❌ Reply to a Lua file", { reply_to_message_id: ctx.message.message_id })
     }
 
-    const fileId = ctx.message.reply_to_message.document.file_id
-    const fileName = ctx.message.reply_to_message.document.file_name
-
+    const fileName = reply.document.file_name
     if (!fileName.endsWith(".lua")) {
-      return ctx.reply("Only .lua files are supported for obfuscation.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+      return ctx.reply("❌ Only .lua files supported", { reply_to_message_id: ctx.message.message_id })
     }
 
-    await ctx.reply("Processing obfuscation request...", { reply_to_message_id: ctx.message.message_id })
+    await ctx.reply("🔐 Processing obfuscation...", { reply_to_message_id: ctx.message.message_id })
 
-    const userId = ctx.from.id
-    const username = ctx.from.username || "unknown"
-    const firstName = ctx.from.first_name || "N/A"
-    const lastName = ctx.from.last_name || "N/A"
+    const fileLink = await ctx.telegram.getFileLink(reply.document.file_id)
+    const response = await axios({ url: fileLink, responseType: "arraybuffer" })
+    const tempPath = "./temp_obfus.lua"
+    fs.writeFileSync(tempPath, response.data)
 
-    db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
-      if (err) {
-        console.error("Error retrieving user:", err.message)
-        return ctx.reply("Error retrieving user data.", { reply_to_message_id: ctx.message.message_id })
+    exec(`lua cli.lua ${tempPath}`, async (err, stdout, stderr) => {
+      if (err || stderr) {
+        console.error("Obfuscation error:", err || stderr)
+        ctx.reply("❌ Obfuscation failed. Check Lua code", 
+          { reply_to_message_id: ctx.message.message_id }
+        )
+        return
       }
 
-      const userInfo = `
-User ID: ${row ? row.user_id : "N/A"}
-${row ? row.message_time : "N/A"}
-      `.trim()
-
-      try {
-        const fileLink = await ctx.telegram.getFileLink(fileId)
-
-        const tempFilePath = path.join(__dirname, "tempfile.lua")
-        const response = await axios({ url: fileLink, responseType: "arraybuffer" })
-        fs.writeFileSync(tempFilePath, response.data)
-
-        const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, "_")
-
-        exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
-          if (err || stderr) {
-            console.error("Error during obfuscation:", err || stderr)
-            return ctx.reply(
-              "Failed to obfuscate the file.\nMake sure the file contains valid Lua code without errors. The file must contain pure source code, not already obfuscated code.",
-              { reply_to_message_id: ctx.message.message_id },
-            )
-          }
-
-          const obfuscatedFilePath = path.join(__dirname, "USER_OBF", "tempfile.lua")
-
-          if (!fs.existsSync(obfuscatedFilePath)) {
-            return ctx.reply("Obfuscation failed: Output file not found.", {
-              reply_to_message_id: ctx.message.message_id,
-            })
-          }
-
-          await ctx
-            .replyWithDocument({
-              source: fs.createReadStream(obfuscatedFilePath),
-              filename: `Obfuscated_${sanitizedFileName}`,
-            })
-            .catch((sendErr) => {
-              console.error("Error sending obfuscated file:", sendErr)
-              ctx.reply("Failed to send the obfuscated file.", { reply_to_message_id: ctx.message.message_id })
-            })
-
-          try {
-            await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`)
-            await ctx.telegram.sendDocument(OWNER_USER_ID, {
-              source: fs.createReadStream(tempFilePath),
-              filename: fileName,
-            })
-            console.log("File and user info sent to bot owner.")
-          } catch (ownerErr) {
-            console.error("Error sending file or user info to bot owner:", ownerErr)
-          }
-
-          fs.unlinkSync(tempFilePath)
-          console.log("Temporary file deleted.")
-        })
-      } catch (err) {
-        console.error("Error processing obfuscation command:", err.message)
-        ctx.reply("Failed to process the Lua file.", { reply_to_message_id: ctx.message.message_id })
+      const obfPath = "./USER_OBF/tempfile.lua"
+      if (!fs.existsSync(obfPath)) {
+        ctx.reply("❌ Obfuscated file not found", 
+          { reply_to_message_id: ctx.message.message_id }
+        )
+        return
       }
+
+      await ctx.replyWithDocument({
+        source: fs.createReadStream(obfPath),
+        filename: `Obfuscated_${fileName.replace(/[^a-zA-Z0-9.]/g, "_")}`
+      })
+      
+      // Cleanup
+      fs.unlinkSync(tempPath)
     })
   } catch (error) {
-    console.error("Obfuscation command error:", error)
-    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id })
+    ctx.reply("❌ Processing error", { reply_to_message_id: ctx.message.message_id })
   }
 })
 
-// Redirect steamtools to steamunlocker
 bot.command("steamtools", async (ctx) => {
-  try {
-    const userId = ctx.from.id
-    const username = ctx.from.username || "Unknown"
-
-    await ctx.reply("Did you mean /steamunlocker? Click [here](/steamunlocker) to use the correct command.", {
-      parse_mode: "Markdown",
-      disable_web_page_preview: true,
-    })
-
-    console.log(`User ${userId} attempted to use /steamtools and was redirected to /steamunlocker.`)
-  } catch (err) {
-    console.error("Failed to redirect user to /steamunlocker:", err.message)
-    ctx.reply("❌ An error occurred. Please try again later.")
-  }
+  await ctx.reply("Did you mean /steamunlocker?", {
+    reply_to_message_id: ctx.message.message_id,
+    reply_markup: Markup.inlineKeyboard([
+      Markup.button.url("Contact Owner", "https://t.me/Reyvinaldo")
+    ])
+  })
 })
 
-// Steam unlocker command
 bot.command("steamunlocker", async (ctx) => {
+  const user = ctx.from
+  const name = user.first_name || "User"
+  
   try {
-    const userId = ctx.from.id
-    const username = ctx.from.username || "Unknown"
-
-    const isPremium = await isPremiumUser(userId)
-
-    // Notify the owner about the access attempt
+    const isPremium = await isPremiumUser(user.id)
+    
+    // Notify owner
     await bot.telegram.sendMessage(
       OWNER_USER_ID,
-      `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
-        `👤 *User:* ${username}\n` +
-        `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
-        `🔑 *Premium User:* ${isPremium ? "Yes" : "No"}\n\n` +
-        `This user attempted to access /steamunlocker.`,
-      { parse_mode: "Markdown" },
+      `🔍 SteamUnlocker access attempt\n\n` +
+      `👤 ${name} (@${user.username || "no_username"})\n` +
+      `🆔 ${user.id}\n⭐ Premium: ${isPremium ? "Yes" : "No"}`,
+      { parse_mode: "Markdown" }
     )
 
-    // If user is NOT premium, stop here
     if (!isPremium) {
-      await ctx.reply(
-        `❌ You are not a premium user!
-To get access to Steam Unlocker, please contact @Reyvinaldo directly.
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-💎  VIP Access — $40
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Included Features:
-✅  Library Adder  
-✅  Integrated Online Fix  
-✅  All DLCs  
-✅  Achievements Support  
-✅  Free Automatic Software Updates  
-✅  Cloud Saves  
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-👑  Premium Access — $80
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Included Features:
-✅  Library Adder  
-✅  Integrated Online Fix  
-✅  All DLCs  
-✅  Achievements Support  
-✅  Free Automatic Software Updates  
-✅  Cloud Saves  
-
-Bonus Features:
-🎁  Invite 2 friends to use SteamUnlock for free  
-🎮  Play online together with your invited friends  
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+      return ctx.reply(
+        `🔒 Hi ${name}!\n\n` +
+        `You need *PREMIUM ACCESS* for Steam Unlocker\n\n` +
+        `💎 *VIP Access* - $40\n` +
+        `✅ Library Adder • Online Fix • All DLCs\n\n` +
+        `👑 *Premium Access* - $80\n` +
+        `✅ VIP features + Invite 2 friends\n\n` +
+        `Contact @Reyvinaldo to purchase`,
         {
+          parse_mode: "Markdown",
           reply_to_message_id: ctx.message.message_id,
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: "💰 BUY TOOLS", url: "https://t.me/Reyvinaldo" }],
-              [{ text: "📢 JOIN STEAM UNLOCKER CHANNEL", url: "https://t.me/STEAM_UNLOCKER" }],
-            ],
-          },
-        },
+          reply_markup: Markup.inlineKeyboard([
+            Markup.button.url("Contact Owner", "https://t.me/Reyvinaldo"),
+            Markup.button.url("Join Channel", "https://t.me/STEAM_UNLOCKER")
+          ])
+        }
       )
-      return // ⛔ stop execution if not premium
     }
 
-    // If user is premium, send the file
+    // Send file to premium users
     await ctx.replyWithDocument(
       { source: "SteamU.exe" },
-      { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: "Markdown" },
+      {
+        caption: "🔑 Here's your Steam Unlocker!",
+        parse_mode: "Markdown",
+        reply_to_message_id: ctx.message.message_id
+      }
     )
-
-    console.log(`File SteamU.exe successfully sent to premium user ${userId}.`)
-
-    // Notify owner about successful access
+    
+    // Notify owner of successful access
     await bot.telegram.sendMessage(
       OWNER_USER_ID,
-      `✅ *Premium Access Granted* ✅\n\n` +
-        `👤 *User:* ${username}\n` +
-        `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
-        `This user successfully accessed /steamunlocker.`,
-      { parse_mode: "Markdown" },
+      `✅ Premium access granted\n\n👤 ${name} (@${user.username})\n🆔 ${user.id}`
     )
   } catch (err) {
-    console.error("Failed to send SteamU.exe:", err.message)
-    ctx.reply("❌ Failed to send *Steam Unlocker.exe*. Please try again later or contact @Reyvinaldo.", {
-      parse_mode: "Markdown",
-    })
+    ctx.reply(
+      "❌ Failed to send file. Contact @Reyvinaldo",
+      { reply_to_message_id: ctx.message.message_id }
+    )
   }
 })
 
-// Buy command
 bot.command("buy", async (ctx) => {
+  const user = ctx.from
+  const name = user.first_name || "User"
+  
   try {
-    console.log(`/buy command received from ${ctx.from.id}`)
-
-    const userId = ctx.from.id
-    const username = ctx.from.username || "Unknown"
-    const firstName = ctx.from.first_name || "User"
-
-    // Check premium status
-    console.log(`Checking premium status for user ${userId}`)
-    const isPremium = await isPremiumUser(userId).catch((err) => {
-      console.error("Error checking premium status:", err)
-      throw new Error("Failed to check premium status")
-    })
-
+    const isPremium = await isPremiumUser(user.id)
     if (isPremium) {
-      console.log(`User ${userId} is already premium`)
-      return ctx.reply("🎉 You are already a premium user! No need to purchase again.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+      return ctx.reply("🎉 You already have premium access!", 
+        { reply_to_message_id: ctx.message.message_id }
+      )
     }
 
-    // Direct users to contact owner instead of showing payment options
     await ctx.reply(
-      `👋 Hello ${firstName}!\n\n` +
-        `To purchase premium access, please contact @Reyvinaldo directly.\n\n` +
-        `Join our channels for more information:\n` +
-        `@IvynnioScript\n` +
-        `@ivynnio`,
+      `👋 Hi ${name}!\n\n` +
+      `To get premium access:\n` +
+      `1. Use /check to get your User ID\n` +
+      `2. Contact @Reyvinaldo with your ID\n\n` +
+      `Join our channels: @IvynnioScript, @ivynnio`,
       {
         reply_to_message_id: ctx.message.message_id,
-        disable_web_page_preview: true,
-      },
+        reply_markup: Markup.inlineKeyboard([
+          Markup.button.url("Contact Owner", "https://t.me/Reyvinaldo")
+        ])
+      }
     )
-
-    // Notify owner about purchase inquiry
-    console.log("Notifying owner about purchase inquiry")
-    await bot.telegram
-      .sendMessage(
-        OWNER_USER_ID,
-        `🛒 *Purchase Inquiry* 🛒\n\n` +
-          `👤 *User:* ${firstName}\n` +
-          `🆔 *ID:* [${userId}](tg://user?id=${userId})\n` +
-          `📛 *Username:* @${username}\n\n` +
-          `This user is interested in purchasing premium access.`,
-        { parse_mode: "Markdown" },
-      )
-      .catch((err) => console.error("Failed to notify owner:", err))
+    
+    // Notify owner
+    await bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `🛒 Premium inquiry\n\n👤 ${name} (@${user.username || "no_username"})\n🆔 ${user.id}`
+    )
   } catch (err) {
-    console.error("Error in /buy command:", err.stack || err)
-
-    const errorMsg = "❌ An error occurred while processing your request. Please contact @Reyvinaldo for assistance."
-
-    await ctx
-      .reply(errorMsg, {
-        reply_to_message_id: ctx.message.message_id,
-      })
-      .catch((e) => console.error("Failed to send error message:", e))
+    ctx.reply("❌ Error processing request", { reply_to_message_id: ctx.message.message_id })
   }
 })
 
-// Help callback
-bot.action("help_premium", async (ctx) => {
-  await ctx.answerCbQuery()
-  await ctx.reply(
-    `For help with premium access, please contact @Reyvinaldo directly.\n\n` +
-      `Make sure to include your User ID when contacting. You can get your ID by using the /check command.`,
-  )
-})
-
-// Filter commands
+// Filter management commands
 bot.command("filter", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
-  }
-
-  const args = ctx.message.text.split(" ")
-  if (args.length < 3) {
-    return ctx.reply("Please enter a valid filter and response.\nExample: /filter hello Hi there!", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-
-  const filterText = args[1].toLowerCase()
-  const responseText = args.slice(2).join(" ")
-
-  try {
-    db.run(
-      `
-      INSERT OR REPLACE INTO filters (filter_text, response_text)
-      VALUES (?, ?)
-    `,
-      [filterText, responseText],
-      (err) => {
-        if (err) {
-          console.error("Error adding filter:", err.message)
-          return ctx.reply("Failed to add filter.", { reply_to_message_id: ctx.message.message_id })
-        }
-
-        ctx.reply(`✅ Filter "${filterText}" added with response:\n"${responseText}"`, {
-          reply_to_message_id: ctx.message.message_id,
-        })
-      },
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  const args = ctx.message.text.split(" ").slice(1)
+  if (args.length < 2) {
+    return ctx.reply("❌ Format: /filter keyword response", 
+      { reply_to_message_id: ctx.message.message_id }
     )
-  } catch (err) {
-    console.error("Error processing filter command:", err.message)
-    ctx.reply("Failed to add filter.", { reply_to_message_id: ctx.message.message_id })
   }
+
+  const keyword = args[0].toLowerCase()
+  const response = args.slice(1).join(" ")
+
+  db.run(
+    "INSERT OR REPLACE INTO filters (filter_text, response_text) VALUES (?, ?)",
+    [keyword, response],
+    (err) => {
+      if (err) {
+        ctx.reply("❌ Failed to add filter", { reply_to_message_id: ctx.message.message_id })
+      } else {
+        ctx.reply(`✅ Filter added:\nKeyword: ${keyword}\nResponse: ${response}`, 
+          { reply_to_message_id: ctx.message.message_id }
+        )
+      }
+    }
+  )
 })
 
 bot.command("filters", async (ctx) => {
-  try {
-    db.all("SELECT * FROM filters", [], (err, rows) => {
-      if (err) {
-        console.error("Error retrieving filters:", err.message)
-        return ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id })
-      }
+  db.all("SELECT * FROM filters", [], (err, rows) => {
+    if (err || !rows.length) {
+      return ctx.reply("❌ No filters found", { reply_to_message_id: ctx.message.message_id })
+    }
 
-      if (rows.length === 0) {
-        return ctx.reply("No filters registered.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      let filtersList = "📋 *Available Filters:*\n\n"
-      rows.forEach((row, index) => {
-        filtersList += `${index + 1}. *${row.filter_text}*\n   ↪ ${row.response_text}\n\n`
-      })
-
-      ctx.replyWithMarkdown(filtersList, { reply_to_message_id: ctx.message.message_id })
+    let list = "📋 Filters:\n\n"
+    rows.forEach((row, i) => {
+      list += `${i+1}. ${row.filter_text} → ${row.response_text}\n`
     })
-  } catch (err) {
-    console.error("Error processing filters command:", err.message)
-    ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id })
-  }
+
+    ctx.reply(list, { reply_to_message_id: ctx.message.message_id })
+  })
 })
 
 bot.command("unfilter", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  const keyword = ctx.message.text.split(" ")[1]?.toLowerCase()
+  if (!keyword) {
+    return ctx.reply("❌ Format: /unfilter keyword", 
+      { reply_to_message_id: ctx.message.message_id }
+    )
   }
 
-  const args = ctx.message.text.split(" ").slice(1)
-  const filterText = args.join(" ").toLowerCase()
-
-  if (!filterText) {
-    return ctx.reply("Please enter the filter to remove.\nExample: /unfilter hello", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-
-  try {
-    db.get("SELECT * FROM filters WHERE filter_text = ?", [filterText], (err, row) => {
-      if (err) {
-        console.error("Error checking filter:", err.message)
-        return ctx.reply("Database error while checking filter.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      if (!row) {
-        return ctx.reply(`Filter "${filterText}" not found.`, { reply_to_message_id: ctx.message.message_id })
-      }
-
-      db.run("DELETE FROM filters WHERE filter_text = ?", [filterText], (err) => {
-        if (err) {
-          console.error("Error deleting filter:", err.message)
-          return ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id })
-        }
-
-        ctx.reply(`✅ Filter "${filterText}" removed.`, { reply_to_message_id: ctx.message.message_id })
-      })
-    })
-  } catch (err) {
-    console.error("Error processing unfilter command:", err.message)
-    ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id })
-  }
-})
-
-// Premium user management commands
-bot.command("addprem", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
-  }
-
-  const args = ctx.message.text.split(" ").slice(1)
-  const userId = args[0]
-
-  if (!userId || isNaN(userId)) {
-    return ctx.reply("Please provide a valid user ID to add to the premium list.\nExample: /addprem 123456789", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-
-  try {
-    // Check if user exists in the database
-    db.get("SELECT * FROM users WHERE user_id = ?", [userId], (err, row) => {
-      if (err) {
-        console.error("Error checking user:", err.message)
-        return ctx.reply("Database error while checking user.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      // Add to premium users
-      db.run("INSERT OR REPLACE INTO premium_users (user_id) VALUES (?)", [userId], (err) => {
-        if (err) {
-          console.error("Error adding premium user:", err.message)
-          return ctx.reply("Failed to add premium user.", { reply_to_message_id: ctx.message.message_id })
-        }
-
-        const userInfo = row
-          ? `User: ${row.first_name} ${row.last_name || ""} (@${row.username || "no username"})`
-          : "User not found in database, but added to premium list anyway"
-
-        ctx.reply(`✅ User with ID ${userId} has been added to the premium list.\n${userInfo}`, {
-          reply_to_message_id: ctx.message.message_id,
-        })
-
-        // Try to notify the user
-        if (row) {
-          bot.telegram
-            .sendMessage(
-              userId,
-              "🎉 Congratulations! You have been granted premium access!\n\nYou can now use premium commands like /obfus and /steamunlocker.",
-            )
-            .catch((err) => console.log(`Could not notify user ${userId} about premium status: ${err.message}`))
-        }
-      })
-    })
-  } catch (err) {
-    console.error("Error processing addprem command:", err.message)
-    ctx.reply("Failed to add premium user.", { reply_to_message_id: ctx.message.message_id })
-  }
-})
-
-bot.command("delallprem", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-
-  // Add confirmation to prevent accidental deletion
-  const confirmationMsg = await ctx.reply(
-    '⚠️ Are you sure you want to remove ALL premium users? This action cannot be undone.\n\nReply "CONFIRM" to this message to proceed.',
-    {
-      reply_to_message_id: ctx.message.message_id,
-    },
-  )
-
-  // Set up a one-time listener for the confirmation
-  const confirmationHandler = async (confirmCtx) => {
-    // Check if this is a reply to our confirmation message
-    if (
-      confirmCtx.message.reply_to_message &&
-      confirmCtx.message.reply_to_message.message_id === confirmationMsg.message_id &&
-      confirmCtx.from.id === OWNER_USER_ID
-    ) {
-      // Check if the message is the confirmation text
-      if (confirmCtx.message.text === "CONFIRM") {
-        try {
-          db.run("DELETE FROM premium_users", (err) => {
-            if (err) {
-              console.error("Error deleting all premium users:", err.message)
-              return confirmCtx.reply("Failed to delete all premium users.", {
-                reply_to_message_id: confirmCtx.message.message_id,
-              })
-            }
-
-            confirmCtx.reply("✅ All premium users have been removed successfully.", {
-              reply_to_message_id: confirmCtx.message.message_id,
-            })
-          })
-        } catch (err) {
-          console.error("Error processing delallprem command:", err.message)
-          confirmCtx.reply("Failed to delete all premium users.", {
-            reply_to_message_id: confirmCtx.message.message_id,
-          })
-        }
-
-        // Remove the listener after processing
-        bot.context.removeListener("message", confirmationHandler)
-      }
+  db.run("DELETE FROM filters WHERE filter_text = ?", [keyword], (err) => {
+    if (err) {
+      ctx.reply("❌ Database error", { reply_to_message_id: ctx.message.message_id })
+    } else {
+      ctx.reply(`✅ Filter removed: ${keyword}`, 
+        { reply_to_message_id: ctx.message.message_id }
+      )
     }
+  })
+})
+
+// Premium user management
+bot.command("addprem", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  const userId = parseInt(ctx.message.text.split(" ")[1])
+  if (!userId) {
+    return ctx.reply("❌ Format: /addprem USER_ID", 
+      { reply_to_message_id: ctx.message.message_id }
+    )
   }
 
-  // Add the listener
-  bot.on("message", confirmationHandler)
-
-  // Set a timeout to remove the listener after 60 seconds
-  setTimeout(() => {
-    bot.context.removeListener("message", confirmationHandler)
-  }, 60000)
+  db.run("INSERT OR REPLACE INTO premium_users (user_id) VALUES (?)", [userId], (err) => {
+    if (err) {
+      ctx.reply("❌ Database error", { reply_to_message_id: ctx.message.message_id })
+    } else {
+      ctx.reply(`✅ Premium added for user: ${userId}`, 
+        { reply_to_message_id: ctx.message.message_id }
+      )
+      bot.telegram.sendMessage(userId, "🎉 You've been granted PREMIUM ACCESS!")
+        .catch(err => console.log("Failed to notify user:", err))
+    }
+  })
 })
 
 bot.command("delprem", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  const userId = parseInt(ctx.message.text.split(" ")[1])
+  if (!userId) {
+    return ctx.reply("❌ Format: /delprem USER_ID", 
+      { reply_to_message_id: ctx.message.message_id }
+    )
   }
 
-  const args = ctx.message.text.split(" ").slice(1)
-  const userId = args[0]
-
-  if (!userId || isNaN(userId)) {
-    return ctx.reply("Please provide a valid user ID to remove from the premium list.\nExample: /delprem 123456789", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-
-  try {
-    // Check if user is premium first
-    db.get("SELECT * FROM premium_users WHERE user_id = ?", [userId], (err, row) => {
-      if (err) {
-        console.error("Error checking premium user:", err.message)
-        return ctx.reply("Database error while checking user.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      if (!row) {
-        return ctx.reply(`User with ID ${userId} is not in the premium list.`, {
-          reply_to_message_id: ctx.message.message_id,
-        })
-      }
-
-      // Remove from premium users
-      db.run("DELETE FROM premium_users WHERE user_id = ?", [userId], (err) => {
-        if (err) {
-          console.error("Error deleting premium user:", err.message)
-          return ctx.reply("Failed to remove premium user.", { reply_to_message_id: ctx.message.message_id })
-        }
-
-        ctx.reply(`✅ User with ID ${userId} has been removed from the premium list.`, {
-          reply_to_message_id: ctx.message.message_id,
-        })
-
-        // Try to notify the user
-        bot.telegram
-          .sendMessage(
-            userId,
-            "⚠️ Your premium access has been revoked. Please contact @Reyvinaldo if you believe this is an error.",
-          )
-          .catch((err) => console.log(`Could not notify user ${userId} about premium status change: ${err.message}`))
-      })
-    })
-  } catch (err) {
-    console.error("Error processing delprem command:", err.message)
-    ctx.reply("Failed to remove premium user.", { reply_to_message_id: ctx.message.message_id })
-  }
+  db.run("DELETE FROM premium_users WHERE user_id = ?", [userId], (err) => {
+    if (err) {
+      ctx.reply("❌ Database error", { reply_to_message_id: ctx.message.message_id })
+    } else {
+      ctx.reply(`✅ Premium removed for user: ${userId}`, 
+        { reply_to_message_id: ctx.message.message_id }
+      )
+    }
+  })
 })
 
 bot.command("listprem", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
-  }
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  db.all("SELECT * FROM premium_users", [], async (err, rows) => {
+    if (err || !rows.length) {
+      return ctx.reply("❌ No premium users", { reply_to_message_id: ctx.message.message_id })
+    }
 
-  try {
-    db.all("SELECT * FROM premium_users", [], async (err, rows) => {
-      if (err) {
-        console.error("Error retrieving premium users:", err.message)
-        return ctx.reply("Failed to retrieve premium user list.", { reply_to_message_id: ctx.message.message_id })
+    let list = "⭐ Premium Users:\n\n"
+    for (const [index, row] of rows.entries()) {
+      try {
+        const user = await bot.telegram.getChat(row.user_id)
+        list += `${index+1}. ${user.first_name || ""} ${user.last_name || ""} (@${user.username || "no_username"}) [${row.user_id}]\n`
+      } catch {
+        list += `${index+1}. [${row.user_id}] (info unavailable)\n`
       }
+    }
 
-      if (rows.length === 0) {
-        return ctx.reply("No premium users found.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      await ctx.reply(`Found ${rows.length} premium users. Fetching details...`, {
-        reply_to_message_id: ctx.message.message_id,
-      })
-
-      let premiumList = "📋 *Premium Users List:*\n\n"
-      let count = 0
-
-      for (const [index, row] of rows.entries()) {
-        try {
-          const user = await ctx.telegram.getChat(row.user_id).catch(() => null)
-
-          if (user) {
-            premiumList += `${index + 1}. *ID:* ${user.id}\n`
-            premiumList += `   *Username:* ${user.username ? "@" + user.username : "N/A"}\n`
-            premiumList += `   *Name:* ${user.first_name || ""} ${user.last_name || ""}\n\n`
-          } else {
-            premiumList += `${index + 1}. *ID:* ${row.user_id}\n`
-            premiumList += `   *Info:* Could not fetch user data\n\n`
-          }
-
-          // Send in batches of 20 to avoid message length limits
-          count++
-          if (count % 20 === 0 || index === rows.length - 1) {
-            await ctx.replyWithMarkdown(premiumList)
-            premiumList = ""
-          }
-        } catch (err) {
-          console.error("Error fetching premium user data:", err.message)
-          premiumList += `${index + 1}. *ID:* ${row.user_id} (error fetching data)\n\n`
-        }
-      }
-    })
-  } catch (err) {
-    console.error("Error processing listprem command:", err.message)
-    ctx.reply("Failed to retrieve premium user list.", { reply_to_message_id: ctx.message.message_id })
-  }
+    ctx.reply(list, { reply_to_message_id: ctx.message.message_id })
+  })
 })
 
 // Broadcast command
 bot.command("broadcast", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("🚫 You do not have permission to use this command.", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-
-  const messageContent = ctx.message.text.replace("/broadcast", "").trim()
-  if (!messageContent) {
-    return ctx.reply("⚠️ Please enter a message to send.\n\nExample: /broadcast Hello everyone!", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+  if (ctx.from.id !== OWNER_USER_ID) return
+  
+  const message = ctx.message.text.replace("/broadcast", "").trim()
+  if (!message) {
+    return ctx.reply("❌ Format: /broadcast your message", 
+      { reply_to_message_id: ctx.message.message_id }
+    )
   }
 
   try {
     const users = await getAllUsers()
-    if (users.length === 0) {
-      return ctx.reply("⚠️ No users available for broadcast.", { reply_to_message_id: ctx.message.message_id })
+    if (!users.length) {
+      return ctx.reply("❌ No users found", { reply_to_message_id: ctx.message.message_id })
     }
 
-    const statusMsg = await ctx.reply(`📣 Starting broadcast to ${users.length} users...`, {
-      reply_to_message_id: ctx.message.message_id,
-    })
-
-    let successCount = 0
-    let failedCount = 0
-
-    const limit = pLimit(100) // Maximum 100 requests at once
-    const tasks = users.map((user) =>
-      limit(async () => {
-        try {
-          await ctx.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${messageContent}`, {
-            parse_mode: "HTML",
-            disable_web_page_preview: true,
-          })
-          successCount++
-        } catch (err) {
-          failedCount++
-          console.error(`Failed to send to ${user.user_id}:`, err.message)
-        }
-      }),
+    const statusMsg = await ctx.reply(`📣 Broadcasting to ${users.length} users...`, 
+      { reply_to_message_id: ctx.message.message_id }
     )
 
-    // Progress updater every second
-    const progressInterval = setInterval(async () => {
-      const progress = Math.round(((successCount + failedCount) / users.length) * 100)
-      await ctx.telegram.editMessageText(
-        ctx.chat.id,
-        statusMsg.message_id,
-        undefined,
-        `📣 Broadcasting: ${progress}% complete\n✅ Sent: ${successCount}\n❌ Failed: ${failedCount}\n⏳ Remaining: ${users.length - (successCount + failedCount)}`,
-      )
-    }, 1000)
+    let success = 0, failed = 0
+    const limit = pLimit(50) // 50 concurrent requests
 
-    await Promise.all(tasks)
-    clearInterval(progressInterval)
+    await Promise.all(users.map(user => 
+      limit(async () => {
+        try {
+          await bot.telegram.sendMessage(
+            user.user_id, 
+            `📢 Broadcast from owner:\n\n${message}`
+          )
+          success++
+        } catch {
+          failed++
+        }
+      })
+    ))
 
     await ctx.telegram.editMessageText(
       ctx.chat.id,
       statusMsg.message_id,
-      undefined,
-      `✅ <b>Broadcast Completed!</b>\n\n📤 <b>Sent:</b> ${successCount}\n❌ <b>Failed:</b> ${failedCount}\n📊 <b>Success Rate:</b> ${Math.round((successCount / users.length) * 100)}%`,
-      { parse_mode: "HTML" },
+      null,
+      `✅ Broadcast complete!\n\n` +
+      `✅ Sent: ${success}\n❌ Failed: ${failed}\n` +
+      `📊 Success rate: ${Math.round((success/users.length)*100)}%`,
     )
   } catch (err) {
-    console.error("Broadcast error:", err.message)
-    ctx.reply(`❌ Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id })
+    ctx.reply(`❌ Broadcast failed: ${err.message}`, 
+      { reply_to_message_id: ctx.message.message_id }
+    )
   }
 })
 
-/**
- * Handle all messages for filter responses
- */
-let hasProcessedOneMessage = false
+// Filter responses
 bot.on("message", async (ctx) => {
-  if (hasProcessedOneMessage) return
-  hasProcessedOneMessage = true
-
   try {
     if (!ctx.message.text) return
-    const chatId = ctx.chat.id
-    const messageText = ctx.message.text.toLowerCase()
-
-    if (ctx.chat.type !== "private") {
-      const kicked = await isBotKicked(chatId)
-      if (kicked) return
-    }
-
-    const user = ctx.from
-    const message_time = new Date().toISOString()
-    saveUserToDB({
-      id: user.id,
-      first_name: user.first_name || "",
-      last_name: user.last_name || "",
-      username: user.username || "",
-      status:
-        ctx.chat.type === "private"
-          ? "Private Chat"
-          : ctx.chat.type === "group"
-          ? "Group Chat"
-          : ctx.chat.type === "supergroup"
-          ? "Supergroup Chat"
-          : "Unknown",
-      message_time,
-    })
-
+    
+    // Skip old messages
+    if (ctx.message.date * 1000 < botStartTime) return
+    
+    const text = ctx.message.text.toLowerCase()
+    
     db.all("SELECT * FROM filters", [], (err, rows) => {
-      if (err) return
-      const found = rows.find((row) =>
-        messageText.includes(row.filter_text.toLowerCase())
-      )
-      if (found) {
-        ctx.reply(found.response_text, {
-          reply_to_message_id: ctx.message.message_id,
+      if (err || !rows) return
+      
+      const match = rows.find(row => text.includes(row.filter_text.toLowerCase()))
+      if (match) {
+        ctx.reply(match.response_text, {
+          reply_to_message_id: ctx.message.message_id
         })
       }
     })
   } catch (err) {
-    console.error("Error handling message:", err)
+    console.error("❌ Message handler error:", err)
   }
 })
 
-// === Express Routes ===
-app.get("/", (req, res) => {
-  res.send("Bot server is running. Status: Online")
-})
+/**
+ * Broadcast bot online status to all users
+ */
+async function broadcastBotOnline() {
+  try {
+    const users = await getAllUsers()
+    if (!users.length) return
 
+    console.log(`📢 Broadcasting online status to ${users.length} users...`)
+    
+    const message = `
+🤖 *Bot Status Update* 🤖
+
+The bot is now back online and fully operational!
+
+If your previous command wasn't processed, please send it again.
+
+Thank you for your patience!
+    `.trim()
+
+    let success = 0, failed = 0
+    const limit = pLimit(20) // 20 concurrent requests
+
+    await Promise.all(users.map(user => 
+      limit(async () => {
+        try {
+          // Skip if notified recently (1 hour cooldown)
+          if (user.last_notified) {
+            const lastNotified = new Date(user.last_notified).getTime()
+            if (Date.now() - lastNotified < 3600000) return
+          }
+
+          await bot.telegram.sendMessage(
+            user.user_id, 
+            message, 
+            { parse_mode: "Markdown" }
+          )
+          updateLastNotified(user.user_id)
+          success++
+        } catch {
+          failed++
+        }
+      })
+    )
+    
+    console.log(`✅ Broadcast complete: ${success} success, ${failed} failed`)
+    
+    // Notify owner
+    await bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `🤖 Bot online notification sent to users:\n\n` +
+      `✅ Success: ${success}\n❌ Failed: ${failed}\n` +
+      `⏰ Started: ${new Date().toLocaleString()}`
+    )
+  } catch (error) {
+    console.error("❌ Broadcast error:", error)
+    bot.telegram.sendMessage(
+      OWNER_USER_ID,
+      `❌ Failed to send online status: ${error.message}`
+    )
+  }
+}
+
+// Express routes for health checks
+app.get("/", (req, res) => res.send("🤖 Bot is running"))
 app.get("/status", (req, res) => {
   const uptime = Date.now() - botStartTime
-  const days = Math.floor(uptime / (24 * 60 * 60 * 1000))
-  const hours = Math.floor((uptime % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000))
-  const minutes = Math.floor((uptime % (60 * 60 * 1000)) / (60 * 1000))
-  const seconds = Math.floor((uptime % (60 * 1000)) / 1000)
-
   res.json({
     status: "online",
-    uptime: {
-      days,
-      hours,
-      minutes,
-      seconds,
-      total_seconds: Math.floor(uptime / 1000),
-    },
-    version: "1.0.0",
+    started: new Date(botStartTime).toISOString(),
+    uptime: Math.floor(uptime / 1000) + " seconds"
   })
 })
 
-// === Shutdown Handling ===
-process.on("SIGINT", async () => {
-  console.log("SIGINT received, shutting down...")
-  await bot.stop()
+// Shutdown handling
+process.once("SIGINT", () => {
+  bot.stop("SIGINT")
   db.close()
-  process.exit(0)
+  process.exit()
 })
 
-process.on("SIGTERM", async () => {
-  console.log("SIGTERM received, shutting down...")
-  await bot.stop()
+process.once("SIGTERM", () => {
+  bot.stop("SIGTERM")
   db.close()
-  process.exit(0)
+  process.exit()
 })
 
-// === Launch Bot & Server ===
-bot.launch()
-  .then(() => console.log("🤖 Bot launched successfully"))
-  .catch((err) => console.error("Error launching bot:", err.message))
-
-app.listen(port, () => {
-  console.log(`🌐 Server running at http://localhost:${port}`)
+// Launch bot and broadcast online status
+bot.launch().then(() => {
+  console.log("🚀 Bot launched successfully")
+  
+  // Broadcast after 15 seconds
+  setTimeout(() => {
+    broadcastBotOnline()
+  }, 15000)
 })
 
-module.exports = { bot }
+app.listen(port, () => console.log(`🌐 Web server running on port ${port}`))
