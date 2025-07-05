@@ -1444,11 +1444,10 @@ bot.command("broadcast", async (ctx) => {
  */
 let hasProcessedOneMessage = false
 bot.on("message", async (ctx) => {
-  if (hasProcessedOneMessage) return
-  hasProcessedOneMessage = true
-
   try {
+    if (hasProcessedOneMessage) return
     if (!ctx.message.text) return
+
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
 
@@ -1477,10 +1476,13 @@ bot.on("message", async (ctx) => {
 
     db.all("SELECT * FROM filters", [], (err, rows) => {
       if (err) return
+
       const found = rows.find((row) =>
         messageText.includes(row.filter_text.toLowerCase())
       )
+
       if (found) {
+        hasProcessedOneMessage = true  // pindah ke sini ✅
         ctx.reply(found.response_text, {
           reply_to_message_id: ctx.message.message_id,
         })
