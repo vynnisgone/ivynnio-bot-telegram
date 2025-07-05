@@ -1487,8 +1487,9 @@ bot.on("message", async (ctx) => {
 
   if (found) {
     ctx.reply(found.response_text, { reply_to_message_id: ctx.message.message_id })
+      }
+    })
   }
-})
 }) 
 /**
  * Express server routes
