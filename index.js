@@ -1443,7 +1443,7 @@ bot.command("broadcast", async (ctx) => {
  * Handle all messages for filter responses
  */
 let hasProcessedOneMessage = false
-const botStartTime = Math.floor(Date.now() / 1000)  // waktu saat bot start (dalam detik)
+const botStartTimez = Math.floor(Date.now() / 1000)  // waktu saat bot start (dalam detik)
 
 bot.on("message", async (ctx) => {
   try {
@@ -1451,7 +1451,7 @@ bot.on("message", async (ctx) => {
     if (!ctx.message.text) return
 
     // Abaikan pesan yang dikirim sebelum bot aktif
-    if (ctx.message.date < botStartTime) return
+    if (ctx.message.date < botStartTimez) return
 
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
