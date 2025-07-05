@@ -1251,14 +1251,7 @@ bot.command("delallprem", async (ctx) => {
     }
   }
 
-  // Add the listener
-  bot.on("message", confirmationHandler)
 
-  // Set a timeout to remove the listener after 60 seconds
-  setTimeout(() => {
-    bot.context.removeListener("message", confirmationHandler)
-  }, 60000)
-})
 
 bot.command("delprem", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
@@ -1442,7 +1435,10 @@ bot.command("broadcast", async (ctx) => {
 /**
  * Handle all messages for filter responses
  */
+let hasProcessedOneMessage = false
 bot.on("message", async (ctx) => {
+ if (hasProcessedOneMessage) return // abaikan setelah 1x
+  hasProcessedOneMessage = true
   try {
     // Skip processing if not text message
     if (!ctx.message.text) return
@@ -1479,21 +1475,18 @@ bot.on("message", async (ctx) => {
     })
 
     // Check for filters
-    db.all("SELECT * FROM filters", [], (err, rows) => {
-      if (err) {
-        console.error("Error retrieving filters:", err.message)
-        return
-      }
+   db.all("SELECT * FROM filters", [], (err, rows) => {
+  if (err) {
+    console.error("Error retrieving filters:", err.message)
+    return
+  }
 
-      for (const row of rows) {
-        if (messageText.includes(row.filter_text.toLowerCase())) {
-          ctx.reply(row.response_text, { reply_to_message_id: ctx.message.message_id })
-          break
-        }
-      }
-    })
-  } catch (error) {
-    console.error("Error processing message:", error)
+  const found = rows.find((row) =>
+    messageText.includes(row.filter_text.toLowerCase())
+  )
+
+  if (found) {
+    ctx.reply(found.response_text, { reply_to_message_id: ctx.message.message_id })
   }
 })
 
