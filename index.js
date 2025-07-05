@@ -1443,10 +1443,15 @@ bot.command("broadcast", async (ctx) => {
  * Handle all messages for filter responses
  */
 let hasProcessedOneMessage = false
+const botStartTime = Math.floor(Date.now() / 1000)  // waktu saat bot start (dalam detik)
+
 bot.on("message", async (ctx) => {
   try {
     if (hasProcessedOneMessage) return
     if (!ctx.message.text) return
+
+    // Abaikan pesan yang dikirim sebelum bot aktif
+    if (ctx.message.date < botStartTime) return
 
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
@@ -1482,7 +1487,7 @@ bot.on("message", async (ctx) => {
       )
 
       if (found) {
-        hasProcessedOneMessage = true  // pindah ke sini ✅
+        hasProcessedOneMessage = true
         ctx.reply(found.response_text, {
           reply_to_message_id: ctx.message.message_id,
         })
