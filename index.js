@@ -55,7 +55,6 @@ const GITHUB_BRANCH = process.env.GITHUB_BRANCH;
 const botStartTime = Date.now();
 console.log(`🚀 Bot launched at ${new Date(botStartTime).toLocaleString()}`);
 
-// Database setup
 let db;
 try {
   db = new sqlite3.Database(DATABASE_FILE);
@@ -64,6 +63,20 @@ try {
   console.error("❌ Database error:", error);
   process.exit(1);
 }
+
+// Ensure 'last_notified' column exists
+db.all("PRAGMA table_info(users)", (err, columns) => {
+  if (err) return console.error("❌ PRAGMA error:", err.message);
+  const hasLastNotified = columns.some(col => col.name === "last_notified");
+  if (!hasLastNotified) {
+    db.run(`ALTER TABLE users ADD COLUMN last_notified TEXT`, (err) => {
+      if (err) console.error("❌ Failed to add last_notified column:", err.message);
+      else console.log("🛠️ Column 'last_notified' added");
+    });
+  }
+});
+
+
 
 // Create tables
 const createTables = () => {
