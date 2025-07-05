@@ -1251,7 +1251,14 @@ bot.command("delallprem", async (ctx) => {
     }
   }
 
+  // Add the listener
+  bot.on("message", confirmationHandler)
 
+  // Set a timeout to remove the listener after 60 seconds
+  setTimeout(() => {
+    bot.context.removeListener("message", confirmationHandler)
+  }, 60000)
+})
 
 bot.command("delprem", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
@@ -1437,25 +1444,19 @@ bot.command("broadcast", async (ctx) => {
  */
 let hasProcessedOneMessage = false
 bot.on("message", async (ctx) => {
- if (hasProcessedOneMessage) return // abaikan setelah 1x
+  if (hasProcessedOneMessage) return
   hasProcessedOneMessage = true
-  try {
-    // Skip processing if not text message
-    if (!ctx.message.text) return
 
+  try {
+    if (!ctx.message.text) return
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
 
-    // Check if bot is kicked from group
     if (ctx.chat.type !== "private") {
       const kicked = await isBotKicked(chatId)
-      if (kicked) {
-        console.log(`Bot was kicked from group ${chatId}. Ignoring message.`)
-        return
-      }
+      if (kicked) return
     }
 
-    // Save user to DB
     const user = ctx.from
     const message_time = new Date().toISOString()
     saveUserToDB({
@@ -1467,33 +1468,30 @@ bot.on("message", async (ctx) => {
         ctx.chat.type === "private"
           ? "Private Chat"
           : ctx.chat.type === "group"
-            ? "Group Chat"
-            : ctx.chat.type === "supergroup"
-              ? "Supergroup Chat"
-              : "Unknown",
+          ? "Group Chat"
+          : ctx.chat.type === "supergroup"
+          ? "Supergroup Chat"
+          : "Unknown",
       message_time,
     })
 
-    // Check for filters
-   db.all("SELECT * FROM filters", [], (err, rows) => {
-  if (err) {
-    console.error("Error retrieving filters:", err.message)
-    return
-  }
-
-  const found = rows.find((row) =>
-    messageText.includes(row.filter_text.toLowerCase())
-  )
-
-  if (found) {
-    ctx.reply(found.response_text, { reply_to_message_id: ctx.message.message_id })
+    db.all("SELECT * FROM filters", [], (err, rows) => {
+      if (err) return
+      const found = rows.find((row) =>
+        messageText.includes(row.filter_text.toLowerCase())
+      )
+      if (found) {
+        ctx.reply(found.response_text, {
+          reply_to_message_id: ctx.message.message_id,
+        })
       }
     })
+  } catch (err) {
+    console.error("Error handling message:", err)
   }
-}) 
-/**
- * Express server routes
- */
+})
+
+// === Express Routes ===
 app.get("/", (req, res) => {
   res.send("Bot server is running. Status: Online")
 })
@@ -1518,34 +1516,28 @@ app.get("/status", (req, res) => {
   })
 })
 
-/**
- * Graceful shutdown
- */
+// === Shutdown Handling ===
 process.on("SIGINT", async () => {
-  console.log("Received SIGINT. Closing bot and database...")
+  console.log("SIGINT received, shutting down...")
   await bot.stop()
   db.close()
   process.exit(0)
 })
 
 process.on("SIGTERM", async () => {
-  console.log("Received SIGTERM. Closing bot and database...")
+  console.log("SIGTERM received, shutting down...")
   await bot.stop()
   db.close()
   process.exit(0)
 })
 
-/**
- * Start bot and server
- */
-bot
-  .launch()
-  .then(() => console.log("Bot started successfully!"))
+// === Launch Bot & Server ===
+bot.launch()
+  .then(() => console.log("🤖 Bot launched successfully"))
   .catch((err) => console.error("Error launching bot:", err.message))
 
 app.listen(port, () => {
-  console.log(`Server running at http://localhost:${port}`)
+  console.log(`🌐 Server running at http://localhost:${port}`)
 })
 
-// Export bot for testing purposes
 module.exports = { bot }
