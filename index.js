@@ -22,6 +22,31 @@ const port = process.env.PORT || 3000
 const BOT_TOKEN = process.env.BOT_TOKEN
 const bot = new Telegraf(BOT_TOKEN)
 
+// ========== ADDED: Command Cooldown System ==========
+const commandCooldown = new Map();
+const COOLDOWN_TIME = 2000; // 2 seconds cooldown
+
+// Middleware to prevent command repetition
+bot.use(async (ctx, next) => {
+  if (ctx.message && ctx.message.text && ctx.message.text.startsWith('/')) {
+    const userId = ctx.from.id;
+    const command = ctx.message.text.split(' ')[0];
+    const key = `${userId}_${command}`;
+    
+    const now = Date.now();
+    const lastUsed = commandCooldown.get(key) || 0;
+    
+    if (now - lastUsed < COOLDOWN_TIME) {
+      console.log(`Command ${command} from ${userId} ignored due to cooldown`);
+      return; // Stop processing this command
+    }
+    
+    commandCooldown.set(key, now);
+  }
+  await next();
+});
+// ========== END OF ADDED CODE ==========
+
 // Constants
 const OWNER_USER_ID = 5756073668
 const DATABASE_FILE = "user_data.db"
@@ -1443,16 +1468,12 @@ bot.command("broadcast", async (ctx) => {
  * Handle all messages for filter responses
  */
 let hasProcessedOneMessage = false
-const botStartTimez = Math.floor(Date.now() / 1000)  // waktu saat bot start (dalam detik)
-
 bot.on("message", async (ctx) => {
+  if (hasProcessedOneMessage) return
+  hasProcessedOneMessage = true
+
   try {
-    if (hasProcessedOneMessage) return
     if (!ctx.message.text) return
-
-    // Abaikan pesan yang dikirim sebelum bot aktif
-    if (ctx.message.date < botStartTimez) return
-
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
 
@@ -1481,13 +1502,10 @@ bot.on("message", async (ctx) => {
 
     db.all("SELECT * FROM filters", [], (err, rows) => {
       if (err) return
-
       const found = rows.find((row) =>
         messageText.includes(row.filter_text.toLowerCase())
       )
-
       if (found) {
-        hasProcessedOneMessage = true
         ctx.reply(found.response_text, {
           reply_to_message_id: ctx.message.message_id,
         })
