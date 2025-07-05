@@ -98,9 +98,11 @@ createTables();
 const saveUserToDB = (user) => {
   const { id, first_name, last_name, username, status, message_time } = user;
   db.run(
-    `INSERT OR REPLACE INTO users VALUES (?, ?, ?, ?, ?, ?, NULL)`,
-    [id, first_name, last_name, username, status, message_time]
-  );
+  `INSERT OR REPLACE INTO users 
+   (user_id, first_name, last_name, username, status_role, message_time, last_notified) 
+   VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  [id, first_name, last_name, username, status, message_time, null]
+);
 };
 
 const updateLastNotified = (userId) => {
