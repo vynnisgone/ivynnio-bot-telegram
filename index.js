@@ -1444,6 +1444,7 @@ bot.command("bc", async (ctx) => {
 })
 
 
+const pLimit = require("p-limit") // Pastikan ini ada
 const broadcastMessages = [
   `📢 <b>AUTO BROADCAST BY @Reyvinaldo</b>
 
@@ -1502,6 +1503,8 @@ Unlock everything with <b>Steam Unlocker</b>:
 
 DM <b>@Reyvinaldo</b> now. Pay once, enjoy forever! 🚀`
 ]
+
+// Flag dan interval global
 let autoBroadcastRunning = false
 let autoBroadcastInterval = null
 
@@ -1551,7 +1554,7 @@ async function autoBroadcast() {
   }
 }
 
-// /autobc command
+// /autobc untuk mulai auto broadcast
 bot.command("autobc", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.")
@@ -1571,7 +1574,7 @@ bot.command("autobc", async (ctx) => {
   autoBroadcastRunning = true
 })
 
-// /stopautobc command
+// /stopautobc untuk menghentikan auto broadcast
 bot.command("stopautobc", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.")
@@ -1584,6 +1587,20 @@ bot.command("stopautobc", async (ctx) => {
   clearInterval(autoBroadcastInterval)
   autoBroadcastRunning = false
   await ctx.reply("🛑 Auto Broadcast has been stopped.")
+})
+
+// /bcstatus untuk cek status
+bot.command("bcstatus", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("🚫 You do not have permission to use this command.")
+  }
+
+  return ctx.reply(
+    autoBroadcastRunning
+      ? "🟢 Auto Broadcast is currently <b>running</b> every 1 hour."
+      : "🔴 Auto Broadcast is <b>not active</b>.",
+    { parse_mode: "HTML" }
+  )
 })
 
 // Fungsi utama auto broadcast
