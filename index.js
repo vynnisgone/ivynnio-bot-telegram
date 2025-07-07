@@ -601,7 +601,7 @@ bot.command("premiumcommands", (ctx) => {
 bot.command("ownercommands", (ctx) => {
   const commandList = `
 👑 *Owner Commands:*
-- /broadcast - Send a message to all users
+- /bc - Send a message to all users
 - /send - Get database file
 - /update - Update database on GitHub
 - /filter - Add a filter
@@ -632,7 +632,7 @@ bot.command("allcommands", (ctx) => {
 - /steamunlocker - Access Steam Unlocker tool
 
 👑 *Owner Commands:*
-- /broadcast - Send a message to all users
+- /bc - Send a message to all users
 - /send - Get database file
 - /update - Update database on GitHub
 - /filter - Add a filter
@@ -900,36 +900,38 @@ bot.command("steamunlocker", async (ctx) => {
     )
 
     // If user is NOT premium, stop here
-    if (!isPremium) {
-      await ctx.reply(
-        `❌ You are not a premium user!
-To get access to Steam Unlocker, please contact @Reyvinaldo directly.
+if (!isPremium) {
+  await ctx.reply(
+    `❌ <b>Access Denied!</b> You are not a premium user.
+
+Unlock the full power of <b>Steam Unlocker</b> now — just message <b>@Reyvinaldo</b> to get started!
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-💎  VIP Access — $40
+💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Included Features:
-✅  Library Adder  
-✅  Integrated Online Fix  
-✅  All DLCs  
-✅  Achievements Support  
-✅  Free Automatic Software Updates  
-✅  Cloud Saves  
+<b>What's inside?</b>
+✅ Add games to your library instantly  
+✅ Built-in Online Fix (no manual patching!)  
+✅ All DLCs unlocked  
+✅ Achievement support  
+✅ Free automatic updates — forever  
+✅ Cloud Save support  
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-👑  Premium Access — $80
+👑 <b>Premium Access — $50</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Included Features:
-✅  Library Adder  
-✅  Integrated Online Fix  
-✅  All DLCs  
-✅  Achievements Support  
-✅  Free Automatic Software Updates  
-✅  Cloud Saves  
+<b>Everything in VIP, PLUS:</b>
+🎁 Invite <b>1 friend</b> to use Steam Unlocker — FREE  
+🎮 Play online together with your invited friend  
 
-Bonus Features:
-🎁  Invite 2 friends to use SteamUnlock for free  
-🎮  Play online together with your invited friends  
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚀 <b>Super Premium Access — $70</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+<b>Everything in Premium, PLUS:</b>
+🔓 Use Steam Unlocker on <b>up to 3 PCs</b>  
+🎮 Online multiplayer with up to <b>3 friends</b>  
+👑 Best value for gamers who want full freedom  
+🔥 One-time payment — no subscriptions ever!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
         {
           reply_to_message_id: ctx.message.message_id,
@@ -1369,16 +1371,16 @@ bot.command("listprem", async (ctx) => {
 })
 
 // Broadcast command
-bot.command("broadcast", async (ctx) => {
+bot.command("bc", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.", {
       reply_to_message_id: ctx.message.message_id,
     })
   }
 
-  const messageContent = ctx.message.text.replace("/broadcast", "").trim()
+  const messageContent = ctx.message.text.replace("/bc", "").trim()
   if (!messageContent) {
-    return ctx.reply("⚠️ Please enter a message to send.\n\nExample: /broadcast Hello everyone!", {
+    return ctx.reply("⚠️ Please enter a message to send.\n\nExample: /bc Hello everyone!", {
       reply_to_message_id: ctx.message.message_id,
     })
   }
@@ -1439,6 +1441,94 @@ bot.command("broadcast", async (ctx) => {
   }
 })
 
+
+const broadcastMessages = [
+  `📢 <b>AUTO BROADCAST BY @Reyvinaldo</b>
+
+🎮 Wanna unlock any Steam game?
+Hit up <b>@Reyvinaldo</b> now!
+
+💰 <b>Steam Unlocker Pricing:</b>
+• $30 — 1 device (offline only)
+• $50 — 2 devices (multiplayer w/ steam unlocker users)
+• $70 — 3 devices (max multiplayer)
+
+👥 Max 3 people
+🔥 Lifetime access, no monthly fees!`,
+
+  `🎮 <b>Looking to unlock Steam games?</b>
+DM <b>@Reyvinaldo</b> now!
+
+🔓 <b>Steam Unlocker Pricing:</b>
+- $30: 1 PC (offline only)
+- $50: 2 PCs (can multiplayer with other unlocker users)
+- $70: 3 PCs (max multiplayer)
+
+📌 One-time payment — yours forever!`,
+
+  `💬 <b>Quick reminder from @Reyvinaldo!</b>
+
+Need a Steam Unlocker?
+
+• $30 — 1 device (lifetime offline)
+• $50 — 2 devices (multiplayer online)
+• $70 — 3 devices (max multiplayer)
+
+⛔ Max 3 people per session
+🔥 No subscription, just one payment!`,
+]
+
+// Fungsi utama auto broadcast
+async function autoBroadcast() {
+  try {
+    const users = await getAllUsers()
+    if (!users.length) {
+      return console.log("❌ No users to broadcast.")
+    }
+
+    const messageToSend = broadcastMessages[Math.floor(Math.random() * broadcastMessages.length)]
+
+    let successCount = 0
+    let failedCount = 0
+
+    const limit = pLimit(100)
+    const tasks = users.map((user) =>
+      limit(async () => {
+        try {
+          await bot.telegram.sendMessage(user.user_id, messageToSend, {
+            parse_mode: "HTML",
+            disable_web_page_preview: true,
+          })
+          successCount++
+        } catch (err) {
+          failedCount++
+          console.error(`❌ Failed to send to ${user.user_id}: ${err.message}`)
+        }
+      })
+    )
+
+    console.log(`📣 Broadcasting to ${users.length} users...`)
+    const progressInterval = setInterval(() => {
+      const total = successCount + failedCount
+      const percent = Math.round((total / users.length) * 100)
+      console.log(`⏳ Progress: ${percent}% | ✅ Sent: ${successCount} | ❌ Failed: ${failedCount}`)
+    }, 1000)
+
+    await Promise.all(tasks)
+    clearInterval(progressInterval)
+
+    console.log(`✅ Broadcast Done! Sent: ${successCount}, Failed: ${failedCount}`)
+
+  } catch (err) {
+    console.error("❌ Auto Broadcast Error:", err.message)
+  }
+}
+
+// Jalankan tiap 1 jam
+setInterval(() => {
+  console.log("🚀 Starting auto broadcast cycle...")
+  autoBroadcast()
+}, 60 * 60 * 1000) // 1 jam
 /**
  * Handle all messages for filter responses
  */
