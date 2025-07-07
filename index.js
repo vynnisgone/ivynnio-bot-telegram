@@ -902,36 +902,36 @@ bot.command("steamunlocker", async (ctx) => {
     // If user is NOT premium, stop here
 if (!isPremium) {
   await ctx.reply(
-    `❌ <b>Access Denied!</b> You are not a premium user.
+    `❌ **Access Denied!** You are not a premium user\\.
 
-Unlock the full power of <b>Steam Unlocker</b> now — just message <b>@Reyvinaldo</b> to get started!
+Unlock the full power of **Steam Unlocker** now — just message **@Reyvinaldo** to get started\\!
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-💎 <b>VIP Access — $30</b>
+💎 **VIP Access — $30**
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-<b>What's inside?</b>
+**What's inside?**
 ✅ Add games to your library instantly  
-✅ Built-in Online Fix (no manual patching!)  
+✅ Built\\-in Online Fix \\(no manual patching\\!\\)  
 ✅ All DLCs unlocked  
 ✅ Achievement support  
 ✅ Free automatic updates — forever  
 ✅ Cloud Save support  
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-👑 <b>Premium Access — $50</b>
+👑 **Premium Access — $50**
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-<b>Everything in VIP, PLUS:</b>
-🎁 Invite <b>1 friend</b> to use Steam Unlocker — FREE  
+**Everything in VIP, PLUS:**
+🎁 Invite **1 friend** to use Steam Unlocker — **FREE**  
 🎮 Play online together with your invited friend  
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚀 <b>Super Premium Access — $70</b>
+🚀 **Super Premium Access — $70**
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-<b>Everything in Premium, PLUS:</b>
-🔓 Use Steam Unlocker on <b>up to 3 PCs</b>  
-🎮 Online multiplayer with up to <b>3 friends</b>  
+**Everything in Premium, PLUS:**
+🔓 Use Steam Unlocker on *up to 3 PCs*  
+🎮 Online multiplayer with *up to 3 friends*  
 👑 Best value for gamers who want full freedom  
-🔥 One-time payment — no subscriptions ever!
+🔥 One\\-time payment — no subscriptions ever\\!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
         {
           reply_to_message_id: ctx.message.message_id,
