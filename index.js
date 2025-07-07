@@ -1447,38 +1447,63 @@ bot.command("bc", async (ctx) => {
 const broadcastMessages = [
   `📢 <b>AUTO BROADCAST BY @Reyvinaldo</b>
 
-🎮 Wanna unlock any Steam game?
-Hit up <b>@Reyvinaldo</b> now!
+❓ <b>Not a premium user yet?</b>
+You're missing out on the full power of <b>Steam Unlocker</b>!
 
-💰 <b>Steam Unlocker Pricing:</b>
-• $30 — 1 device (offline only)
-• $50 — 2 devices (multiplayer w/ steam unlocker users)
-• $70 — 3 devices (max multiplayer)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💎 <b>VIP Access — $30</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ Library Adder  
+✅ Built-in Online Fix  
+✅ All DLCs  
+✅ Achievements Support  
+✅ Cloud Saves  
+✅ Free Auto Updates  
 
-👥 Max 3 people
-🔥 Lifetime access, no monthly fees!`,
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👑 <b>Premium Access — $50</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎁 Invite 1 friend — FREE  
+🎮 Online multiplayer with invited friend  
 
-  `🎮 <b>Looking to unlock Steam games?</b>
-DM <b>@Reyvinaldo</b> now!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚀 <b>Super Premium — $70</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔓 Use on up to 3 PCs  
+🎮 Online multiplayer with up to 3 friends  
+🔥 One-time payment — no subscriptions ever!
 
-🔓 <b>Steam Unlocker Pricing:</b>
-- $30: 1 PC (offline only)
-- $50: 2 PCs (can multiplayer with other unlocker users)
-- $70: 3 PCs (max multiplayer)
+💬 Chat <b>@Reyvinaldo</b> now to upgrade your access!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
 
-📌 One-time payment — yours forever!`,
+  `🎮 <b>Looking for full Steam Unlocker access?</b>
 
-  `💬 <b>Quick reminder from @Reyvinaldo!</b>
+Skip the limits. Unlock lifetime access today!
 
-Need a Steam Unlocker?
+💎 <b>VIP — $30</b>: Full features for 1 PC (offline)  
+👑 <b>Premium — $50</b>: Includes multiplayer + invite 1 friend  
+🚀 <b>Super Premium — $70</b>: 3 PCs + multiplayer with 3 friends
 
-• $30 — 1 device (lifetime offline)
-• $50 — 2 devices (multiplayer online)
-• $70 — 3 devices (max multiplayer)
+🔥 No monthly fees — yours forever.  
+💬 DM <b>@Reyvinaldo</b> to get started!`,
 
-⛔ Max 3 people per session
-🔥 No subscription, just one payment!`,
+  `💬 <b>Hey gamer, still not upgraded?</b>
+
+Unlock everything with <b>Steam Unlocker</b>:
+✅ Add games instantly  
+✅ All DLCs  
+✅ Multiplayer fix  
+✅ Achievements + Cloud Saves
+
+💰 Plans:
+• <b>$30</b> — 1 PC (offline)  
+• <b>$50</b> — 2 PCs + multiplayer  
+• <b>$70</b> — 3 PCs + max multiplayer
+
+DM <b>@Reyvinaldo</b> now. Pay once, enjoy forever! 🚀`
 ]
+let autoBroadcastRunning = false
+let autoBroadcastInterval = null
 
 // Fungsi utama auto broadcast
 async function autoBroadcast() {
@@ -1509,28 +1534,61 @@ async function autoBroadcast() {
       })
     )
 
-    console.log(`📣 Broadcasting to ${users.length} users...`)
+    console.info(`📣 Broadcasting to ${users.length} users...`)
     const progressInterval = setInterval(() => {
       const total = successCount + failedCount
       const percent = Math.round((total / users.length) * 100)
-      console.log(`⏳ Progress: ${percent}% | ✅ Sent: ${successCount} | ❌ Failed: ${failedCount}`)
+      console.info(`⏳ Progress: ${percent}% | ✅ Sent: ${successCount} | ❌ Failed: ${failedCount}`)
     }, 1000)
 
     await Promise.all(tasks)
     clearInterval(progressInterval)
 
-    console.log(`✅ Broadcast Done! Sent: ${successCount}, Failed: ${failedCount}`)
+    console.info(`✅ Broadcast Done! Sent: ${successCount}, Failed: ${failedCount}`)
 
   } catch (err) {
     console.error("❌ Auto Broadcast Error:", err.message)
   }
 }
 
-// Jalankan tiap 1 jam
-setInterval(() => {
-  console.log("🚀 Starting auto broadcast cycle...")
+// /autobc command
+bot.command("autobc", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("🚫 You do not have permission to use this command.")
+  }
+
+  if (autoBroadcastRunning) {
+    return ctx.reply("⚠️ Auto Broadcast is already running every 1 hour.")
+  }
+
+  await ctx.reply("✅ Auto Broadcast started.\nNow broadcasting every 1 hour.")
   autoBroadcast()
-}, 60 * 60 * 1000) // 1 jam
+  autoBroadcastInterval = setInterval(() => {
+    console.log("🕐 Hourly auto broadcast running...")
+    autoBroadcast()
+  }, 60 * 60 * 1000)
+
+  autoBroadcastRunning = true
+})
+
+// /stopautobc command
+bot.command("stopautobc", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("🚫 You do not have permission to use this command.")
+  }
+
+  if (!autoBroadcastRunning) {
+    return ctx.reply("⚠️ Auto Broadcast is not running.")
+  }
+
+  clearInterval(autoBroadcastInterval)
+  autoBroadcastRunning = false
+  await ctx.reply("🛑 Auto Broadcast has been stopped.")
+})
+
+// Fungsi utama auto broadcast
+
+
 /**
  * Handle all messages for filter responses
  */
