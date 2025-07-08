@@ -420,22 +420,68 @@ bot.telegram
 /**
  * Middleware to track user activity
  */
+// bot.use(async (ctx, next) => {
+//   try {
+//     const user = ctx.from
+//     if (!user) return await next()
+
+//     const chatType = ctx.chat?.type || "unknown"
+//     const status =
+//       chatType === "private"
+//         ? "Private Chat"
+//         : chatType === "group"
+//           ? "Group Chat"
+//           : chatType === "supergroup"
+//             ? "Supergroup Chat"
+//             : "Unknown"
+
+//     const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
+//     saveUserToDB({
+//       id: user.id,
+//       first_name: user.first_name || "N/A",
+//       last_name: user.last_name || "N/A",
+//       username: user.username || "N/A",
+//       status,
+//       message_time,
+//     })
+//   } catch (error) {
+//     console.error("Middleware error:", error)
+//   }
+
+//   await next()
+// })
+
+const processedMessages = new Set(); // Simpan ID pesan yang sudah diproses
+
 bot.use(async (ctx, next) => {
   try {
-    const user = ctx.from
-    if (!user) return await next()
+    if (!ctx.message) return; // Lewatkan jika bukan message (mungkin callback, dsb.)
 
-    const chatType = ctx.chat?.type || "unknown"
+    const messageId = ctx.message.message_id;
+    const chatId = ctx.chat.id;
+    const key = `${chatId}_${messageId}`;
+
+    if (processedMessages.has(key)) {
+      console.log("⛔ Sudah diproses, dilewati:", key);
+      return;
+    }
+
+    processedMessages.add(key); // Tandai pesan sudah diproses
+
+    const user = ctx.from;
+    if (!user) return await next();
+
+    const chatType = ctx.chat?.type || "unknown";
     const status =
       chatType === "private"
         ? "Private Chat"
         : chatType === "group"
-          ? "Group Chat"
-          : chatType === "supergroup"
-            ? "Supergroup Chat"
-            : "Unknown"
+        ? "Group Chat"
+        : chatType === "supergroup"
+        ? "Supergroup Chat"
+        : "Unknown";
 
-    const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
+    const message_time = moment().format("YYYY-MM-DD HH:mm:ss");
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "N/A",
@@ -443,13 +489,13 @@ bot.use(async (ctx, next) => {
       username: user.username || "N/A",
       status,
       message_time,
-    })
+    });
   } catch (error) {
-    console.error("Middleware error:", error)
+    console.error("🛑 Middleware error:", error);
   }
 
-  await next()
-})
+  await next();
+});
 
 /**
  * Bot command handlers
