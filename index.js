@@ -984,7 +984,7 @@ Unlock the full power of <b>Steam Unlocker</b> now — just message <b>@Reyvinal
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 <b>Everything in Premium, PLUS:</b>
 🔓 Use Steam Unlocker on <b>up to 3 PCs</b>  
-🎮 Online multiplayer with <b>up to 3 friends</b>  
+🎮 Online multiplayer with <b>up to 2 friends</b>  
 👑 Best value for gamers who want full freedom  
 🔥 One-time payment — no subscriptions ever!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
@@ -1524,7 +1524,7 @@ You're missing out on the full power of <b>Steam Unlocker</b>!
 🚀 <b>Super Premium — $70</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔓 Use on up to 3 PCs  
-🎮 Online multiplayer with up to 3 friends  
+🎮 Online multiplayer with up to 2 friends  
 🔥 One-time payment — no subscriptions ever!
 
 💬 Chat <b>@Reyvinaldo</b> now to upgrade your access!
