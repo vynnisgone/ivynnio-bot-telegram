@@ -451,25 +451,34 @@ bot.telegram
 //   await next()
 // })
 
-const processedMessages = new Set(); // Simpan ID pesan yang sudah diproses
+const processedMessages = new Set(); // Simpan pesan yang sudah diproses
 
 bot.use(async (ctx, next) => {
   try {
-    if (!ctx.message) return; // Lewatkan jika bukan message (mungkin callback, dsb.)
+    if (!ctx.message) return;
 
+    const now = Math.floor(Date.now() / 1000); // waktu saat ini (detik)
+    const messageTime = ctx.message.date;      // waktu pesan dikirim (detik)
+
+    // Jika pesan lebih dari 1 jam yang lalu, skip
+    if (now - messageTime > 3600) {
+      console.log("🕒 Pesan terlalu lama, dilewati");
+      return;
+    }
+
+    // Cek duplikat message_id
     const messageId = ctx.message.message_id;
     const chatId = ctx.chat.id;
     const key = `${chatId}_${messageId}`;
-
     if (processedMessages.has(key)) {
       console.log("⛔ Sudah diproses, dilewati:", key);
       return;
     }
+    processedMessages.add(key);
 
-    processedMessages.add(key); // Tandai pesan sudah diproses
-
+    // Simpan user ke DB
     const user = ctx.from;
-    if (!user) return await next();
+    if (!user) return;
 
     const chatType = ctx.chat?.type || "unknown";
     const status =
