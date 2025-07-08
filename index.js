@@ -1528,33 +1528,7 @@ You're missing out on the full power of <b>Steam Unlocker</b>!
 🔥 One-time payment — no subscriptions ever!
 
 💬 Chat <b>@Reyvinaldo</b> now to upgrade your access!
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-
-  `🎮 <b>Looking for full Steam Unlocker access?</b>
-
-Skip the limits. Unlock lifetime access today!
-
-💎 <b>VIP — $30</b>: Full features for 1 PC (offline)  
-👑 <b>Premium — $50</b>: Includes multiplayer + invite 1 friend  
-🚀 <b>Super Premium — $70</b>: 3 PCs + multiplayer with 3 friends
-
-🔥 No monthly fees — yours forever.  
-💬 DM <b>@Reyvinaldo</b> to get started!`,
-
-  `💬 <b>Hey gamer, still not upgraded?</b>
-
-Unlock everything with <b>Steam Unlocker</b>:
-✅ Add games instantly  
-✅ All DLCs  
-✅ Multiplayer fix  
-✅ Achievements + Cloud Saves
-
-💰 Plans:
-• <b>$30</b> — 1 PC (offline)  
-• <b>$50</b> — 2 PCs + multiplayer  
-• <b>$70</b> — 3 PCs + max multiplayer
-
-DM <b>@Reyvinaldo</b> now. Pay once, enjoy forever! 🚀`
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
 ]
 
 // Flag dan interval global
