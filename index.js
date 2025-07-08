@@ -1443,8 +1443,6 @@ bot.command("bc", async (ctx) => {
   }
 })
 
-
-const pLimit = require("p-limit") // Pastikan ini ada
 const broadcastMessages = [
   `📢 <b>AUTO BROADCAST BY @Reyvinaldo</b>
 
