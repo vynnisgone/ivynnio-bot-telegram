@@ -1589,6 +1589,36 @@ You can now use premium commands like /obfus and /steamunlocker.`,
   }
 })
 
+bot.command("delprem2", async (ctx) => {
+  try {
+    const args = ctx.message.text.split(" ");
+    const userId = args[1];
+
+    if (!userId || isNaN(userId)) {
+      return ctx.reply("❌ Masukkan user ID yang valid.\nContoh: /delprem2 123456789", {
+        reply_to_message_id: ctx.message.message_id,
+      });
+    }
+
+    db.run("UPDATE users SET premium2 = 0 WHERE user_id = ?", [userId], function (err) {
+      if (err) {
+        console.error("Error removing Premium2:", err);
+        return ctx.reply("❌ Gagal menghapus premium2 untuk user tersebut.");
+      }
+
+      if (this.changes === 0) {
+        return ctx.reply("⚠️ User ID tidak ditemukan di database.");
+      }
+
+      ctx.reply(`✅ Premium Tier 2 untuk user ID ${userId} telah dihapus.`);
+    });
+  } catch (error) {
+    console.error("delprem2 error:", error);
+    ctx.reply("❌ Terjadi kesalahan saat memproses perintah.");
+  }
+});
+
+
 bot.command("addprem2", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
