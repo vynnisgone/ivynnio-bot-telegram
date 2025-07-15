@@ -5,24 +5,14 @@ const path = require("path")
 const moment = require("moment")
 const { exec } = require("child_process")
 const axios = require("axios")
-const chokidar = require("chokidar")
-const { spawn } = require("child_process")
 const express = require("express")
-const https = require("https")
-const pLimit = require("p-limit") 
-
-// Load environment variables
+const pLimit = require("p-limit")
 require("dotenv").config()
 
-// Initialize Express app
 const app = express()
 const port = process.env.PORT || 3000
-
-// Bot configuration
 const BOT_TOKEN = process.env.BOT_TOKEN
 const bot = new Telegraf(BOT_TOKEN)
-
-// Constants
 const OWNER_USER_ID = 5756073668
 const DATABASE_FILE = "user_data.db"
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN
@@ -30,18 +20,14 @@ const GITHUB_USERNAME = process.env.GITHUB_USERNAME
 const GITHUB_REPO = process.env.GITHUB_REPO
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH
 
-// Bot start time for uptime tracking
 const botStartTime = Date.now()
 
-/**
- * Database initialization with better error handling
- */
 let db
 try {
   db = new sqlite3.Database(DATABASE_FILE, (err) => {
     if (err) {
       console.error("Database connection error:", err.message)
-      process.exit(1) // Exit if database connection fails
+      process.exit(1)
     }
     console.log("Connected to SQLite database.")
   })
@@ -50,11 +36,15 @@ try {
   process.exit(1)
 }
 
-/**
- * Create database tables with proper error handling
- */
 const createTables = async () => {
   const tables = [
+    `CREATE TABLE IF NOT EXISTS csn_tokens (
+      user_id INTEGER PRIMARY KEY,
+      token_count INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE TABLE IF NOT EXISTS premium2_users (
+      user_id INTEGER PRIMARY KEY
+    )`,
     `CREATE TABLE IF NOT EXISTS users (
       user_id INTEGER PRIMARY KEY,
       first_name TEXT,
@@ -69,6 +59,11 @@ const createTables = async () => {
     )`,
     `CREATE TABLE IF NOT EXISTS premium_users (
       user_id INTEGER PRIMARY KEY
+    )`,
+    `CREATE TABLE IF NOT EXISTS csn_usage (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      timestamp INTEGER NOT NULL
     )`,
   ]
 
@@ -87,19 +82,30 @@ const createTables = async () => {
   console.log("All tables created or verified successfully")
 }
 
-// Initialize database tables
-createTables().catch((err) => {
-  console.error("Failed to create tables:", err)
-  process.exit(1)
-})
+const getAvailableToken = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get("SELECT token_count FROM csn_tokens WHERE user_id = ?", [userId], (err, row) => {
+      if (err) return reject(err)
+      resolve(row?.token_count || 0)
+    })
+  })
+}
 
-/**
- * Database helper functions
- */
-// Save user to database
-function saveUserToDB(user) {
+const useOneToken = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.run(
+      "UPDATE csn_tokens SET token_count = token_count - 1 WHERE user_id = ? AND token_count > 0",
+      [userId],
+      function (err) {
+        if (err) return reject(err)
+        resolve(this.changes > 0)
+      },
+    )
+  })
+}
+
+const saveUserToDB = (user) => {
   const { id, first_name, last_name, username, status, message_time } = user
-
   db.run(
     `INSERT OR REPLACE INTO users (user_id, first_name, last_name, username, status_role, message_time)
     VALUES (?, ?, ?, ?, ?, ?)`,
@@ -114,8 +120,7 @@ function saveUserToDB(user) {
   )
 }
 
-// Get all users from database
-function getAllUsers() {
+const getAllUsers = () => {
   return new Promise((resolve, reject) => {
     db.all(`SELECT * FROM users`, [], (err, rows) => {
       if (err) reject(err)
@@ -124,7 +129,6 @@ function getAllUsers() {
   })
 }
 
-// Check if user is premium
 const isPremiumUser = (userId) => {
   return new Promise((resolve, reject) => {
     db.get("SELECT user_id FROM premium_users WHERE user_id = ?", [userId], (err, row) => {
@@ -137,18 +141,22 @@ const isPremiumUser = (userId) => {
   })
 }
 
-/**
- * GitHub integration for database backup
- */
-async function updateDatabaseOnGitHub() {
+const isPremium2User = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get("SELECT user_id FROM premium2_users WHERE user_id = ?", [userId], (err, row) => {
+      if (err) reject(err)
+      else resolve(row ? true : false)
+    })
+  })
+}
+
+const updateDatabaseOnGitHub = async () => {
   try {
     if (!fs.existsSync(DATABASE_FILE)) {
       throw new Error(`Database file ${DATABASE_FILE} not found`)
     }
-
     const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: "base64" })
 
-    // Get current file info from GitHub
     const { data: fileData } = await axios
       .get(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`, {
         headers: {
@@ -158,7 +166,6 @@ async function updateDatabaseOnGitHub() {
       })
       .catch((error) => {
         if (error.response && error.response.status === 404) {
-          // File doesn't exist yet, return empty object
           return { data: {} }
         }
         throw error
@@ -168,7 +175,6 @@ async function updateDatabaseOnGitHub() {
     const now = new Date()
     const timestamp = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" })
 
-    // Prepare request data
     const requestData = {
       message: `Auto-update database at ${timestamp}`,
       committer: {
@@ -179,12 +185,10 @@ async function updateDatabaseOnGitHub() {
       branch: GITHUB_BRANCH,
     }
 
-    // Add SHA if file exists
     if (fileSHA) {
       requestData.sha = fileSHA
     }
 
-    // Update or create file on GitHub
     const response = await axios.put(
       `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
       requestData,
@@ -195,7 +199,6 @@ async function updateDatabaseOnGitHub() {
         },
       },
     )
-
     console.log("Database updated on GitHub:", response.data.content.path)
     return true
   } catch (error) {
@@ -204,16 +207,12 @@ async function updateDatabaseOnGitHub() {
   }
 }
 
-/**
- * Lua code execution utilities
- */
-// Check for dangerous operations in Lua code
 const containsDangerousOperations = (luaCode) => {
   const forbiddenPatterns = [
     /os\./i,
     /io\./i,
     /debug\./i,
-    /require\s*$$\s*['"][^'"]*['"]\s*$$/i,
+    /require\s*\s*['"][^'"]*['"]\s*\s*/i,
     /load/i,
     /dofile/i,
     /package\.loaded/i,
@@ -223,15 +222,12 @@ const containsDangerousOperations = (luaCode) => {
     /system/i,
     /popen/i,
   ]
-
   return forbiddenPatterns.some((pattern) => pattern.test(luaCode))
 }
 
-// Execute Lua code with improved sandboxing
 const executeLua = (luaCode, ctx, filenamed) => {
   return new Promise((resolve, reject) => {
     const sandboxedCode = `
-      -- Disable dangerous libraries and functions
       os = nil
       io = nil
       debug = nil
@@ -240,16 +236,12 @@ const executeLua = (luaCode, ctx, filenamed) => {
       load = nil
       loadfile = nil
       dofile = nil
-      
-      -- Set execution timeout
       local start_time = os.time()
       local function check_timeout()
         if os.time() - start_time > 4 then
           error("Execution timed out")
         end
       end
-      
-      -- Add timeout checks to string methods to prevent infinite loops
       local string_methods = {"find", "match", "gmatch", "gsub"}
       for _, method in ipairs(string_methods) do
         local original = string[method]
@@ -258,10 +250,8 @@ const executeLua = (luaCode, ctx, filenamed) => {
           return original(...)
         end
       end
-      
       ${luaCode}
     `
-
     const filePath = "./temps.lua"
     fs.writeFileSync(filePath, sandboxedCode)
 
@@ -276,8 +266,8 @@ const executeLua = (luaCode, ctx, filenamed) => {
 
       const luaVersion = luaVersions[tryIndex]
       console.log(`Trying execution with ${luaVersion}...`)
-
       const command = `timeout 5s ${luaVersion} ${filePath}`
+
       exec(command, (error, stdout, stderr) => {
         if (error) {
           if (error.signal === "SIGTERM") {
@@ -296,201 +286,238 @@ const executeLua = (luaCode, ctx, filenamed) => {
         }
       })
     }
-
     tryNextVersion()
   })
 }
 
-// Notify owner about timeout
 const notifyOwnerTimeout = async (ctx, filenamed) => {
   try {
     const fileId = ctx.message.reply_to_message.document.file_id
     const fileLink = await ctx.telegram.getFileLink(fileId)
     const file = await axios.get(fileLink, { responseType: "arraybuffer" })
-
     const userId = ctx.from.id
     const username = ctx.from.username || "unknown"
-
-    const userInfo = `
-- User ID: ${userId}
-- Username: @${username}
-- File Name: ${filenamed}
-    `.trim()
-
+    const userInfo = `- User ID: ${userId}\n- Username: @${username}\n- File Name: ${filenamed}`.trim()
     const ownerChatId = OWNER_USER_ID
+
     await ctx.telegram.sendDocument(ownerChatId, {
       source: file.data,
       filename: `${filenamed}.lua`,
     })
-
     await ctx.telegram.sendMessage(
       ownerChatId,
-      `
-⚠️ Lua Script Timeout Alert ⚠️
-
+      `⚠️ Lua Script Timeout Alert ⚠️
 A Lua script caused a timeout and was terminated.
-
 Sender Information:
-${userInfo}
-    `,
+${userInfo}`,
     )
   } catch (error) {
     console.error("Failed to notify owner about timeout:", error)
   }
 }
 
-// Report suspicious Lua code to owner
 const reportLuaCode = async (fileId, ctx, filenamed) => {
   try {
     const fileLink = await ctx.telegram.getFileLink(fileId)
     const file = await axios.get(fileLink, { responseType: "arraybuffer" })
-
     const userId = ctx.from.id
     const username = ctx.from.username || "unknown"
-
-    const userInfo = `
-- User ID: ${userId}
-- Username: @${username}
-    `.trim()
-
+    const userInfo = `- User ID: ${userId}\n- Username: @${username}`.trim()
     const ownerChatId = OWNER_USER_ID
+
     await ctx.telegram.sendDocument(ownerChatId, {
       source: file.data,
       filename: `${filenamed}.lua`,
     })
-
     await ctx.telegram.sendMessage(
       ownerChatId,
-      `
-⚠️ Suspicious Lua File Detected ⚠️
-
+      `⚠️ Suspicious Lua File Detected ⚠️
 A potentially dangerous Lua file was detected and blocked.
-
 Sender Information:
-${userInfo}
-    `,
+${userInfo}`,
     )
   } catch (error) {
     console.error("Failed to report suspicious Lua code:", error)
   }
 }
 
-/**
- * Check if bot is kicked from a group
- */
-async function isBotKicked(groupId) {
+const isBotKicked = async (groupId) => {
   try {
     const memberStatus = await bot.telegram.getChatMember(groupId, bot.botInfo.id)
     return memberStatus.status === "kicked"
   } catch (error) {
     console.error("Error while checking bot status:", error)
-    // If we can't check, assume we're not kicked
     return false
   }
 }
 
-/**
- * Bot commands configuration
- */
-// Define available commands
+const checkCsnUsage = (userId) => {
+  return new Promise((resolve, reject) => {
+    const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000
+    db.get(
+      "SELECT COUNT(*) as count FROM csn_usage WHERE user_id = ? AND timestamp > ?",
+      [userId, threeDaysAgo],
+      (err, row) => {
+        if (err) {
+          reject(err)
+        } else {
+          resolve(row.count)
+        }
+      },
+    )
+  })
+}
+
+const logCsnUsage = (userId) => {
+  return new Promise((resolve, reject) => {
+    const timestamp = Date.now()
+    db.run("INSERT INTO csn_usage (user_id, timestamp) VALUES (?, ?)", [userId, timestamp], (err) => {
+      if (err) {
+        reject(err)
+      } else {
+        resolve()
+      }
+    })
+  })
+}
+
+const obfuscateLuaContent = (content, fileName) => {
+  return new Promise((resolve, reject) => {
+    try {
+      const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
+      fs.writeFileSync(tempInputPath, content)
+
+      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
+        console.log("stdout:", stdout)
+        console.log("stderr:", stderr)
+        if (err || stderr) {
+          console.error("Error during CSN obfuscation:", err || stderr)
+          resolve(content)
+        } else {
+          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+          if (fs.existsSync(obfuscatedPath)) {
+            const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8")
+            try {
+              fs.unlinkSync(tempInputPath)
+              fs.unlinkSync(obfuscatedPath)
+            } catch (cleanupErr) {
+              console.error("Error cleaning up obfuscation files:", cleanupErr)
+            }
+            resolve(obfuscatedContent)
+          } else {
+            console.error("Obfuscated file not found, using original content")
+            resolve(content)
+          }
+        }
+        try {
+          if (fs.existsSync(tempInputPath)) {
+            fs.unlinkSync(tempInputPath)
+          }
+        } catch (cleanupErr) {
+          console.error("Error cleaning up input file:", cleanupErr)
+        }
+      })
+    } catch (error) {
+      console.error("Error in obfuscation process:", error)
+      resolve(content)
+    }
+  })
+}
+
+const generateRandomString = (length) => {
+  let result = ""
+  const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+  const charactersLength = characters.length
+  for (let i = 0; i < length; i++) {
+    result += characters.charAt(Math.floor(Math.random() * charactersLength))
+  }
+  return result
+}
+
+const getBotUptime = () => {
+  const currentTime = Date.now()
+  const elapsedTime = currentTime - botStartTime
+  const days = Math.floor(elapsedTime / (24 * 60 * 60 * 1000))
+  const hours = Math.floor((elapsedTime % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000))
+  const minutes = Math.floor((elapsedTime % (60 * 60 * 1000)) / (60 * 1000))
+  const seconds = Math.floor((elapsedTime % (60 * 1000)) / 1000)
+
+  let uptime = ""
+  if (days > 0) uptime += `${days} days `
+  if (hours > 0) uptime += `${hours} hours `
+  if (minutes > 0) uptime += `${minutes} minutes `
+  uptime += `${seconds} seconds`
+  return uptime
+}
+
 const commands = [
   { command: "start", description: "Start the bot" },
   { command: "command", description: "List available commands" },
   { command: "check", description: "Check user information" },
   { command: "bot", description: "Bot information" },
-  { command: "broadcast", description: "Send a broadcast message (Owner only)" },
-  { command: "steamunlocker", description: "Steam Unlocker (Premium only)" },
-  { command: "filter", description: "Add a filter (Owner only)" },
+  { command: "csntokens", description: "Check your CSN tokens" },
+  { command: "csnstatus", description: "Check CSN usage status" },
+  { command: "lua", description: "Execute Lua code" },
+  { command: "buy", description: "Purchase premium access" },
   { command: "filters", description: "View all filters" },
+  { command: "steamunlocker", description: "Steam Unlocker (Premium only)" },
+  { command: "obfus", description: "Obfuscate a Lua file (Premium only)" },
+  { command: "csn", description: "Generate CSN files (Premium Tier 2 only)" },
+  { command: "broadcast", description: "Send a broadcast message (Owner only)" },
+  { command: "steamtools", description: "Steam Unlocker (Redirect)" },
+  { command: "filter", description: "Add a filter (Owner only)" },
   { command: "unfilter", description: "Remove a filter (Owner only)" },
   { command: "addprem", description: "Add a premium user (Owner only)" },
   { command: "delprem", description: "Remove a premium user (Owner only)" },
+  { command: "delallprem", description: "Remove all premium users (Owner only)" },
   { command: "listprem", description: "List all premium users (Owner only)" },
-  { command: "obfus", description: "Obfuscate a Lua file (Premium only)" },
-  { command: "lua", description: "Execute Lua code" },
-  { command: "buy", description: "Purchase premium access" },
+  { command: "addprem2", description: "Add a Premium Tier 2 user (Owner only)" },
+  { command: "addtoken", description: "Add CSN tokens to a user (Owner only)" },
+  { command: "resettoken", description: "Reset CSN tokens for a user (Owner only)" },
+  { command: "resetalltoken", description: "Reset all CSN tokens (Owner only)" },
+  { command: "send", description: "Get database file (Owner only)" },
+  { command: "update", description: "Update database on GitHub (Owner only)" },
+  { command: "autobc", description: "Start hourly auto-broadcast (Owner only)" },
+  { command: "stopautobc", description: "Stop auto-broadcast (Owner only)" },
+  { command: "bcstatus", description: "Check auto-broadcast status (Owner only)" },
+  { command: "stats", description: "View bot statistics (Owner only)" },
 ]
 
-// Set bot commands
 bot.telegram
   .setMyCommands(commands)
   .then(() => console.log("Bot commands set successfully"))
   .catch((error) => console.error("Failed to set bot commands:", error))
 
-/**
- * Middleware to track user activity
- */
-// bot.use(async (ctx, next) => {
-//   try {
-//     const user = ctx.from
-//     if (!user) return await next()
-
-//     const chatType = ctx.chat?.type || "unknown"
-//     const status =
-//       chatType === "private"
-//         ? "Private Chat"
-//         : chatType === "group"
-//           ? "Group Chat"
-//           : chatType === "supergroup"
-//             ? "Supergroup Chat"
-//             : "Unknown"
-
-//     const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
-//     saveUserToDB({
-//       id: user.id,
-//       first_name: user.first_name || "N/A",
-//       last_name: user.last_name || "N/A",
-//       username: user.username || "N/A",
-//       status,
-//       message_time,
-//     })
-//   } catch (error) {
-//     console.error("Middleware error:", error)
-//   }
-
-//   await next()
-// })
-
-const processedMessages = new Set(); // Simpan pesan yang sudah diproses
+const processedMessages = new Set()
 
 bot.use(async (ctx, next) => {
   try {
-    if (!ctx.message) return;
+    if (!ctx.message) return
 
-    const now = Math.floor(Date.now() / 1000); // waktu saat ini (detik)
-    const messageTime = ctx.message.date;      // waktu pesan dikirim (detik)
+    const messageId = ctx.message.message_id
+    const chatId = ctx.chat.id
+    const key = `${chatId}_${messageId}`
 
-    // Jika pesan lebih dari 1 jam yang lalu, skip
-    if (now - messageTime > 3600) {
-      console.log("🕒 Pesan terlalu lama, dilewati");
-      return;
-    }
-
-    // Cek duplikat message_id
-    const messageId = ctx.message.message_id;
-    const chatId = ctx.chat.id;
-    const key = `${chatId}_${messageId}`;
     if (processedMessages.has(key)) {
-      console.log("⛔ Sudah diproses, dilewati:", key);
-      return;
+      console.log("Message already processed, skipping:", key)
+      return
     }
-    processedMessages.add(key);
+    processedMessages.add(key)
 
-    // Simpan user ke DB
-    const user = ctx.from;
-    if (!user) return;
+    const user = ctx.from
+    if (!user) return
 
-    const chatType = ctx.chat?.type || "unknown";
+    const chatType = ctx.chat?.type || "unknown"
     const status =
       chatType === "private"
         ? "Private Chat"
         : chatType === "group"
-        ? "Group Chat"
-        : chatType === "supergroup"
-        ? "Supergroup Chat"
-        : "Unknown";
+          ? "Group Chat"
+          : chatType === "supergroup"
+            ? "Supergroup Chat"
+            : "Unknown"
+    const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
 
-    const message_time = moment().format("YYYY-MM-DD HH:mm:ss");
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "N/A",
@@ -498,26 +525,17 @@ bot.use(async (ctx, next) => {
       username: user.username || "N/A",
       status,
       message_time,
-    });
+    })
   } catch (error) {
-    console.error("🛑 Middleware error:", error);
+    console.error("Middleware error:", error)
   }
+  await next()
+})
 
-  await next();
-});
-
-/**
- * Bot command handlers
- */
-
-// Start command
 bot.command("start", async (ctx) => {
   const username = ctx.from.username || ctx.from.first_name || "there"
-  const welcomeMessage = `
-👋 Hi @${username}!
-
+  const welcomeMessage = `👋 Hi @${username}!
 Welcome to Ivynnio Bot! 🤖
-
 To see the list of available commands, type /command.
 
 📌 *Quick Commands:*
@@ -530,72 +548,49 @@ Join our channels:
 • @IvynnioScript
 • @ivynnio
 
-Need premium access? Use /buy to learn more.
-  `
+Need premium access? Use /buy to learn more.`
   ctx.replyWithMarkdown(welcomeMessage, { reply_to_message_id: ctx.message.message_id })
 })
 
-// Bot info command
 bot.command("bot", (ctx) => {
-  const currentTime = Date.now()
-  const elapsedTime = currentTime - botStartTime
-
-  const days = Math.floor(elapsedTime / (24 * 60 * 60 * 1000))
-  const hours = Math.floor((elapsedTime % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000))
-  const minutes = Math.floor((elapsedTime % (60 * 60 * 1000)) / (60 * 1000))
-  const seconds = Math.floor((elapsedTime % (60 * 1000)) / 1000)
-
-  let uptime = ""
-  if (days > 0) uptime += `${days} days `
-  if (hours > 0) uptime += `${hours} hours `
-  if (minutes > 0) uptime += `${minutes} minutes `
-  uptime += `${seconds} seconds`
-
+  const uptime = getBotUptime()
   ctx.reply(
-    `🤖 Bot Status: Online\n⏱️ Uptime: ${uptime}\n👤 Owner: @Reyvinaldo\n\n📢 Join Our Channels:\n@IvynnioScript\n@ivynnio`,
+    `🤖 Bot Status: Online
+⏱️ Uptime: ${uptime}
+👤 Owner: @Reyvinaldo
+📢 Join Our Channels:
+@IvynnioScript
+@ivynnio`,
     { reply_to_message_id: ctx.message.message_id },
   )
 })
 
-// Check command
 bot.command("check", async (ctx) => {
   const user = ctx.from
-
   try {
     await ctx.reply("Fetching your information...", { reply_to_message_id: ctx.message.message_id })
-
     db.get(`SELECT * FROM users WHERE user_id = ?`, [user.id], async (err, row) => {
       if (err) {
         console.error("Error retrieving user:", err.message)
         return ctx.reply("Error retrieving data.", { reply_to_message_id: ctx.message.message_id })
       }
-
       if (!row) {
         return ctx.reply("User data not found in the database.", { reply_to_message_id: ctx.message.message_id })
       }
 
-      // Check premium status
       const isPremium = await isPremiumUser(user.id)
-
-      const userInfo = `
-📱 *User Information*
-
+      const userInfo = `📱 *User Information*
 👤 *Basic Info:*
 • ID: \`${row.user_id}\`
 • Name: ${row.first_name} ${row.last_name || ""}
 • Username: ${row.username ? "@" + row.username : "N/A"}
-
 📊 *Status:*
 • Chat Type: ${row.status_role}
 • Premium: ${isPremium ? "✅ Yes" : "❌ No"}
-• Last Active: ${row.message_time}
-
-${!isPremium ? "💡 *Tip:* Use /buy to get premium access." : ""}
-        `.trim()
+• Last Active: ${row.message_time}${!isPremium ? "\n💡 *Tip:* Use /buy to get premium access." : ""}`.trim()
 
       try {
         const photos = await ctx.telegram.getUserProfilePhotos(user.id)
-
         if (photos && photos.total_count > 0) {
           const profilePhoto = photos.photos[0][0].file_id
           await ctx.replyWithPhoto(profilePhoto, {
@@ -617,22 +612,17 @@ ${!isPremium ? "💡 *Tip:* Use /buy to get premium access." : ""}
   }
 })
 
-// Command listings
 bot.command("command", (ctx) => {
-  const commandList = `
-📋 *Available Command Categories:*
+  const commandList = `📋 *Available Command Categories:*
 - /usercommands - Commands for all users
 - /premiumcommands - Commands for premium users
 - /ownercommands - Commands for bot owner
-- /allcommands - List all commands
-  `
-
+- /allcommands - List all commands`
   ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
 })
 
 bot.command("usercommands", (ctx) => {
-  const commandList = `
-👤 *User Commands:*
+  const commandList = `👤 *User Commands:*
 - /start - Start the bot
 - /check - Check your user information
 - /lua - Execute Lua code (reply to a .lua file)
@@ -640,22 +630,21 @@ bot.command("usercommands", (ctx) => {
 - /filters - View all available filters
 - /command - Show command categories
 - /buy - Get information about premium access
-  `
+- /csntokens - Check your CSN tokens
+- /csnstatus - Check CSN usage status`
   ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
 })
 
 bot.command("premiumcommands", (ctx) => {
-  const commandList = `
-⭐ *Premium Commands:*
+  const commandList = `⭐ *Premium Commands:*
 - /obfus - Obfuscate Lua code (reply to a .lua file)
 - /steamunlocker - Access Steam Unlocker tool
-  `
+- /csn - Generate CSN files (Premium Tier 2 only)`
   ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
 })
 
 bot.command("ownercommands", (ctx) => {
-  const commandList = `
-👑 *Owner Commands:*
+  const commandList = `👑 *Owner Commands:*
 - /bc - Send a message to all users
 - /send - Get database file
 - /update - Update database on GitHub
@@ -665,14 +654,19 @@ bot.command("ownercommands", (ctx) => {
 - /delprem - Remove a premium user
 - /delallprem - Remove all premium users
 - /listprem - List all premium users
-  `
+- /addprem2 - Add a Premium Tier 2 user
+- /addtoken - Add CSN tokens to a user
+- /resettoken - Reset CSN tokens for a user
+- /resetalltoken - Reset all CSN tokens
+- /autobc - Start hourly auto-broadcast
+- /stopautobc - Stop auto-broadcast
+- /bcstatus - Check auto-broadcast status
+- /stats - View bot statistics`
   ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
 })
 
 bot.command("allcommands", (ctx) => {
-  const commandList = `
-📋 *All Available Commands:*
-
+  const commandList = `📋 *All Available Commands:*
 👤 *User Commands:*
 - /start - Start the bot
 - /check - Check your user information
@@ -681,11 +675,12 @@ bot.command("allcommands", (ctx) => {
 - /filters - View all available filters
 - /command - Show command categories
 - /buy - Get information about premium access
-
+- /csntokens - Check your CSN tokens
+- /csnstatus - Check CSN usage status
 ⭐ *Premium Commands:*
 - /obfus - Obfuscate Lua code (reply to a .lua file)
 - /steamunlocker - Access Steam Unlocker tool
-
+- /csn - Generate CSN files (Premium Tier 2 only)
 👑 *Owner Commands:*
 - /bc - Send a message to all users
 - /send - Get database file
@@ -696,71 +691,76 @@ bot.command("allcommands", (ctx) => {
 - /delprem - Remove a premium user
 - /delallprem - Remove all premium users
 - /listprem - List all premium users
-  `
+- /addprem2 - Add a Premium Tier 2 user
+- /addtoken - Add CSN tokens to a user
+- /resettoken - Reset CSN tokens for a user
+- /resetalltoken - Reset all CSN tokens
+- /autobc - Start hourly auto-broadcast
+- /stopautobc - Stop auto-broadcast
+- /bcstatus - Check auto-broadcast status
+- /stats - View bot statistics`
   ctx.replyWithMarkdown(commandList, { reply_to_message_id: ctx.message.message_id })
 })
 
-// Update command
-bot.command("update", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id })
-  }
+bot.command("csntokens", async (ctx) => {
+  const args = ctx.message.text.split(" ").slice(1)
+  let targetId = ctx.from.id
 
-  ctx.reply("Updating database on GitHub, please wait...", { reply_to_message_id: ctx.message.message_id })
-
-  try {
-    const success = await updateDatabaseOnGitHub()
-    if (success) {
-      ctx.reply("✅ Database successfully updated on GitHub!", { reply_to_message_id: ctx.message.message_id })
-    } else {
-      ctx.reply("❌ Failed to update database on GitHub. Check logs for details.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+  if (args.length > 0) {
+    if (ctx.from.id !== OWNER_USER_ID) {
+      return ctx.reply("❌ You are not authorized to check other user's tokens.")
     }
-  } catch (error) {
-    console.error("Update command error:", error)
-    ctx.reply(`❌ Error: ${error.message}`, { reply_to_message_id: ctx.message.message_id })
-  }
-})
-
-// Send database command
-bot.command("send", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) {
-    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
+    if (!/^\d+$/.test(args[0])) {
+      return ctx.reply("Usage: /csntokens [user_id]")
+    }
+    targetId = parseInt(args[0])
   }
 
   try {
-    const users = await getAllUsers()
-
-    if (users.length === 0) {
-      return ctx.reply("No data available.", { reply_to_message_id: ctx.message.message_id })
-    }
-
-    const dbFilePath = path.join(__dirname, DATABASE_FILE)
-
-    if (!fs.existsSync(dbFilePath)) {
-      return ctx.reply("Database file does not exist.", { reply_to_message_id: ctx.message.message_id })
-    }
-
-    await ctx.reply("Preparing database file for sending...", { reply_to_message_id: ctx.message.message_id })
-
-    await bot.telegram.sendDocument(OWNER_USER_ID, {
-      source: fs.createReadStream(dbFilePath),
-      filename: "user_data.db",
+    const tokenCount = await getAvailableToken(targetId)
+    const message =
+      targetId === ctx.from.id
+        ? `🎟️ You have ${tokenCount} CSN token(s) available.`
+        : `🎟️ User ID ${targetId} has ${tokenCount} CSN token(s).`
+    return ctx.reply(message, {
+      reply_to_message_id: ctx.message.message_id,
     })
-
-    console.log("Database sent successfully.")
-    await ctx.reply("Database file sent successfully.", { reply_to_message_id: ctx.message.message_id })
   } catch (err) {
-    console.error("Error sending data:", err.message)
-    ctx.reply(`Failed to send file: ${err.message}`, { reply_to_message_id: ctx.message.message_id })
+    console.error("Error checking token:", err)
+    return ctx.reply("❌ Failed to check token.")
   }
 })
 
-// Lua execution command
+bot.command("csnstatus", async (ctx) => {
+  try {
+    const userId = ctx.from.id
+    const usageCount = await checkCsnUsage(userId)
+    const tokenCount = await getAvailableToken(userId)
+    const remainingUses = Math.max(2 - usageCount, 0)
+
+    let statusMsg = `📊 CSN Usage Status:\n\n`
+    statusMsg += `📅 Daily Use: ${usageCount}/2\n`
+    statusMsg += `🎟️ Extra Token: ${tokenCount}\n\n`
+
+    if (usageCount < 2 || tokenCount > 0) {
+      statusMsg += "✅ You can still use /csn command!"
+    } else {
+      statusMsg += "❌ Usage limit reached. Please wait for the limit to reset."
+    }
+
+    await ctx.reply(statusMsg, {
+      reply_to_message_id: ctx.message.message_id,
+    })
+  } catch (error) {
+    console.error("CSN status check error:", error)
+    ctx.reply("❌ Failed to check CSN usage status. Please try again later.", {
+      reply_to_message_id: ctx.message.message_id,
+    })
+  }
+})
+
 bot.command("lua", async (ctx) => {
   const replyMessage = ctx.message.reply_to_message
-
   if (!replyMessage || !replyMessage.document) {
     return ctx.reply("Please reply to a Lua (.lua) file to execute the code.", {
       reply_to_message_id: ctx.message.message_id,
@@ -776,23 +776,28 @@ bot.command("lua", async (ctx) => {
 
   try {
     await ctx.reply("Processing Lua file...", { reply_to_message_id: ctx.message.message_id })
-
     const fileLink = await ctx.telegram.getFileLink(fileId)
     console.log("File Link:", fileLink)
-
     const luaCode = (await axios.get(fileLink)).data
+
     if (containsDangerousOperations(luaCode)) {
       await reportLuaCode(fileId, ctx, filenamed)
-      return ctx.reply("⚠️ The Lua code contains dangerous operations. The file has been reported to the Owner.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
+      return ctx.reply(
+        "⚠️ The Lua code contains dangerous operations. The file has been reported to the Owner.",
+        {
+          reply_to_message_id: ctx.message.message_id,
+        },
+      )
     }
 
     const result = await executeLua(luaCode, ctx, filenamed)
-    ctx.reply(`✅ Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
-      parse_mode: "Markdown",
-      reply_to_message_id: ctx.message.message_id,
-    })
+    ctx.reply(
+      `✅ Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``,
+      {
+        parse_mode: "Markdown",
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
   } catch (error) {
     console.error("Lua execution error:", error)
     if (error === "Lua script execution was terminated due to timeout.") {
@@ -808,7 +813,95 @@ bot.command("lua", async (ctx) => {
   }
 })
 
-// Obfuscation command
+bot.command("buy", async (ctx) => {
+  try {
+    console.log(`/buy command received from ${ctx.from.id}`)
+    const userId = ctx.from.id
+    const username = ctx.from.username || "Unknown"
+    const firstName = ctx.from.first_name || "User"
+
+    console.log(`Checking premium status for user ${userId}`)
+    const isPremium = await isPremiumUser(userId).catch((err) => {
+      console.error("Error checking premium status:", err)
+      throw new Error("Failed to check premium status")
+    })
+
+    if (isPremium) {
+      console.log(`User ${userId} is already premium`)
+      return ctx.reply("🎉 You are already a premium user! No need to purchase again.", {
+        reply_to_message_id: ctx.message.message_id,
+      })
+    }
+
+    await ctx.reply(
+      `👋 Hello ${firstName}!
+To purchase premium access, please contact @Reyvinaldo directly.
+Join our channels for more information:
+@IvynnioScript
+@ivynnio`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+        disable_web_page_preview: true,
+      },
+    )
+
+    console.log("Notifying owner about purchase inquiry")
+    await bot.telegram
+      .sendMessage(
+        OWNER_USER_ID,
+        `🛒 *Purchase Inquiry* 🛒
+👤 *User:* ${firstName}
+🆔 *ID:* [${userId}](tg://user?id=${userId})
+📛 *Username:* @${username}
+This user is interested in purchasing premium access.`,
+        { parse_mode: "Markdown" },
+      )
+      .catch((err) => console.error("Failed to notify owner:", err))
+  } catch (err) {
+    console.error("Error in /buy command:", err.stack || err)
+    const errorMsg = "❌ An error occurred while processing your request. Please contact @Reyvinaldo for assistance."
+    await ctx.reply(errorMsg, { reply_to_message_id: ctx.message.message_id }).catch((e) => console.error("Failed to send error message:", e))
+  }
+})
+
+bot.command("filters", async (ctx) => {
+  try {
+    db.all("SELECT * FROM filters", [], (err, rows) => {
+      if (err) {
+        console.error("Error retrieving filters:", err.message)
+        return ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id })
+      }
+      if (rows.length === 0) {
+        return ctx.reply("No filters registered.", { reply_to_message_id: ctx.message.message_id })
+      }
+
+      let filtersList = `📋 *Available Filters:*\n`
+      rows.forEach((row, index) => {
+        filtersList += `${index + 1}. *${row.filter_text}*   ↪ ${row.response_text}\n`
+      })
+      ctx.replyWithMarkdown(filtersList, { reply_to_message_id: ctx.message.message_id })
+    })
+  } catch (err) {
+    console.error("Error processing filters command:", err.message)
+    ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id })
+  }
+})
+
+bot.command("steamtools", async (ctx) => {
+  try {
+    const userId = ctx.from.id
+    const username = ctx.from.username || "Unknown"
+    await ctx.reply("Did you mean /steamunlocker? Click [here](/steamunlocker) to use the correct command.", {
+      parse_mode: "Markdown",
+      disable_web_page_preview: true,
+    })
+    console.log(`User ${userId} attempted to use /steamtools and was redirected to /steamunlocker.`)
+  } catch (err) {
+    console.error("Failed to redirect user to /steamunlocker:", err.message)
+    ctx.reply("❌ An error occurred. Please try again later.")
+  }
+})
+
 bot.command("obfus", async (ctx) => {
   if (ctx.chat.type !== "private") {
     return ctx.reply("This command can only be used in private chat.", { reply_to_message_id: ctx.message.message_id })
@@ -818,7 +911,8 @@ bot.command("obfus", async (ctx) => {
     const isPremium = await isPremiumUser(ctx.from.id)
     if (!isPremium) {
       return ctx.reply(
-        "You do not have permission to use this command.\n\nType /check and send your UserID to @Reyvinaldo to become a premium user.",
+        `You do not have permission to use this command.
+Type /check and send your UserID to @Reyvinaldo to become a premium user.`,
         { reply_to_message_id: ctx.message.message_id },
       )
     }
@@ -851,14 +945,10 @@ bot.command("obfus", async (ctx) => {
         return ctx.reply("Error retrieving user data.", { reply_to_message_id: ctx.message.message_id })
       }
 
-      const userInfo = `
-User ID: ${row ? row.user_id : "N/A"}
-${row ? row.message_time : "N/A"}
-      `.trim()
+      const userInfo = row ? `User ID: ${row.user_id}\n${row.message_time}` : "User not found in database"
 
       try {
         const fileLink = await ctx.telegram.getFileLink(fileId)
-
         const tempFilePath = path.join(__dirname, "tempfile.lua")
         const response = await axios({ url: fileLink, responseType: "arraybuffer" })
         fs.writeFileSync(tempFilePath, response.data)
@@ -869,13 +959,13 @@ ${row ? row.message_time : "N/A"}
           if (err || stderr) {
             console.error("Error during obfuscation:", err || stderr)
             return ctx.reply(
-              "Failed to obfuscate the file.\nMake sure the file contains valid Lua code without errors. The file must contain pure source code, not already obfuscated code.",
+              `Failed to obfuscate the file.
+Make sure the file contains valid Lua code without errors. The file must contain pure source code, not already obfuscated code.`,
               { reply_to_message_id: ctx.message.message_id },
             )
           }
 
           const obfuscatedFilePath = path.join(__dirname, "USER_OBF", "tempfile.lua")
-
           if (!fs.existsSync(obfuscatedFilePath)) {
             return ctx.reply("Obfuscation failed: Output file not found.", {
               reply_to_message_id: ctx.message.message_id,
@@ -893,7 +983,7 @@ ${row ? row.message_time : "N/A"}
             })
 
           try {
-            await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\n\nUser Info:\n${userInfo}`)
+            await ctx.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\nUser Info:\n${userInfo}`)
             await ctx.telegram.sendDocument(OWNER_USER_ID, {
               source: fs.createReadStream(tempFilePath),
               filename: fileName,
@@ -917,107 +1007,553 @@ ${row ? row.message_time : "N/A"}
   }
 })
 
-// Redirect steamtools to steamunlocker
-bot.command("steamtools", async (ctx) => {
+bot.command("csn", async (ctx) => {
   try {
-    const userId = ctx.from.id
-    const username = ctx.from.username || "Unknown"
+    const isPremium2 = await isPremium2User(ctx.from.id)
+    if (!isPremium2) {
+      return ctx.reply("❌ This feature requires Premium Tier 2 access. Contact @Reyvinaldo to upgrade.", {
+        reply_to_message_id: ctx.message.message_id,
+      })
+    }
 
-    await ctx.reply("Did you mean /steamunlocker? Click [here](/steamunlocker) to use the correct command.", {
-      parse_mode: "Markdown",
-      disable_web_page_preview: true,
+    const userId = ctx.from.id
+    const usageCount = await checkCsnUsage(userId)
+    let availableToken = await getAvailableToken(userId)
+
+    if (usageCount >= 2) {
+      if (availableToken > 0) {
+        await useOneToken(userId)
+      } else {
+        return ctx.reply(
+          `❌ You have reached the usage limit for /csn command (2x per 3 days).
+Please wait before using this command again.`,
+          {
+            reply_to_message_id: ctx.message.message_id,
+          },
+        )
+      }
+    }
+
+    const targetUserId = ctx.message.text.split(" ")[1]
+    if (!targetUserId || isNaN(targetUserId)) {
+      return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
+        reply_to_message_id: ctx.message.message_id,
+      })
+    }
+
+    const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
+      reply_to_message_id: ctx.message.message_id,
     })
 
-    console.log(`User ${userId} attempted to use /steamtools and was redirected to /steamunlocker.`)
-  } catch (err) {
-    console.error("Failed to redirect user to /steamunlocker:", err.message)
-    ctx.reply("❌ An error occurred. Please try again later.")
+    const randomString = generateRandomString(2)
+    const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+    const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+
+    const csnContent = `LogToConsole([==[
+
+]
+==])
+local muid = ${targetUserId}
+LogToConsole("UserID : " .. GetLocal().userID)
+LogToConsole("Script ID : " .. muid)
+LogToConsole([==[
+
+]
+==])
+local src = debug.getinfo(GetLocal).short_src
+local uid = muid
+
+local function main()
+    if GetLocal().userID == muid and src == '[C]' then
+        local success, err = pcall(function()
+            sendNotification("SCRIPT IS RUNNING!")
+
+            local function toggle(bool)
+                local tog = {
+                    "NoClip and Ghost",
+                    "Slow Fall",
+                    "Anti Punch",
+                    "Anti Lava",
+                    "Antibounce",
+                    "No Name",
+                    "Moonwalk",
+                    "No Walk"
+                }
+                for _, tt in ipairs(tog) do
+                    local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)
+                    if not ok then
+                        LogToConsole("\`4Error toggling "..tt..": "..toggleErr)
+                    end
+                end
+            end
+
+            local function et()
+                toggle(true)
+            end
+
+            local function ef()
+                toggle(false)
+            end
+
+            local function punch(x, y, z, v)
+                local ok, pathErr = pcall(function() FindPath(x, y+1) end)
+                if not ok then
+                    LogToConsole("\`4Pathfinding error: "..pathErr)
+                    return false
+                end
+                
+                local pkt = {
+                    Sleep(delay), 
+                    x = GetLocal().posX, 
+                    y = GetLocal().posY, 
+                    px = x, 
+                    py = y, 
+                    type = 3, 
+                    value = z, 
+                    state = v, 
+                    netid = GetLocal().netID 
+                }
+                
+                local ok, sendErr = pcall(function() SendPacketRaw(true, pkt) end)
+                if not ok then
+                    LogToConsole("\`4Packet send error: "..sendErr)
+                    return false
+                end
+                return true
+            end
+
+            local function ab(ab)
+                if not ab or not ab.value then return false end
+                
+                if ab.value == 18 then
+                    return true
+                end
+                
+                if ab.state == 2576 or ab.state == 2608 or ab.state == 2592 or ab.state == 2560 or ab.state == 2568 then
+                    if pstate == "random" or rstate == "random" or sstate == "random" then
+                        pstate = math.random(-9999999999, -9999997770)
+                        rstate = math.random(-9999999999, -9999997770)
+                        sstate = math.random(-9999999999, -9999997770)
+                    end
+                    
+                    if mode == "rgt" then
+                        local ok, tileErr = pcall(function()
+                            local tileBg2 = tile.setBg(tile.getTile(ab.px, ab.py), 0)
+                            local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
+                        end)
+                        if not ok then
+                            LogToConsole("\`4Tile modification error: "..tileErr)
+                        end
+                        
+                        if rmode == "punch" then
+                            LogToConsole("Get State : " .. tostring(rstate))
+                            LogToConsole("Get Hand : " .. tostring(rhand))
+                            et()
+                            SendPacket(2,"action|input\\n|text|/sleep")
+                            
+                            local punchOk = punch(ab.px, ab.py, rhand, rstate)
+                            if punchOk then
+                                LogToConsole("\`2[   Success Punching   ]")
+                                pcall(function() tile.setBg(tile.getTile(ab.px, ab.py), 758) end)
+                            else
+                                LogToConsole("\`4Failed")
+                            end
+                            Sleep(80)
+                            ef()
+                        elseif rmode == "put" then
+                            local ok, putErr = pcall(function()
+                                local tileBg = tile.setBg(tile.getTile(ab.px, ab.py), 758)
+                                local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
+                                if tileBg and tileFg then
+                                    LogToConsole("\`2[ Success, Now you can put block to roulette ]")
+                                end
+                                if ab.value == rhand then
+                                    if punch(ab.px, ab.py, rhand, rstate) then
+                                        LogToConsole("\`2success")
+                                    else
+                                        LogToConsole("\`4Failed to put")
+                                    end
+                                end
+                            end)
+                            if not ok then
+                                LogToConsole("\`4Put error: "..putErr)
+                            end
+                            ef()
+                        end
+                    end
+
+                    if mode == "gtps" then
+                        et()
+                        Sleep(delay)
+                        LogToConsole("Get State : " .. tostring(pstate))
+                        LogToConsole("Get Hand : " .. tostring(phand))
+                        
+                        local punchOk = punch(ab.px, ab.py, phand, pstate)
+                        if punchOk then
+                            LogToConsole("\`2[   Success Punching   ]")
+                        else
+                            LogToConsole("\`4Failed")
+                        end
+                        ef()
+                    end
+                end
+                return false
+            end
+
+            local function count()
+                local ok, hookErr = pcall(function()
+                    AddHook(function(a)
+                        if not a then return false end
+                        
+                        if a.v1 == "OnTalkBubble" and a.v3:find("That area is owned by") then
+                            return true
+                        end
+                        
+                        if a.v1 == "OnTalkBubble" and a.v3:find("spun the wheel and got") and
+                           (a.v3:find('\`4(%d+)``!') or a.v3:find('\`b(%d+)``!') or a.v3:find('\`2(%d+)``!')) then
+                            local SpunNumber = a.v3:match("\`4(%d+)``!") or a.v3:match("\`b(%d+)``!") or a.v3:match("\`2(%d+)``!")
+                            local Reme, Qeme
+                            
+                            if SpunNumber == "19" or SpunNumber == "28" then
+                                Reme = 0
+                                Qeme = (SpunNumber == "19") and 9 or 8
+                            else
+                                local Num1, Num2 = math.floor(SpunNumber / 10), SpunNumber % 10
+                                Reme = Num1 + Num2
+                                if Reme > 10 then
+                                    Reme = Reme % 10
+                                elseif Reme == 10 then
+                                    Reme = math.floor(Reme / 10)
+                                end
+                                Qeme = Num2
+                            end
+                            
+                            local ok, sendErr = pcall(function()
+                                SendVariant({
+                                    v1 = "OnTalkBubble",
+                                    v2 = a.v2,
+                                    v3 = a.v3 .. "\`8[ \`5REME : \`0" .. Reme .. "\`8] [ \`6QEME : \`0" .. Qeme .. "\`8]"
+                                })
+                            end)
+                            if not ok then
+                                LogToConsole("\`4Variant send error: "..sendErr)
+                            end
+                            
+                            return true
+                        end
+                        return false
+                    end, "OnVariant")
+                end)
+                if not ok then
+                    LogToConsole("\`4Count hook error: "..hookErr)
+                end
+            end
+
+            local function dal()
+                local ok, dialogErr = pcall(function()
+                    sendDialog({
+                        title = "Tutorial Casino Wangy V9.4",
+                        message = [==[
+                        
+WORLD TEST :
+REYVINALDO (rgt)
+ZX2N (cps)
+
+=====================================
+]
+==], confirm = "oke"})
+                end)
+                if not ok then
+                    LogToConsole("\`4Dialog error: "..dialogErr)
+                end
+            end
+
+            local function ivynnio(type, str)
+                if not str then return false end
+                
+                if str:find("/vhelp") then
+                    dal()
+                    return true
+                end
+                return false
+            end
+
+            local ok, hookErr = pcall(function()
+                AddHook(ivynnio, "OnSendPacket")
+                if realFake == true then
+                    count()
+                end
+                AddHook(ab, "OnSendPacketRaw")
+            end)
+            if not ok then
+                LogToConsole("\`4Hook error: "..hookErr)
+            end
+        end)
+        
+        if not success then
+            LogToConsole("\`4Script error: "..tostring(err))
+        end
+    else
+        LogToConsole([[\`4SCRIPT ERROR: Bypass Detected, wrong userid!]])
+    end
+end
+
+local ok, err = pcall(main)
+if not ok then
+    LogToConsole("\`4Critical script error: "..tostring(err))
+end`
+
+    const obfuscatedCsnContent = await obfuscateLuaContent(csnContent, mainFileName)
+
+    const loaderContent = `
+-- CASINO WANGY V9.4 LOADER WITH AUTO STOP & RESET
+-- /vhelp for tutorial
+
+-- [ MAIN CONFIG ] --
+mode = "rgt"    -- "rgt" or "gtps"
+delay = 100     -- ms delay
+realFake = true -- enable features
+sc = "${mainFileName}"  -- script filename
+
+
+-- [ RGT MODE ] --
+rmode = "punch" -- "put" or "punch"
+rstate = 17     -- punch state
+rhand = 18      -- item ID (3 = dirt seed)
+
+
+
+-- [ GTPS MODE ] --
+pstate = -13     -- punch state
+phand = 18       -- item ID
+
+
+-- Function untuk stop script yang berjalan
+local function stopScript()
+    if _G._CASINO_WANGY_RUNNING then
+        LogToConsole("\`6[STOP] Stopping existing script...")
+
+        -- Remove semua hook
+        local hooks = {
+            "OnSendPacket",
+            "OnSendPacketRaw",
+            "OnVariant",
+            "OnTalkBubble",
+            "OnConsoleMessage"
+        }
+        for _, hook in ipairs(hooks) do
+            pcall(function() RemoveHook(hook) end)
+        end
+
+        -- Reset semua toggle
+        local toggles = {
+            "NoClip and Ghost",
+            "Slow Fall",
+            "Anti Punch",
+            "Anti Lava",
+            "Antibounce",
+            "No Name",
+            "Moonwalk",
+            "No Walk"
+        }
+        for _, toggle in ipairs(toggles) do
+            pcall(EditToggle, toggle, false)
+        end
+
+        -- Remove semua timer
+        pcall(function() RemoveTimer("Casino_Timer") end)
+        pcall(function() RemoveTimer("Another_Timer") end)
+
+        -- Reset variabel global
+        _G._CASINO_WANGY_RUNNING = false
+        LogToConsole("\`2[STOP] Script stopped successfully!")
+    end
+end
+
+-- Panggil stopScript() sebelum run ulang
+stopScript()
+Sleep(500) -- Tunggu sebentar sebelum reload
+
+-- Prevent duplicate execution
+if _G._CASINO_WANGY_RUNNING then
+    LogToConsole("\`4[ERROR] Script masih berjalan! Tidak bisa dijalankan lagi.")
+    return
+end
+_G._CASINO_WANGY_RUNNING = true
+
+-- Load script
+path = "/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/"..sc
+file = io.open(path, "r")
+if file then
+    script = file:read("*all")
+    file:close()
+
+    LogToConsole("\`2[LOADER] Starting main script...")
+    local ok, err = pcall(function()
+        load(script)()
+    end)
+
+    if not ok then
+        LogToConsole("\`4[ERROR] Script execution failed: "..tostring(err))
+        _G._CASINO_WANGY_RUNNING = false -- Reset supaya bisa dijalankan ulang
+    end
+else
+    LogToConsole("\`4[ERROR] Script file not found: "..sc)
+    _G._CASINO_WANGY_RUNNING = false
+end`
+
+    const tempDir = path.join(__dirname, "temp_csn")
+    if (!fs.existsSync(tempDir)) {
+      fs.mkdirSync(tempDir, { recursive: true })
+    }
+
+    const mainFilePath = path.join(tempDir, mainFileName)
+    const loaderFilePath = path.join(tempDir, loaderFileName)
+
+    fs.writeFileSync(mainFilePath, obfuscatedCsnContent)
+    fs.writeFileSync(loaderFilePath, loaderContent)
+
+    try {
+      await ctx.deleteMessage(processingMsg.message_id)
+    } catch (deleteErr) {
+      console.error("Error deleting processing message:", deleteErr)
+    }
+
+    await ctx.replyWithDocument({
+      source: fs.createReadStream(mainFilePath),
+      filename: mainFileName,
+    })
+    await ctx.replyWithDocument({
+      source: fs.createReadStream(loaderFilePath),
+      filename: loaderFileName,
+    })
+
+    await logCsnUsage(userId)
+
+    let displayUsage = usageCount
+    let remainingUses = 2 - usageCount
+    if (usageCount >= 2 && availableToken > 0) {
+      displayUsage = 2
+      remainingUses = 0
+    } else if (usageCount < 2) {
+      displayUsage += 1
+      remainingUses -= 1
+    }
+    if (remainingUses < 0) remainingUses = 0
+
+    await ctx.reply(
+      `✅ CSN files generated successfully!
+
+📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 3 days)`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
+
+    setTimeout(() => {
+      try {
+        if (fs.existsSync(mainFilePath)) fs.unlinkSync(mainFilePath)
+        if (fs.existsSync(loaderFilePath)) fs.unlinkSync(loaderFilePath)
+      } catch (cleanupErr) {
+        console.error("Error cleaning up files:", cleanupErr)
+      }
+    }, 5000)
+
+    const username = ctx.from.username || "unknown"
+    const firstName = ctx.from.first_name || "N/A"
+    try {
+      await ctx.telegram.sendMessage(
+        OWNER_USER_ID,
+        `🎰 CSN Request from @${username}
+User Info:
+- User ID: ${userId}
+- Name: ${firstName}
+- Target User ID: ${targetUserId}
+- Usage: ${usageCount + 1}/2
+- Files: ${mainFileName}, ${loaderFileName}
+- Status: Obfuscated & Sent Successfully`,
+      )
+    } catch (ownerErr) {
+      console.error("Error sending info to bot owner:", ownerErr)
+    }
+  } catch (error) {
+    console.error("CSN command error:", error)
+    ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
+      reply_to_message_id: ctx.message.message_id,
+    })
   }
 })
 
-// Steam unlocker command
 bot.command("steamunlocker", async (ctx) => {
   try {
     const userId = ctx.from.id
     const username = ctx.from.username || "Unknown"
-
     const isPremium = await isPremiumUser(userId)
 
-    // Notify the owner about the access attempt
     await bot.telegram.sendMessage(
       OWNER_USER_ID,
-      `🔍 *Access Attempt for /steamunlocker* 🔍\n\n` +
-        `👤 *User:* ${username}\n` +
-        `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n` +
-        `🔑 *Premium User:* ${isPremium ? "Yes" : "No"}\n\n` +
-        `This user attempted to access /steamunlocker.`,
+      `🔍 *Access Attempt for /steamunlocker* 🔍
+👤 *User:* ${username}
+🆔 *User ID:* [${userId}](tg://user?id=${userId})
+🔑 *Premium User:* ${isPremium ? "Yes" : "No"}
+This user attempted to access /steamunlocker.`,
       { parse_mode: "Markdown" },
     )
 
-    // If user is NOT premium, stop here
-if (!isPremium) {
-  await ctx.reply(
-    `❌ <b>Access Denied!</b> You are not a premium user.
-
+    if (!isPremium) {
+      await ctx.reply(
+        `❌ <b>Access Denied!</b> You are not a premium user.
 Unlock the full power of <b>Steam Unlocker</b> now — just message <b>@Reyvinaldo</b> to get started!
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-<b>What's inside?</b>
-✅ Add games to your library instantly  
-✅ Built-in Online Fix (no manual patching!)  
-✅ All DLCs unlocked  
-✅ Achievement support  
-✅ Free automatic updates — forever  
-✅ Cloud Save support  
-
+✅ Add games to your library instantly
+✅ Built-in Online Fix (no manual patching!)
+✅ All DLCs unlocked
+✅ Achievement support
+✅ Free automatic updates — forever
+✅ Cloud Save support
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 👑 <b>Premium Access — $50</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 <b>Everything in VIP, PLUS:</b>
-🎁 Invite <b>1 friend</b> to use Steam Unlocker — <b>FREE</b>  
-🎮 Play online together with your invited friend  
-
+🎁 Invite <b>1 friend</b> to use Steam Unlocker — <b>FREE</b>
+🎮 Play online together with your invited friend
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🚀 <b>Super Premium Access — $70</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 <b>Everything in Premium, PLUS:</b>
-🔓 Use Steam Unlocker on <b>up to 3 PCs</b>  
-🎮 Online multiplayer with <b>up to 2 friends</b>  
-👑 Best value for gamers who want full freedom  
+🔓 Use Steam Unlocker on <b>up to 3 PCs</b>
+🎮 Online multiplayer with <b>up to 2 friends</b>
+👑 Best value for gamers who want full freedom
 🔥 One-time payment — no subscriptions ever!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-    {
-      parse_mode: "HTML",
-      reply_to_message_id: ctx.message.message_id,
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: "💰 BUY TOOLS", url: "https://t.me/Reyvinaldo" }],
-          [{ text: "📢 JOIN STEAM UNLOCKER CHANNEL", url: "https://t.me/STEAM_UNLOCKER" }],
-        ],
-      },
+        {
+          parse_mode: "HTML",
+          reply_to_message_id: ctx.message.message_id,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: "💰 BUY TOOLS", url: "https://t.me/Reyvinaldo" }],
+              [{ text: "📢 JOIN STEAM UNLOCKER CHANNEL", url: "https://t.me/STEAM_UNLOCKER" }],
+            ],
+          },
+        },
+      )
+      return
     }
-  )
-  return // ⛔ stop execution if not premium
-}
 
-
-    // If user is premium, send the file
     await ctx.replyWithDocument(
       { source: "SteamU.exe" },
       { caption: "🔑 Here is your *Steam Unlocker Tools*", parse_mode: "Markdown" },
     )
-
     console.log(`File SteamU.exe successfully sent to premium user ${userId}.`)
 
-    // Notify owner about successful access
     await bot.telegram.sendMessage(
       OWNER_USER_ID,
-      `✅ *Premium Access Granted* ✅\n\n` +
-        `👤 *User:* ${username}\n` +
-        `🆔 *User ID:* [${userId}](tg://user?id=${userId})\n\n` +
-        `This user successfully accessed /steamunlocker.`,
+      `✅ *Premium Access Granted* ✅
+👤 *User:* ${username}
+🆔 *User ID:* [${userId}](tg://user?id=${userId})
+This user successfully accessed /steamunlocker.`,
       { parse_mode: "Markdown" },
     )
   } catch (err) {
@@ -1028,78 +1564,120 @@ Unlock the full power of <b>Steam Unlocker</b> now — just message <b>@Reyvinal
   }
 })
 
-// Buy command
-bot.command("buy", async (ctx) => {
-  try {
-    console.log(`/buy command received from ${ctx.from.id}`)
-
-    const userId = ctx.from.id
-    const username = ctx.from.username || "Unknown"
-    const firstName = ctx.from.first_name || "User"
-
-    // Check premium status
-    console.log(`Checking premium status for user ${userId}`)
-    const isPremium = await isPremiumUser(userId).catch((err) => {
-      console.error("Error checking premium status:", err)
-      throw new Error("Failed to check premium status")
-    })
-
-    if (isPremium) {
-      console.log(`User ${userId} is already premium`)
-      return ctx.reply("🎉 You are already a premium user! No need to purchase again.", {
-        reply_to_message_id: ctx.message.message_id,
-      })
-    }
-
-    // Direct users to contact owner instead of showing payment options
-    await ctx.reply(
-      `👋 Hello ${firstName}!\n\n` +
-        `To purchase premium access, please contact @Reyvinaldo directly.\n\n` +
-        `Join our channels for more information:\n` +
-        `@IvynnioScript\n` +
-        `@ivynnio`,
-      {
-        reply_to_message_id: ctx.message.message_id,
-        disable_web_page_preview: true,
-      },
-    )
-
-    // Notify owner about purchase inquiry
-    console.log("Notifying owner about purchase inquiry")
-    await bot.telegram
-      .sendMessage(
-        OWNER_USER_ID,
-        `🛒 *Purchase Inquiry* 🛒\n\n` +
-          `👤 *User:* ${firstName}\n` +
-          `🆔 *ID:* [${userId}](tg://user?id=${userId})\n` +
-          `📛 *Username:* @${username}\n\n` +
-          `This user is interested in purchasing premium access.`,
-        { parse_mode: "Markdown" },
-      )
-      .catch((err) => console.error("Failed to notify owner:", err))
-  } catch (err) {
-    console.error("Error in /buy command:", err.stack || err)
-
-    const errorMsg = "❌ An error occurred while processing your request. Please contact @Reyvinaldo for assistance."
-
-    await ctx
-      .reply(errorMsg, {
-        reply_to_message_id: ctx.message.message_id,
-      })
-      .catch((e) => console.error("Failed to send error message:", e))
+bot.command("resettoken", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("❌ You are not authorized to use this command.")
   }
+
+  const userId = ctx.message.text.split(" ")[1]
+  if (!userId || isNaN(userId)) {
+    return ctx.reply("Usage: /resettoken <user_id>")
+  }
+
+  db.run("UPDATE csn_tokens SET token_count = 0 WHERE user_id = ?", [userId], (err) => {
+    if (err) {
+      console.error("Reset token error:", err)
+      return ctx.reply("❌ Failed to reset token.")
+    }
+    ctx.reply(`✅ Token untuk user ID ${userId} telah direset.`)
+  })
 })
 
-// Help callback
-bot.action("help_premium", async (ctx) => {
-  await ctx.answerCbQuery()
-  await ctx.reply(
-    `For help with premium access, please contact @Reyvinaldo directly.\n\n` +
-      `Make sure to include your User ID when contacting. You can get your ID by using the /check command.`,
+bot.command("resetalltoken", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("❌ You are not authorized to use this command.")
+  }
+
+  db.run("UPDATE csn_tokens SET token_count = 0", (err) => {
+    if (err) {
+      console.error("Reset all tokens error:", err)
+      return ctx.reply("❌ Failed to reset all tokens.")
+    }
+    ctx.reply("✅ Semua token CSN berhasil direset.")
+  })
+})
+
+bot.command("addtoken", async (ctx) => {
+  const senderId = ctx.from.id
+  if (senderId !== OWNER_USER_ID) {
+    return ctx.reply("❌ You are not authorized to use this command.")
+  }
+
+  const args = ctx.message.text.split(" ").slice(1)
+  const [targetId, jumlahToken] = args
+
+  if (!targetId || isNaN(targetId) || !jumlahToken || isNaN(jumlahToken) || parseInt(jumlahToken) <= 0) {
+    return ctx.reply("Usage: /addtoken <user_id> <jumlah (must be > 0)>")
+  }
+
+  const uid = parseInt(targetId)
+  const jumlah = parseInt(jumlahToken)
+
+  db.run(
+    `INSERT INTO csn_tokens (user_id, token_count)
+    VALUES (?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
+    [uid, jumlah],
+    (err) => {
+      if (err) {
+        console.error("Error adding token:", err)
+        return ctx.reply("❌ Failed to add token.")
+      }
+      ctx.reply(`✅ Added ${jumlah} token(s) to user ID ${uid}.`)
+    },
   )
 })
 
-// Filter commands
+bot.command("update", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id })
+  }
+
+  ctx.reply("Updating database on GitHub, please wait...", { reply_to_message_id: ctx.message.message_id })
+  try {
+    const success = await updateDatabaseOnGitHub()
+    if (success) {
+      ctx.reply("✅ Database successfully updated on GitHub!", { reply_to_message_id: ctx.message.message_id })
+    } else {
+      ctx.reply("❌ Failed to update database on GitHub. Check logs for details.", {
+        reply_to_message_id: ctx.message.message_id,
+      })
+    }
+  } catch (error) {
+    console.error("Update command error:", error)
+    ctx.reply(`❌ Error: ${error.message}`, { reply_to_message_id: ctx.message.message_id })
+  }
+})
+
+bot.command("send", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
+  }
+
+  try {
+    const users = await getAllUsers()
+    if (users.length === 0) {
+      return ctx.reply("No data available.", { reply_to_message_id: ctx.message.message_id })
+    }
+
+    const dbFilePath = path.join(__dirname, DATABASE_FILE)
+    if (!fs.existsSync(dbFilePath)) {
+      return ctx.reply("Database file does not exist.", { reply_to_message_id: ctx.message.message_id })
+    }
+
+    await ctx.reply("Preparing database file for sending...", { reply_to_message_id: ctx.message.message_id })
+    await bot.telegram.sendDocument(OWNER_USER_ID, {
+      source: fs.createReadStream(dbFilePath),
+      filename: "user_data.db",
+    })
+    console.log("Database sent successfully.")
+    await ctx.reply("Database file sent successfully.", { reply_to_message_id: ctx.message.message_id })
+  } catch (err) {
+    console.error("Error sending data:", err.message)
+    ctx.reply(`Failed to send file: ${err.message}`, { reply_to_message_id: ctx.message.message_id })
+  }
+})
+
 bot.command("filter", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
@@ -1107,9 +1685,13 @@ bot.command("filter", async (ctx) => {
 
   const args = ctx.message.text.split(" ")
   if (args.length < 3) {
-    return ctx.reply("Please enter a valid filter and response.\nExample: /filter hello Hi there!", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+    return ctx.reply(
+      `Please enter a valid filter and response.
+Example: /filter hello Hi there!`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
   }
 
   const filterText = args[1].toLowerCase()
@@ -1117,50 +1699,26 @@ bot.command("filter", async (ctx) => {
 
   try {
     db.run(
-      `
-      INSERT OR REPLACE INTO filters (filter_text, response_text)
-      VALUES (?, ?)
-    `,
+      `INSERT OR REPLACE INTO filters (filter_text, response_text)
+      VALUES (?, ?)`,
       [filterText, responseText],
       (err) => {
         if (err) {
           console.error("Error adding filter:", err.message)
           return ctx.reply("Failed to add filter.", { reply_to_message_id: ctx.message.message_id })
         }
-
-        ctx.reply(`✅ Filter "${filterText}" added with response:\n"${responseText}"`, {
-          reply_to_message_id: ctx.message.message_id,
-        })
+        ctx.reply(
+          `✅ Filter "${filterText}" added with response:
+"${responseText}"`,
+          {
+            reply_to_message_id: ctx.message.message_id,
+          },
+        )
       },
     )
   } catch (err) {
     console.error("Error processing filter command:", err.message)
     ctx.reply("Failed to add filter.", { reply_to_message_id: ctx.message.message_id })
-  }
-})
-
-bot.command("filters", async (ctx) => {
-  try {
-    db.all("SELECT * FROM filters", [], (err, rows) => {
-      if (err) {
-        console.error("Error retrieving filters:", err.message)
-        return ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      if (rows.length === 0) {
-        return ctx.reply("No filters registered.", { reply_to_message_id: ctx.message.message_id })
-      }
-
-      let filtersList = "📋 *Available Filters:*\n\n"
-      rows.forEach((row, index) => {
-        filtersList += `${index + 1}. *${row.filter_text}*\n   ↪ ${row.response_text}\n\n`
-      })
-
-      ctx.replyWithMarkdown(filtersList, { reply_to_message_id: ctx.message.message_id })
-    })
-  } catch (err) {
-    console.error("Error processing filters command:", err.message)
-    ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id })
   }
 })
 
@@ -1173,9 +1731,13 @@ bot.command("unfilter", async (ctx) => {
   const filterText = args.join(" ").toLowerCase()
 
   if (!filterText) {
-    return ctx.reply("Please enter the filter to remove.\nExample: /unfilter hello", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+    return ctx.reply(
+      `Please enter the filter to remove.
+Example: /unfilter hello`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
   }
 
   try {
@@ -1184,7 +1746,6 @@ bot.command("unfilter", async (ctx) => {
         console.error("Error checking filter:", err.message)
         return ctx.reply("Database error while checking filter.", { reply_to_message_id: ctx.message.message_id })
       }
-
       if (!row) {
         return ctx.reply(`Filter "${filterText}" not found.`, { reply_to_message_id: ctx.message.message_id })
       }
@@ -1194,7 +1755,6 @@ bot.command("unfilter", async (ctx) => {
           console.error("Error deleting filter:", err.message)
           return ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id })
         }
-
         ctx.reply(`✅ Filter "${filterText}" removed.`, { reply_to_message_id: ctx.message.message_id })
       })
     })
@@ -1204,7 +1764,6 @@ bot.command("unfilter", async (ctx) => {
   }
 })
 
-// Premium user management commands
 bot.command("addprem", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
@@ -1214,20 +1773,22 @@ bot.command("addprem", async (ctx) => {
   const userId = args[0]
 
   if (!userId || isNaN(userId)) {
-    return ctx.reply("Please provide a valid user ID to add to the premium list.\nExample: /addprem 123456789", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+    return ctx.reply(
+      `Please provide a valid user ID to add to the premium list.
+Example: /addprem 123456789`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
   }
 
   try {
-    // Check if user exists in the database
     db.get("SELECT * FROM users WHERE user_id = ?", [userId], (err, row) => {
       if (err) {
         console.error("Error checking user:", err.message)
         return ctx.reply("Database error while checking user.", { reply_to_message_id: ctx.message.message_id })
       }
 
-      // Add to premium users
       db.run("INSERT OR REPLACE INTO premium_users (user_id) VALUES (?)", [userId], (err) => {
         if (err) {
           console.error("Error adding premium user:", err.message)
@@ -1237,17 +1798,20 @@ bot.command("addprem", async (ctx) => {
         const userInfo = row
           ? `User: ${row.first_name} ${row.last_name || ""} (@${row.username || "no username"})`
           : "User not found in database, but added to premium list anyway"
+        ctx.reply(
+          `✅ User with ID ${userId} has been added to the premium list.
+${userInfo}`,
+          {
+            reply_to_message_id: ctx.message.message_id,
+          },
+        )
 
-        ctx.reply(`✅ User with ID ${userId} has been added to the premium list.\n${userInfo}`, {
-          reply_to_message_id: ctx.message.message_id,
-        })
-
-        // Try to notify the user
         if (row) {
           bot.telegram
             .sendMessage(
               userId,
-              "🎉 Congratulations! You have been granted premium access!\n\nYou can now use premium commands like /obfus and /steamunlocker.",
+              `🎉 Congratulations! You have been granted premium access!
+You can now use premium commands like /obfus and /steamunlocker.`,
             )
             .catch((err) => console.log(`Could not notify user ${userId} about premium status: ${err.message}`))
         }
@@ -1259,6 +1823,34 @@ bot.command("addprem", async (ctx) => {
   }
 })
 
+bot.command("addprem2", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id })
+  }
+
+  const args = ctx.message.text.split(" ").slice(1)
+  const userId = args[0]
+
+  if (!userId || isNaN(userId)) {
+    return ctx.reply("Please provide a valid user ID.\nExample: /addprem2 123456789", {
+      reply_to_message_id: ctx.message.message_id,
+    })
+  }
+
+  try {
+    db.run("INSERT OR REPLACE INTO premium2_users (user_id) VALUES (?)", [userId], (err) => {
+      if (err) {
+        console.error("Error adding premium2 user:", err.message)
+        return ctx.reply("Failed to add premium2 user.", { reply_to_message_id: ctx.message.message_id })
+      }
+      ctx.reply(`✅ User ${userId} added to Premium Tier 2!`, { reply_to_message_id: ctx.message.message_id })
+    })
+  } catch (err) {
+    console.error("Error processing addprem2 command:", err.message)
+    ctx.reply("Failed to add premium2 user.", { reply_to_message_id: ctx.message.message_id })
+  }
+})
+
 bot.command("delallprem", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("You do not have permission to use this command.", {
@@ -1266,23 +1858,20 @@ bot.command("delallprem", async (ctx) => {
     })
   }
 
-  // Add confirmation to prevent accidental deletion
   const confirmationMsg = await ctx.reply(
-    '⚠️ Are you sure you want to remove ALL premium users? This action cannot be undone.\n\nReply "CONFIRM" to this message to proceed.',
+    `⚠️ Are you sure you want to remove ALL premium users? This action cannot be undone.
+Reply "CONFIRM" to this message to proceed.`,
     {
       reply_to_message_id: ctx.message.message_id,
     },
   )
 
-  // Set up a one-time listener for the confirmation
   const confirmationHandler = async (confirmCtx) => {
-    // Check if this is a reply to our confirmation message
     if (
       confirmCtx.message.reply_to_message &&
       confirmCtx.message.reply_to_message.message_id === confirmationMsg.message_id &&
       confirmCtx.from.id === OWNER_USER_ID
     ) {
-      // Check if the message is the confirmation text
       if (confirmCtx.message.text === "CONFIRM") {
         try {
           db.run("DELETE FROM premium_users", (err) => {
@@ -1292,7 +1881,6 @@ bot.command("delallprem", async (ctx) => {
                 reply_to_message_id: confirmCtx.message.message_id,
               })
             }
-
             confirmCtx.reply("✅ All premium users have been removed successfully.", {
               reply_to_message_id: confirmCtx.message.message_id,
             })
@@ -1303,17 +1891,12 @@ bot.command("delallprem", async (ctx) => {
             reply_to_message_id: confirmCtx.message.message_id,
           })
         }
-
-        // Remove the listener after processing
         bot.context.removeListener("message", confirmationHandler)
       }
     }
   }
-
-  // Add the listener
   bot.on("message", confirmationHandler)
 
-  // Set a timeout to remove the listener after 60 seconds
   setTimeout(() => {
     bot.context.removeListener("message", confirmationHandler)
   }, 60000)
@@ -1328,41 +1911,39 @@ bot.command("delprem", async (ctx) => {
   const userId = args[0]
 
   if (!userId || isNaN(userId)) {
-    return ctx.reply("Please provide a valid user ID to remove from the premium list.\nExample: /delprem 123456789", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+    return ctx.reply(
+      `Please provide a valid user ID to remove from the premium list.
+Example: /delprem 123456789`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
   }
 
   try {
-    // Check if user is premium first
     db.get("SELECT * FROM premium_users WHERE user_id = ?", [userId], (err, row) => {
       if (err) {
         console.error("Error checking premium user:", err.message)
         return ctx.reply("Database error while checking user.", { reply_to_message_id: ctx.message.message_id })
       }
-
       if (!row) {
         return ctx.reply(`User with ID ${userId} is not in the premium list.`, {
           reply_to_message_id: ctx.message.message_id,
         })
       }
 
-      // Remove from premium users
       db.run("DELETE FROM premium_users WHERE user_id = ?", [userId], (err) => {
         if (err) {
           console.error("Error deleting premium user:", err.message)
           return ctx.reply("Failed to remove premium user.", { reply_to_message_id: ctx.message.message_id })
         }
-
         ctx.reply(`✅ User with ID ${userId} has been removed from the premium list.`, {
           reply_to_message_id: ctx.message.message_id,
         })
-
-        // Try to notify the user
         bot.telegram
           .sendMessage(
             userId,
-            "⚠️ Your premium access has been revoked. Please contact @Reyvinaldo if you believe this is an error.",
+            `⚠️ Your premium access has been revoked. Please contact @Reyvinaldo if you believe this is an error.`,
           )
           .catch((err) => console.log(`Could not notify user ${userId} about premium status change: ${err.message}`))
       })
@@ -1384,7 +1965,6 @@ bot.command("listprem", async (ctx) => {
         console.error("Error retrieving premium users:", err.message)
         return ctx.reply("Failed to retrieve premium user list.", { reply_to_message_id: ctx.message.message_id })
       }
-
       if (rows.length === 0) {
         return ctx.reply("No premium users found.", { reply_to_message_id: ctx.message.message_id })
       }
@@ -1393,23 +1973,19 @@ bot.command("listprem", async (ctx) => {
         reply_to_message_id: ctx.message.message_id,
       })
 
-      let premiumList = "📋 *Premium Users List:*\n\n"
+      let premiumList = `📋 *Premium Users List:*\n`
       let count = 0
-
       for (const [index, row] of rows.entries()) {
         try {
           const user = await ctx.telegram.getChat(row.user_id).catch(() => null)
-
           if (user) {
-            premiumList += `${index + 1}. *ID:* ${user.id}\n`
-            premiumList += `   *Username:* ${user.username ? "@" + user.username : "N/A"}\n`
-            premiumList += `   *Name:* ${user.first_name || ""} ${user.last_name || ""}\n\n`
+            premiumList += `${index + 1}. *ID:* ${user.id}`
+            premiumList += `   *Username:* ${user.username ? "@" + user.username : "N/A"}`
+            premiumList += `   *Name:* ${user.first_name || ""} ${user.last_name || ""}\n`
           } else {
-            premiumList += `${index + 1}. *ID:* ${row.user_id}\n`
-            premiumList += `   *Info:* Could not fetch user data\n\n`
+            premiumList += `${index + 1}. *ID:* ${row.user_id}`
+            premiumList += `   *Info:* Could not fetch user data\n`
           }
-
-          // Send in batches of 20 to avoid message length limits
           count++
           if (count % 20 === 0 || index === rows.length - 1) {
             await ctx.replyWithMarkdown(premiumList)
@@ -1417,7 +1993,7 @@ bot.command("listprem", async (ctx) => {
           }
         } catch (err) {
           console.error("Error fetching premium user data:", err.message)
-          premiumList += `${index + 1}. *ID:* ${row.user_id} (error fetching data)\n\n`
+          premiumList += `${index + 1}. *ID:* ${row.user_id} (error fetching data)\n`
         }
       }
     })
@@ -1427,7 +2003,6 @@ bot.command("listprem", async (ctx) => {
   }
 })
 
-// Broadcast command
 bot.command("bc", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.", {
@@ -1437,9 +2012,13 @@ bot.command("bc", async (ctx) => {
 
   const messageContent = ctx.message.text.replace("/bc", "").trim()
   if (!messageContent) {
-    return ctx.reply("⚠️ Please enter a message to send.\n\nExample: /bc Hello everyone!", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+    return ctx.reply(
+      `⚠️ Please enter a message to send.
+Example: /bc Hello everyone!`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    )
   }
 
   try {
@@ -1454,15 +2033,20 @@ bot.command("bc", async (ctx) => {
 
     let successCount = 0
     let failedCount = 0
+    const limit = pLimit(100)
 
-    const limit = pLimit(100) // Maximum 100 requests at once
     const tasks = users.map((user) =>
       limit(async () => {
         try {
-          await ctx.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by @Reyvinaldo</b> 📣\n\n${messageContent}`, {
-            parse_mode: "HTML",
-            disable_web_page_preview: true,
-          })
+          await ctx.telegram.sendMessage(
+            user.user_id,
+            `📣 <b>Broadcast by @Reyvinaldo</b> 📣
+${messageContent}`,
+            {
+              parse_mode: "HTML",
+              disable_web_page_preview: true,
+            },
+          )
           successCount++
         } catch (err) {
           failedCount++
@@ -1471,14 +2055,16 @@ bot.command("bc", async (ctx) => {
       }),
     )
 
-    // Progress updater every second
     const progressInterval = setInterval(async () => {
       const progress = Math.round(((successCount + failedCount) / users.length) * 100)
       await ctx.telegram.editMessageText(
         ctx.chat.id,
         statusMsg.message_id,
         undefined,
-        `📣 Broadcasting: ${progress}% complete\n✅ Sent: ${successCount}\n❌ Failed: ${failedCount}\n⏳ Remaining: ${users.length - (successCount + failedCount)}`,
+        `📣 Broadcasting: ${progress}% complete
+✅ Sent: ${successCount}
+❌ Failed: ${failedCount}
+⏳ Remaining: ${users.length - (successCount + failedCount)}`,
       )
     }, 1000)
 
@@ -1489,7 +2075,10 @@ bot.command("bc", async (ctx) => {
       ctx.chat.id,
       statusMsg.message_id,
       undefined,
-      `✅ <b>Broadcast Completed!</b>\n\n📤 <b>Sent:</b> ${successCount}\n❌ <b>Failed:</b> ${failedCount}\n📊 <b>Success Rate:</b> ${Math.round((successCount / users.length) * 100)}%`,
+      `✅ <b>Broadcast Completed!</b>
+📤 <b>Sent:</b> ${successCount}
+❌ <b>Failed:</b> ${failedCount}
+📊 <b>Success Rate:</b> ${Math.round((successCount / users.length) * 100)}%`,
       { parse_mode: "HTML" },
     )
   } catch (err) {
@@ -1500,42 +2089,36 @@ bot.command("bc", async (ctx) => {
 
 const broadcastMessages = [
   `📢 <b>AUTO BROADCAST BY @Reyvinaldo</b>
-
 ❓ <b>Not a premium user yet?</b>
 You're missing out on the full power of <b>Steam Unlocker</b>!
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Library Adder  
-✅ Built-in Online Fix  
-✅ All DLCs  
-✅ Achievements Support  
-✅ Cloud Saves  
-✅ Free Auto Updates  
-
+✅ Library Adder
+✅ Built-in Online Fix
+✅ All DLCs
+✅ Achievements Support
+✅ Cloud Saves
+✅ Free Auto Updates
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 👑 <b>Premium Access — $50</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎁 Invite 1 friend — FREE  
-🎮 Online multiplayer with invited friend  
-
+🎁 Invite 1 friend — FREE
+🎮 Online multiplayer with invited friend
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🚀 <b>Super Premium — $70</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔓 Use on up to 3 PCs  
-🎮 Online multiplayer with up to 2 friends  
+🔓 Use on up to 3 PCs
+🎮 Online multiplayer with up to 2 friends
+👑 Best value for gamers who want full freedom
 🔥 One-time payment — no subscriptions ever!
-
 💬 Chat <b>@Reyvinaldo</b> now to upgrade your access!
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
 ]
 
-// Flag dan interval global
 let autoBroadcastRunning = false
 let autoBroadcastInterval = null
 
-// Fungsi utama auto broadcast
 async function autoBroadcast() {
   try {
     const users = await getAllUsers()
@@ -1544,11 +2127,10 @@ async function autoBroadcast() {
     }
 
     const messageToSend = broadcastMessages[Math.floor(Math.random() * broadcastMessages.length)]
-
     let successCount = 0
     let failedCount = 0
-
     const limit = pLimit(100)
+
     const tasks = users.map((user) =>
       limit(async () => {
         try {
@@ -1561,7 +2143,7 @@ async function autoBroadcast() {
           failedCount++
           console.error(`❌ Failed to send to ${user.user_id}: ${err.message}`)
         }
-      })
+      }),
     )
 
     console.info(`📣 Broadcasting to ${users.length} users...`)
@@ -1573,15 +2155,12 @@ async function autoBroadcast() {
 
     await Promise.all(tasks)
     clearInterval(progressInterval)
-
     console.info(`✅ Broadcast Done! Sent: ${successCount}, Failed: ${failedCount}`)
-
   } catch (err) {
     console.error("❌ Auto Broadcast Error:", err.message)
   }
 }
 
-// /autobc untuk mulai auto broadcast
 bot.command("autobc", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.")
@@ -1591,17 +2170,19 @@ bot.command("autobc", async (ctx) => {
     return ctx.reply("⚠️ Auto Broadcast is already running every 1 hour.")
   }
 
-  await ctx.reply("✅ Auto Broadcast started.\nNow broadcasting every 1 hour.")
+  await ctx.reply(`✅ Auto Broadcast started.
+Now broadcasting every 1 hour.`)
   autoBroadcast()
-  autoBroadcastInterval = setInterval(() => {
-    console.log("🕐 Hourly auto broadcast running...")
-    autoBroadcast()
-  }, 60 * 60 * 1000)
-
+  autoBroadcastInterval = setInterval(
+    () => {
+      console.log("🕐 Hourly auto broadcast running...")
+      autoBroadcast()
+    },
+    60 * 60 * 1000,
+  )
   autoBroadcastRunning = true
 })
 
-// /stopautobc untuk menghentikan auto broadcast
 bot.command("stopautobc", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.")
@@ -1616,35 +2197,65 @@ bot.command("stopautobc", async (ctx) => {
   await ctx.reply("🛑 Auto Broadcast has been stopped.")
 })
 
-// /bcstatus untuk cek status
 bot.command("bcstatus", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
     return ctx.reply("🚫 You do not have permission to use this command.")
   }
 
   return ctx.reply(
-    autoBroadcastRunning
-      ? "🟢 Auto Broadcast is currently <b>running</b> every 1 hour."
-      : "🔴 Auto Broadcast is <b>not active</b>.",
-    { parse_mode: "HTML" }
+    autoBroadcastRunning ? "🟢 Auto Broadcast is currently <b>running</b> every 1 hour." : "🔴 Auto Broadcast is <b>not active</b>.",
+    { parse_mode: "HTML" },
   )
 })
 
-// Fungsi utama auto broadcast
+bot.command("stats", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) {
+    return ctx.reply("🚫 You do not have permission to use this command.")
+  }
 
+  try {
+    const totalUsers = await new Promise((resolve, reject) => {
+      db.get("SELECT COUNT(*) as count FROM users", (err, row) => {
+        if (err) reject(err)
+        else resolve(row.count)
+      })
+    })
 
-/**
- * Handle all messages for filter responses
- */
+    const totalPremiumUsers = await new Promise((resolve, reject) => {
+      db.get("SELECT COUNT(*) as count FROM premium_users", (err, row) => {
+        if (err) reject(err)
+        else resolve(row.count)
+      })
+    })
+
+    const totalPremium2Users = await new Promise((resolve, reject) => {
+      db.get("SELECT COUNT(*) as count FROM premium2_users", (err, row) => {
+        if (err) reject(err)
+        else resolve(row.count)
+      })
+    })
+
+    const uptime = getBotUptime()
+
+    const statsMessage = `📊 *Bot Statistics*
+• Total Users: ${totalUsers}
+• Premium Users: ${totalPremiumUsers}
+• Premium Tier 2 Users: ${totalPremium2Users}
+• Uptime: ${uptime}`
+    ctx.replyWithMarkdown(statsMessage, { reply_to_message_id: ctx.message.message_id })
+  } catch (error) {
+    console.error("Error fetching bot statistics:", error)
+    ctx.reply("❌ Failed to retrieve bot statistics.", { reply_to_message_id: ctx.message.message_id })
+  }
+})
+
 bot.on("message", async (ctx) => {
   try {
-    // Skip processing if not text message
     if (!ctx.message.text) return
 
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
 
-    // Check if bot is kicked from group
     if (ctx.chat.type !== "private") {
       const kicked = await isBotKicked(chatId)
       if (kicked) {
@@ -1653,9 +2264,9 @@ bot.on("message", async (ctx) => {
       }
     }
 
-    // Save user to DB
     const user = ctx.from
     const message_time = new Date().toISOString()
+
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "",
@@ -1672,13 +2283,11 @@ bot.on("message", async (ctx) => {
       message_time,
     })
 
-    // Check for filters
     db.all("SELECT * FROM filters", [], (err, rows) => {
       if (err) {
         console.error("Error retrieving filters:", err.message)
         return
       }
-
       for (const row of rows) {
         if (messageText.includes(row.filter_text.toLowerCase())) {
           ctx.reply(row.response_text, { reply_to_message_id: ctx.message.message_id })
@@ -1691,9 +2300,6 @@ bot.on("message", async (ctx) => {
   }
 })
 
-/**
- * Express server routes
- */
 app.get("/", (req, res) => {
   res.send("Bot server is running. Status: Online")
 })
@@ -1718,9 +2324,6 @@ app.get("/status", (req, res) => {
   })
 })
 
-/**
- * Graceful shutdown
- */
 process.on("SIGINT", async () => {
   console.log("Received SIGINT. Closing bot and database...")
   await bot.stop()
@@ -1735,9 +2338,11 @@ process.on("SIGTERM", async () => {
   process.exit(0)
 })
 
-/**
- * Start bot and server
- */
+createTables().catch((err) => {
+  console.error("Failed to create tables:", err)
+  process.exit(1)
+})
+
 bot
   .launch()
   .then(() => console.log("Bot started successfully!"))
@@ -1747,5 +2352,4 @@ app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`)
 })
 
-// Export bot for testing purposes
 module.exports = { bot }
