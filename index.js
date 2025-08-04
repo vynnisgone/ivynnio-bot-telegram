@@ -356,7 +356,7 @@ const checkCsnUsage = (userId) => {
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
     db.get(
       "SELECT COUNT(*) as count FROM csn_usage WHERE user_id = ? AND timestamp > ?",
-      [userId, threeDaysAgo],
+      [userId, sevenDaysAgo],
       (err, row) => {
         if (err) {
           reject(err)
