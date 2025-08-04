@@ -490,6 +490,22 @@ bot.telegram
 
 const processedMessages = new Set()
 
+
+bot.use(async (ctx, next) => {
+  const nowUnix = Math.floor(Date.now() / 1000)
+  const messageTime = ctx.message?.date || 0
+  const isOwner = ctx.from?.id === OWNER_USER_ID
+
+  // Jika pesan lama (lebih dari 10 detik) dan bukan dari owner → tolak
+  if ((nowUnix - messageTime > 10) && !isOwner) {
+    console.log(`⛔ Ignored old message from user ${ctx.from.id} (not owner)`)
+    return
+  }
+
+  await next()
+})
+
+
 bot.use(async (ctx, next) => {
   try {
     if (!ctx.message) return
