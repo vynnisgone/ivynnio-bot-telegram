@@ -353,7 +353,7 @@ const isBotKicked = async (groupId) => {
 
 const checkCsnUsage = (userId) => {
   return new Promise((resolve, reject) => {
-    const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
     db.get(
       "SELECT COUNT(*) as count FROM csn_usage WHERE user_id = ? AND timestamp > ?",
       [userId, threeDaysAgo],
@@ -755,14 +755,16 @@ bot.command("csnstatus", async (ctx) => {
     const remainingUses = Math.max(2 - usageCount, 0)
 
     let statusMsg = `📊 CSN Usage Status:\n\n`
-    statusMsg += `📅 Daily Use: ${usageCount}/2\n`
-    statusMsg += `🎟️ Extra Token: ${tokenCount}\n\n`
-
+    statusMsg += `📅 Weekly Use: ${usageCount}/2\n`
+    statusMsg += `🎟️ Extra Token: ${tokenCount}\n`
+    statusMsg += `_Limit: 2 CSN per 7 days_\n\n`
+    
     if (usageCount < 2 || tokenCount > 0) {
       statusMsg += "✅ You can still use /csn command!"
     } else {
-      statusMsg += "❌ Usage limit reached. Please wait for the limit to reset."
+      statusMsg += "❌ Usage limit reached. Please wait until next week or buy extra token."
     }
+
 
     await ctx.reply(statusMsg, {
       reply_to_message_id: ctx.message.message_id,
