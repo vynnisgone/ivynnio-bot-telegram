@@ -1390,17 +1390,51 @@ bot.command("addtoken", async (ctx) => {
   const args = ctx.message.text.split(" ").slice(1)
   const [targetId, jumlahToken] = args
 
-  if (!targetId || isNaN(targetId) || !jumlahToken || isNaN(jumlahToken) || parseInt(jumlahToken) <= 0) {
-    return ctx.reply("Usage: /addtoken <user_id> <jumlah (must be > 0)>")
+  if (!targetId || !jumlahToken || isNaN(jumlahToken) || parseInt(jumlahToken) <= 0) {
+    return ctx.reply("Usage:\n/addtoken <user_id> <jumlah>\n/addtoken all <jumlah>")
+  }
+
+  const jumlah = parseInt(jumlahToken)
+
+  // ✅ Tambahan: Tambahkan token ke semua Premium Tier 2
+  if (targetId.toLowerCase() === "all") {
+    db.all("SELECT user_id FROM premium2_users", [], (err, rows) => {
+      if (err) {
+        console.error("Error fetching premium2 users:", err)
+        return ctx.reply("❌ Failed to fetch Premium Tier 2 users.")
+      }
+      if (rows.length === 0) {
+        return ctx.reply("⚠️ No Premium Tier 2 users found.")
+      }
+
+      rows.forEach((row) => {
+        db.run(
+          `INSERT INTO csn_tokens (user_id, token_count)
+           VALUES (?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
+          [row.user_id, jumlah],
+          (err) => {
+            if (err) console.error(`Failed to add token to user ${row.user_id}:`, err.message)
+          },
+        )
+      })
+
+      ctx.reply(`✅ Added ${jumlah} token(s) to all ${rows.length} Premium Tier 2 users.`)
+    })
+    return
+  }
+
+  // ✅ Default: Tambahkan token ke 1 user
+  if (!/^\d+$/.test(targetId)) {
+    return ctx.reply("Usage:\n/addtoken <user_id> <jumlah>\n/addtoken all <jumlah>")
   }
 
   const uid = parseInt(targetId)
-  const jumlah = parseInt(jumlahToken)
 
   db.run(
     `INSERT INTO csn_tokens (user_id, token_count)
-    VALUES (?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
+     VALUES (?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
     [uid, jumlah],
     (err) => {
       if (err) {
@@ -1411,6 +1445,7 @@ bot.command("addtoken", async (ctx) => {
     },
   )
 })
+
 
 bot.command("update", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) {
