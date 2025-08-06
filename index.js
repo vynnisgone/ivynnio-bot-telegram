@@ -78,7 +78,6 @@ const createTables = async () => {
       timestamp INTEGER NOT NULL
     )`,
   ]
-
   for (const table of tables) {
     await new Promise((resolve, reject) => {
       db.run(table, (err) => {
@@ -91,7 +90,6 @@ const createTables = async () => {
       })
     })
   }
-
   // Add chat_id column to users table if it doesn't exist
   await new Promise((resolve, reject) => {
     // Corrected to db.all to get an array of rows for .some()
@@ -113,7 +111,6 @@ const createTables = async () => {
       }
     })
   })
-
   console.log(chalk.green("All tables created or verified successfully"))
 }
 
@@ -227,8 +224,7 @@ const getUserFullData = (userId) => {
      LEFT JOIN premium2_users p2 ON u.user_id = p2.user_id
      LEFT JOIN premium3_users p3 ON u.user_id = p3.user_id
      LEFT JOIN csn_tokens ct ON u.user_id = ct.user_id
-     WHERE u.user_id = ?
- `,
+     WHERE u.user_id = ? `,
       [userId],
       (err, row) => {
         if (err) reject(err)
@@ -733,46 +729,46 @@ const getBotUptime = () => {
 
 const commands = [
   { command: "start", description: "Start the bot" },
-  { command: "command", description: "List available commands" },
+  { command: "command", description: "List command categories" },
   { command: "allcommand", description: "List all commands" },
-  { command: "check", description: "Check user information" },
+  { command: "check", description: "Check your account info" },
   { command: "bot", description: "Bot information" },
   { command: "csntokens", description: "Check your CSN tokens" },
   { command: "csnstatus", description: "Check CSN usage status" },
-  { command: "lua", description: "Execute Lua code" },
-  { command: "buy", description: "Purchase premium access" },
+  { command: "lua", description: "Execute Lua code (reply to .lua file)" },
+  { command: "buy", description: "Premium purchase info" },
   { command: "filters", description: "View all filters" },
-  { command: "steamunlocker", description: "Steam Unlocker (Premium 2 only)" },
-  { command: "obfus", description: "Obfuscate a Lua file (Premium 1 only)" },
-  { command: "csn", description: "Generate CSN files (Premium 3 only)" },
-  { command: "broadcast", description: "Send a broadcast message (Owner only)" },
-  { command: "steamtools", description: "Steam Unlocker (Redirect)" },
-  { command: "filter", description: "Add a filter (Owner only)" },
-  { command: "unfilter", description: "Remove a filter (Owner only)" },
-  { command: "addprem1", description: "Add Premium 1 user (Owner only, 'all' in current group or with &lt;group_id&gt;)" }, // Updated description
-  { command: "delprem1", description: "Remove Premium 1 user (Owner only, 'all' in current group or with &lt;group_id&gt;)" }, // Updated description
-  { command: "addprem2", description: "Add Premium 2 user (Owner only, 'all' in current group or with &lt;group_id&gt;)" }, // Updated description
-  { command: "delprem2", description: "Remove Premium 2 user (Owner only, 'all' in current group or with &lt;group_id&gt;)" }, // Updated description
-  { command: "addprem3", description: "Add Premium 3 user (Owner only, 'all' in current group or with &lt;group_id&gt;)" }, // Updated description
-  { command: "delprem3", description: "Remove Premium 3 user (Owner only, 'all' in current group or with &lt;group_id&gt;)" }, // Updated description
-  { command: "delallprem", description: "Remove all premium users (Owner only)" },
-  { command: "listprem", description: "List all premium users (Owner only)" },
-  { command: "addtoken", description: "Add CSN tokens to a user (Owner only)" },
-  { command: "resettoken", description: "Reset CSN tokens for a user (Owner only)" },
-  { command: "resetalltoken", description: "Reset all CSN tokens (Owner only)" },
-  { command: "send", description: "Get database file (Owner only)" },
-  { command: "update", description: "Update database on GitHub (Owner only)" },
-  { command: "autobc", description: "Start hourly auto-broadcast (Owner only)" },
-  { command: "stopautobc", description: "Stop auto-broadcast (Owner only)" },
-  { command: "bcstatus", description: "Check auto-broadcast status (Owner only)" },
-  { command: "stats", description: "View bot statistics (Owner only)" },
-  { command: "listusers", description: "List all registered users (Owner only)" },
-  { command: "viewuser", description: "View detailed user information (Owner only)" },
-  { command: "deluser", description: "Delete a user and all their data (Owner only)" },
-  { command: "resetdb", description: "Clear ALL database data (Owner only)" },
-  { command: "addtokenall", description: "Add CSN tokens to all Premium 3 users (Owner only)" },
-  { command: "fixdb", description: "Fix/recreate missing database tables (Owner only)" },
-  { command: "resetweeklycsn", description: "Reset weekly CSN usage for all users (Owner only)" },
+  { command: "steamunlocker", description: "Access Steam Unlocker (Premium 2)" },
+  { command: "obfus", description: "Obfuscate a Lua file (Premium 1)" },
+  { command: "csn", description: "Generate CSN files (Premium 3)" },
+  { command: "broadcast", description: "Send message to all users (Owner)" },
+  { command: "steamtools", description: "Redirect to Steam Unlocker" },
+  { command: "filter", description: "Add a filter (Owner)" },
+  { command: "unfilter", description: "Remove a filter (Owner)" },
+  { command: "addprem1", description: "Add Premium 1 user (Owner)" },
+  { command: "delprem1", description: "Remove Premium 1 user (Owner)" },
+  { command: "addprem2", description: "Add Premium 2 user (Owner)" },
+  { command: "delprem2", description: "Remove Premium 2 user (Owner)" },
+  { command: "addprem3", description: "Add Premium 3 user (Owner)" },
+  { command: "delprem3", description: "Remove Premium 3 user (Owner)" },
+  { command: "delallprem", description: "Remove all premium users (Owner)" },
+  { command: "listprem", description: "List all premium users (Owner)" },
+  { command: "addtoken", description: "Add CSN tokens to a user (Owner)" },
+  { command: "resettoken", description: "Reset CSN tokens for a user (Owner)" },
+  { command: "resetalltoken", description: "Reset all CSN tokens (Owner)" },
+  { command: "send", description: "Get database file (Owner)" },
+  { command: "update", description: "Update database on GitHub (Owner)" },
+  { command: "autobc", description: "Start hourly auto-broadcast (Owner)" },
+  { command: "stopautobc", description: "Stop auto-broadcast (Owner)" },
+  { command: "bcstatus", description: "Check auto-broadcast status (Owner)" },
+  { command: "stats", description: "View bot statistics (Owner)" },
+  { command: "listusers", description: "List all registered users (Owner)" },
+  { command: "viewuser", description: "View detailed user information (Owner)" },
+  { command: "deluser", description: "Delete a user and all their data (Owner)" },
+  { command: "resetdb", description: "Clear ALL database data (Owner)" },
+  { command: "addtokenall", description: "Add CSN tokens to all Premium 3 users (Owner)" },
+  { command: "fixdb", description: "Fix/recreate missing database tables (Owner)" },
+  { command: "resetweeklycsn", description: "Reset weekly CSN usage for all users (Owner)" },
 ]
 
 bot.telegram
@@ -786,7 +782,7 @@ bot.use(async (ctx, next) => {
   const nowUnix = Math.floor(Date.now() / 1000)
   const messageTime = ctx.message?.date || 0
   const isOwner = ctx.from?.id === OWNER_USER_ID
-  // Jika pesan lama (lebih dari 10 detik) dan bukan dari owner → tolak
+  // If message is old (more than 10 seconds) and not from owner -> reject
   if (nowUnix - messageTime > 10 && !isOwner) {
     console.log(chalk.yellow(`⛔ Ignored old message from user ${ctx.from.id} (not owner)`))
     return
@@ -805,10 +801,8 @@ bot.use(async (ctx, next) => {
       return
     }
     processedMessages.add(key)
-
     const user = ctx.from
     if (!user) return
-
     const chatType = ctx.chat?.type || "unknown"
     const status =
       chatType === "private"
@@ -819,8 +813,7 @@ bot.use(async (ctx, next) => {
             ? "Supergroup Chat"
             : "Unknown"
     const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
-    const chatIdForDb = ctx.chat?.id // Use ctx.chat.id for the chat_id column
-
+    const chatIdForDb = ctx.chat.id // Use ctx.chat.id for the chat_id column
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "N/A",
@@ -840,7 +833,7 @@ bot.command("start", async (ctx) => {
   try {
     const username = ctx.from.username || ctx.from.first_name || "there"
     const welcomeMessage = `👋 Hi @${username}!\nWelcome to Ivynnio Bot! 🤖\nTo see the list of available commands, type /command.\n\n📌 <b>Quick Commands:</b>\n• /check - View your user information\n• /bot - Bot information\n• /command - List available commands\n• /SteamUnlocker - Steam Unlocker Tools\n\nJoin our channels:\n• @IvynnioScript\n• @ivynnio\n\nNeed premium access? Use /buy to learn more.`
-    await ctx.replyWithHTML(welcomeMessage, { reply_to_message_id: ctx.message.message_id })
+    await ctx.replyWithHTML(welcomeMessage, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /start command: ${error.message}`)));
   } catch (error) {
     console.error(chalk.red(`Error in /start command reply: ${error.message}`));
   }
@@ -853,7 +846,7 @@ bot.command("bot", async (ctx) => {
     await ctx.reply(
       `🤖 Bot Status: Online\n⏱️ Uptime: ${uptime}\n👤 Owner: ${OwnerName}\n\n📢 Join Our Channels:\n@IvynnioScript\n@ivynnio`,
       { reply_to_message_id: ctx.message.message_id, parse_mode: "HTML" },
-    )
+    ).catch(error => console.error(chalk.red(`Failed to reply in /bot command: ${error.message}`)));
   } catch (error) {
     console.error(chalk.red(`Error in /bot command reply: ${error.message}`));
   }
@@ -863,7 +856,6 @@ bot.command("bot", async (ctx) => {
 const resolveTargetUserId = async (ctx, args) => {
   let targetId = null;
   let targetUsername = null;
-
   if (ctx.message.reply_to_message && ctx.message.reply_to_message.from) {
     targetId = ctx.message.reply_to_message.from.id;
   } else if (args.length > 0) {
@@ -878,7 +870,6 @@ const resolveTargetUserId = async (ctx, args) => {
   } else { // No args and no reply, target is self
     targetId = ctx.from.id;
   }
-
   if (targetUsername) {
     // Try to find user by username in DB (most recent entry)
     return new Promise((resolve, reject) => {
@@ -897,23 +888,18 @@ const resolveTargetUserId = async (ctx, args) => {
   return targetId;
 };
 
-
 bot.command("check", async (ctx) => {
   try {
     const args = ctx.message.text.split(" ").slice(1);
     const targetUserId = await resolveTargetUserId(ctx, args);
-
     if (!targetUserId) {
-      return ctx.reply("Pengguna tidak ditemukan. Harap berikan ID pengguna, username, atau balas pesan pengguna.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /check: ${e.message}`)));
+      return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /check: ${error.message}`)));
     }
-
-    await ctx.reply("Fetching information...", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /check: ${e.message}`)));
+    await ctx.reply("Fetching information...", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /check: ${error.message}`)));
     const userData = await getUserFullData(targetUserId);
-
     if (!userData) {
-      return ctx.reply(`Data pengguna dengan ID <code>${targetUserId}</code> tidak ditemukan di database.`, { reply_to_message_id: ctx.message.message_id, parse_mode: "HTML" }).catch(e => console.error(chalk.red(`Failed to reply in /check: ${e.message}`)));
+      return ctx.reply(`User data with ID <code>${targetUserId}</code> not found in the database.`, { reply_to_message_id: ctx.message.message_id, parse_mode: "HTML" }).catch(error => console.error(chalk.red(`Failed to reply in /check: ${error.message}`)));
     }
-
     const userInfo = `📱 <b>User Information</b>
 👤 <b>Basic Info:</b>
 • ID: <code>${userData.user_id}</code>
@@ -925,9 +911,10 @@ bot.command("check", async (ctx) => {
 • Premium 2 (Steam Unlocker): ${userData.is_premium2 ? "✅ Yes" : "❌ No"}
 • Premium 3 (CSN): ${userData.is_premium3 ? "✅ Yes" : "❌ No"}
 • CSN Tokens: ${userData.csn_tokens}
-• Last Active: ${userData.message_time}${!userData.is_premium1 && !userData.is_premium2 && !userData.is_premium3 ? "\n💡 <i>Tip:</i> Use /buy to get premium access." : ""}
+• Last Active: ${userData.message_time}
+${!userData.is_premium1 && !userData.is_premium2 && !userData.is_premium3 ? "\n💡 <i>Tip:</i> Use /buy to get premium access." : ""}
     `.trim();
-    
+
     try {
       const photos = await ctx.telegram.getUserProfilePhotos(targetUserId);
       if (photos && photos.total_count > 0) {
@@ -936,44 +923,56 @@ bot.command("check", async (ctx) => {
           reply_to_message_id: ctx.message.message_id,
           caption: userInfo,
           parse_mode: "HTML",
-        }).catch(err => console.error(chalk.red(`Failed to send photo in /check: ${e.message}`)));
+        }).catch(error => console.error(chalk.red(`Failed to send photo in /check: ${error.message}`)));
       } else {
-        await ctx.replyWithHTML(userInfo, { reply_to_message_id: ctx.message.message_id });
+        await ctx.replyWithHTML(userInfo, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to send HTML reply in /check fallback: ${error.message}`)));
       }
     } catch (err) {
       console.error(chalk.red("Error fetching profile photo or sending HTML reply:", err.message));
-      await ctx.replyWithHTML(userInfo, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to send HTML reply in /check fallback: ${e.message}`)));
+      await ctx.replyWithHTML(userInfo, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to send HTML reply in /check fallback: ${error.message}`)));
     }
   } catch (error) {
     console.error(chalk.red("Check command error:", error));
-    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to send error message in /check: ${e.message}`)));
+    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to send error message in /check: ${error.message}`)));
   }
 });
 
 bot.command("command", (ctx) => {
   try {
     const commandList = `📋 <b>Available Command Categories:</b>\n- /usercommands - Commands for all users\n- /premiumcommands - Commands for premium users\n- /ownercommands - Commands for bot owner\n- /allcommands - List all commands`
-    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id })
+    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /command command: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /command command reply: ${e.message}`));
+    console.error(chalk.red(`Error in /command command reply: ${error.message}`));
   }
 })
 
 bot.command("usercommands", (ctx) => {
   try {
-    const commandList = `👤 <b>User Commands:</b>\n- /start - Start the bot\n- /check - Check your user information\n- /lua - Execute Lua code (reply to a .lua file)\n- /bot - Show bot information\n- /filters - View all available filters\n- /command - Show command categories\n- /buy - Get information about premium access\n- /csntokens - Check your CSN tokens\n- /csnstatus - Check CSN usage status`
-    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id })
+    const commandList = `👤 <b>User Commands:</b>
+- /start - Start the bot
+- /check - Check your user information
+- /lua - Execute Lua code (reply to a .lua file)
+- /bot - Show bot information
+- /filters - View all available filters
+- /command - Show command categories
+- /buy - Get information about premium access
+- /csntokens - Check your CSN tokens
+- /csnstatus - Check CSN usage status`
+    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /usercommands command: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /usercommands command reply: ${e.message}`));
+    console.error(chalk.red(`Error in /usercommands command reply: ${error.message}`));
   }
 })
 
 bot.command("premiumcommands", (ctx) => {
   try {
-    const commandList = `⭐ <b>Premium Commands:</b>\n- /obfus - Obfuscate Lua code (Premium 1 only, reply to a .lua file)\n- /steamunlocker - Access Steam Unlocker tool (Premium 2 only)\n- /csn - Generate CSN files (Premium 3 only)`
-    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id })
+    const commandList = `⭐ <b>Premium Commands:</b>
+- /obfus - Obfuscate Lua code (Premium 1 only, reply to a .lua file)
+- /steamunlocker - Access Steam Unlocker tool (Premium 2 only)
+- /csn - Generate CSN files (Premium 3 only)`
+    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /premiumcommands command: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /premiumcommands command reply: ${e.message}`));
+    console.error(chalk.red(`Error in /premiumcommands command reply: ${error.message}`));
   }
 })
 
@@ -985,39 +984,38 @@ bot.command("ownercommands", (ctx) => {
 - /update - Update database on GitHub
 - /filter - Add a filter
 - /unfilter - Remove a filter
-- /addprem1 - Add Premium 1 (Obfuscation)
-- /delprem1 - Remove Premium 1 
-- /addprem2 - Add Premium 2 (Steam Unlocker)
+- /addprem1 - Add Premium 1
+- /delprem1 - Remove Premium 1
+- /addprem2 - Add Premium 2
 - /delprem2 - Remove Premium 2
-- /addprem3 - Add Premium 3 (CSN)
+- /addprem3 - Add Premium 3
 - /delprem3 - Remove Premium 3
 - /delallprem - Remove all premium users
 - /listprem - List all premium users
-- /addtoken - Add CSN tokens to a user (Owner only)
-- /resettoken - Reset CSN tokens for a user (Owner only)
-- /resetalltoken - Reset all CSN tokens (Owner only)
-- /send - Get database file (Owner only)
-- /update - Update database on GitHub (Owner only)
-- /autobc - Start hourly auto-broadcast (Owner only)
-- /stopautobc - Stop auto-broadcast (Owner only)
-- /bcstatus - Check auto-broadcast status (Owner only)
-- /stats - View bot statistics (Owner only)
-- /listusers - List all registered users (Owner only)
-- /viewuser - View detailed user information (Owner only)
-- /deluser - Delete a user and all their data (Owner only)
-- /resetdb - Clear ALL database data (Owner only)
+- /addtoken - Add CSN tokens to a user
+- /resettoken - Reset CSN tokens for a user
+- /resetalltoken - Reset all CSN tokens
+- /autobc - Start hourly auto-broadcast
+- /stopautobc - Stop auto-broadcast
+- /bcstatus - Check auto-broadcast status
+- /stats - View bot statistics
+- /listusers - List all registered users
+- /viewuser - View detailed user information
+- /deluser - Delete a user and all their data
+- /resetdb - Clear ALL database data (except CSN tokens)
 - /addtokenall - Add CSN tokens to all Premium 3 users
 - /fixdb - Fix/recreate missing database tables
 - /resetweeklycsn - Reset weekly CSN usage for all users`
-    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id })
+    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /ownercommands command: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /ownercommands command reply: ${e.message}`));
+    console.error(chalk.red(`Error in /ownercommands command reply: ${error.message}`));
   }
 })
 
 bot.command("allcommands", (ctx) => {
   try {
     const commandList = `📋 <b>All Available Commands:</b>
+
 👤 <b>User Commands:</b>
 - /start - Start the bot
 - /check - Check your user information
@@ -1040,50 +1038,51 @@ bot.command("allcommands", (ctx) => {
 - /update - Update database on GitHub
 - /filter - Add a filter
 - /unfilter - Remove a filter
-- /addprem1 - Add Premium 1 (Obfuscation)
-- /delprem1 - Remove Premium 1 
-- /addprem2 - Add Premium 2 (Steam Unlocker)
+- /addprem1 - Add Premium 1
+- /delprem1 - Remove Premium 1
+- /addprem2 - Add Premium 2
 - /delprem2 - Remove Premium 2
-- /addprem3 - Add Premium 3 (CSN)
+- /addprem3 - Add Premium 3
 - /delprem3 - Remove Premium 3
 - /delallprem - Remove all premium users
 - /listprem - List all premium users
-- /addtoken - Add CSN tokens to a user (Owner only)
-- /resettoken - Reset CSN tokens for a user (Owner only)
-- /resetalltoken - Reset all CSN tokens (Owner only)
-- /send - Get database file (Owner only)
-- /update - Update database on GitHub (Owner only)
-- /autobc - Start hourly auto-broadcast (Owner only)
-- /stopautobc - Stop auto-broadcast (Owner only)
-- /bcstatus - Check auto-broadcast status (Owner only)
-- /stats - View bot statistics (Owner only)
-- /listusers - List all registered users (Owner only)
-- /viewuser - View detailed user information (Owner only)
-- /deluser - Delete a user and all their data (Owner only)
-- /resetdb - Clear ALL database data (Owner only)
+- /addtoken - Add CSN tokens to a user
+- /resettoken - Reset CSN tokens for a user
+- /resetalltoken - Reset all CSN tokens
+- /autobc - Start hourly auto-broadcast
+- /stopautobc - Stop auto-broadcast
+- /bcstatus - Check auto-broadcast status
+- /stats - View bot statistics
+- /listusers - List all registered users
+- /viewuser - View detailed user information
+- /deluser - Delete a user and all their data
+- /resetdb - Clear ALL database data (except CSN tokens)
 - /addtokenall - Add CSN tokens to all Premium 3 users
 - /fixdb - Fix/recreate missing database tables
-- /resetweeklycsn - Reset weekly CSN usage for all users
-`
-    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id })
+- /resetweeklycsn - Reset weekly CSN usage for all users`
+    ctx.replyWithHTML(commandList, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /allcommands command: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /allcommands command reply: ${e.message}`));
+    console.error(chalk.red(`Error in /allcommands command reply: ${error.message}`));
   }
 })
 
 bot.command("csntokens", async (ctx) => {
   try {
     const args = ctx.message.text.split(" ").slice(1)
-    let targetId = ctx.from.id
+    let targetId = ctx.from.id // Default to self
+
     if (args.length > 0) {
       if (ctx.from.id !== OWNER_USER_ID) {
-        return ctx.reply("❌ You are not authorized to check other user's tokens.").catch(e => console.error(chalk.red(`Failed to reply in /csntokens: ${e.message}`)));
+        return ctx.reply("❌ You are not authorized to check other user's tokens.").catch(error => console.error(chalk.red(`Failed to reply in /csntokens: ${error.message}`)));
       }
-      if (!/^\d+$/.test(args[0])) {
-        return ctx.reply("Usage: /csntokens [user_id]").catch(e => console.error(chalk.red(`Failed to reply in /csntokens: ${e.message}`)));
+      // Use resolveTargetUserId for the target if provided
+      const resolvedId = await resolveTargetUserId(ctx, args);
+      if (!resolvedId) {
+        return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /csntokens: ${error.message}`)));
       }
-      targetId = Number.parseInt(args[0])
+      targetId = resolvedId;
     }
+
     const tokenCount = await getAvailableToken(targetId)
     const message =
       targetId === ctx.from.id
@@ -1091,10 +1090,10 @@ bot.command("csntokens", async (ctx) => {
         : `🎟️ User ID ${targetId} has ${tokenCount} CSN token(s).`
     return ctx.reply(message, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /csntokens: ${e.message}`)));
-  } catch (err) {
-    console.error(chalk.red("Error checking token:", err))
-    return ctx.reply("❌ Failed to check token.").catch(e => console.error(chalk.red(`Failed to reply in /csntokens: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csntokens: ${error.message}`)));
+  } catch (error) {
+    console.error(chalk.red("Error checking token:", error))
+    return ctx.reply("❌ Failed to check token.").catch(error => console.error(chalk.red(`Failed to reply in /csntokens: ${error.message}`)));
   }
 })
 
@@ -1116,12 +1115,12 @@ bot.command("csnstatus", async (ctx) => {
     await ctx.reply(statusMsg, {
       reply_to_message_id: ctx.message.message_id,
       parse_mode: "HTML",
-    }).catch(e => console.error(chalk.red(`Failed to reply in /csnstatus: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csnstatus: ${error.message}`)));
   } catch (error) {
     console.error(chalk.red("CSN status check error:", error))
     ctx.reply("❌ Failed to check CSN usage status. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /csnstatus: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csnstatus: ${error.message}`)));
   }
 })
 
@@ -1131,14 +1130,14 @@ bot.command("lua", async (ctx) => {
     if (!replyMessage || !replyMessage.document) {
       return ctx.reply("Please reply to a Lua (.lua) file to execute the code.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
     }
     const fileId = replyMessage.document.file_id
     const filenamed = replyMessage.document.file_name
     if (!filenamed.endsWith(".lua")) {
-      return ctx.reply("Only .lua files are supported.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+      return ctx.reply("Only .lua files are supported.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
     }
-    await ctx.reply("Processing Lua file...", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+    await ctx.reply("Processing Lua file...", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
     const fileLink = await ctx.telegram.getFileLink(fileId)
     console.log(chalk.blue("File Link:", fileLink))
     const luaCode = (await axios.get(fileLink)).data
@@ -1146,24 +1145,24 @@ bot.command("lua", async (ctx) => {
       await reportLuaCode(fileId, ctx, filenamed)
       return ctx.reply("⚠️ The Lua code contains dangerous operations. The file has been reported to the Owner.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
     }
     const result = await executeLua(luaCode, ctx, filenamed)
     ctx.reply(`✅ Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
       parse_mode: "Markdown", // Keep Markdown for code blocks
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
   } catch (error) {
     console.error(chalk.red("Lua execution error:", error))
     if (error === "Lua script execution was terminated due to timeout.") {
       ctx.reply("⏱️ The Lua script execution was terminated due to timeout. The file has been reported to the Owner.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
     } else {
       ctx.reply(
         "❌ Failed to process Lua file. Make sure the code has no errors and doesn't contain dangerous operations.",
         { reply_to_message_id: ctx.message.message_id },
-      ).catch(e => console.error(chalk.red(`Failed to reply in /lua: ${e.message}`)));
+      ).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
     }
   }
 })
@@ -1179,7 +1178,6 @@ bot.command("buy", async (ctx) => {
       console.error(chalk.red("Error fetching user full data:", err))
       throw new Error("Failed to fetch user premium status")
     })
-
     let message = `👋 Hello ${firstName}!\n\n`
     const inactiveTiers = []
     message += "📊 <b>Your Premium Status:</b>\n"
@@ -1201,7 +1199,6 @@ bot.command("buy", async (ctx) => {
       message += "• Premium 3 (CSN): ❌ Inactive\n"
       inactiveTiers.push("Premium 3 (CSN)")
     }
-
     if (inactiveTiers.length > 0) {
       message += `\nTo get access to:\n`
       inactiveTiers.forEach((tier) => {
@@ -1211,14 +1208,11 @@ bot.command("buy", async (ctx) => {
     } else {
       message += "\n🎉 Congratulations! You already have all premium access. Enjoy your benefits!"
     }
-
     message += `\n\nJoin our channels:\n• @IvynnioScript\n• @ivynnio`
-
     await ctx.replyWithHTML(message, {
       reply_to_message_id: ctx.message.message_id,
       disable_web_page_preview: true,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /buy: ${e.message}`)));
-
+    }).catch(error => console.error(chalk.red(`Failed to reply in /buy: ${error.message}`)));
     if (inactiveTiers.length > 0) {
       console.log(chalk.blue("Notifying owner about purchase inquiry"))
       await bot.telegram
@@ -1234,7 +1228,7 @@ bot.command("buy", async (ctx) => {
     const errorMsg = `❌ An error occurred while processing your request. Please contact ${OwnerName} for assistance.`
     await ctx
       .reply(errorMsg, { reply_to_message_id: ctx.message.message_id })
-      .catch((e) => console.error(chalk.red("Failed to send error message:", e)))
+      .catch((error) => console.error(chalk.red("Failed to send error message:", error)))
   }
 })
 
@@ -1243,20 +1237,20 @@ bot.command("filters", async (ctx) => {
     db.all("SELECT * FROM filters", [], (err, rows) => {
       if (err) {
         console.error(chalk.red("Error retrieving filters:", err.message))
-        return ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /filters: ${e.message}`)));
+        return ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /filters: ${error.message}`)));
       }
       if (rows.length === 0) {
-        return ctx.reply("No filters registered.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /filters: ${e.message}`)));
+        return ctx.reply("No filters registered.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /filters: ${error.message}`)));
       }
       let filtersList = `📋 <b>Available Filters:</b>\n`
       rows.forEach((row, index) => {
         filtersList += `${index + 1}. <b>${row.filter_text}</b>   ↪ ${row.response_text}\n`
       })
-      ctx.replyWithHTML(filtersList, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /filters: ${e.message}`)));
+      ctx.replyWithHTML(filtersList, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /filters: ${error.message}`)));
     })
   } catch (err) {
     console.error(chalk.red("Error processing filters command:", err.message))
-    ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /filters: ${e.message}`)));
+    ctx.reply("Failed to fetch filters list.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /filters: ${error.message}`)));
   }
 })
 
@@ -1270,47 +1264,46 @@ bot.command("steamtools", async (ctx) => {
         parse_mode: "HTML",
         disable_web_page_preview: true,
       },
-    ).catch(e => console.error(chalk.red(`Failed to reply in /steamtools: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to reply in /steamtools: ${error.message}`)));
     console.log(chalk.blue(`User ${userId} attempted to use /steamtools and was redirected to /steamunlocker.`))
   } catch (err) {
     console.error(chalk.red("Failed to redirect user to /steamunlocker:", err.message))
-    ctx.reply("❌ An error occurred. Please try again later.").catch(e => console.error(chalk.red(`Failed to reply in /steamtools: ${e.message}`)));
+    ctx.reply("❌ An error occurred. Please try again later.").catch(error => console.error(chalk.red(`Failed to reply in /steamtools: ${error.message}`)));
   }
 })
 
 bot.command("obfus", async (ctx) => {
   try {
     if (ctx.chat.type !== "private") {
-      return ctx.reply("This command can only be used in private chat.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+      return ctx.reply("This command can only be used in private chat.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
     }
     const isPremium1 = await isPremium1User(ctx.from.id) // Check Premium 1
     if (!isPremium1) {
       return ctx.reply(`You do not have permission to use this command. This feature requires Premium 1 access.`, {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
     }
     if (!ctx.message.reply_to_message || !ctx.message.reply_to_message.document) {
       return ctx.reply("Please reply to a Lua file with the /obfus command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
     }
     const fileId = ctx.message.reply_to_message.document.file_id
     const fileName = ctx.message.reply_to_message.document.file_name
     if (!fileName.endsWith(".lua")) {
       return ctx.reply("Only .lua files are supported for obfuscation.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
     }
-    await ctx.reply("Processing obfuscation request...", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+    await ctx.reply("Processing obfuscation request...", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
     const userId = ctx.from.id
     const username = ctx.from.username || "unknown"
     const firstName = ctx.from.first_name || "N/A"
     const lastName = ctx.from.last_name || "N/A"
-
     db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
       if (err) {
         console.error(chalk.red("Error retrieving user:", err.message))
-        return ctx.reply("Error retrieving user data.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+        return ctx.reply("Error retrieving user data.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
       }
       const userInfo = row ? `User ID: ${row.user_id}\n${row.message_time}` : "User not found in database"
       try {
@@ -1319,23 +1312,20 @@ bot.command("obfus", async (ctx) => {
         const response = await axios({ url: fileLink, responseType: "arraybuffer" })
         fs.writeFileSync(tempFilePath, response.data)
         const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, "_")
-
         exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
           if (err || stderr) {
             console.error(chalk.red("Error during obfuscation:", err || stderr))
             return ctx.reply(
               `Failed to obfuscate the file.\nMake sure the file contains valid Lua code without errors. The file must contain pure source code, not already obfuscated code.`,
               { reply_to_message_id: ctx.message.message_id },
-            ).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+            ).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
           }
-
           const obfuscatedFilePath = path.join(__dirname, "USER_OBF", "tempfile.lua")
           if (!fs.existsSync(obfuscatedFilePath)) {
             return ctx.reply("Obfuscation failed: Output file not found.", {
               reply_to_message_id: ctx.message.message_id,
-            }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+            }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
           }
-
           await ctx
             .replyWithDocument({
               source: fs.createReadStream(obfuscatedFilePath),
@@ -1343,32 +1333,30 @@ bot.command("obfus", async (ctx) => {
             })
             .catch((sendErr) => {
               console.error(chalk.red("Error sending obfuscated file:", sendErr))
-              ctx.reply("Failed to send the obfuscated file.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+              ctx.reply("Failed to send the obfuscated file.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
             })
-
           try {
-            await bot.telegram.sendMessage(OWNER_USER_ID, `File Lua dari @${username}\nUser Info:\n${userInfo}`)
-              .catch(err => console.error(chalk.red(`Failed to send message to owner: ${e.message}`)));
+            await bot.telegram.sendMessage(OWNER_USER_ID, `Lua file from @${username}\nUser Info:\n${userInfo}`)
+              .catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
             await bot.telegram.sendDocument(OWNER_USER_ID, {
               source: fs.createReadStream(tempFilePath),
               filename: fileName,
-            }).catch(err => console.error(chalk.red(`Failed to send document to owner: ${e.message}`)));
+            }).catch(error => console.error(chalk.red(`Failed to send document to owner: ${error.message}`)));
             console.log(chalk.cyan("File and user info sent to bot owner."))
           } catch (ownerErr) {
             console.error(chalk.red("Error sending file or user info to bot owner:", ownerErr))
           }
-
           fs.unlinkSync(tempFilePath)
           console.log(chalk.yellow("Temporary file deleted."))
         })
       } catch (err) {
         console.error(chalk.red("Error processing obfuscation command:", err.message))
-        ctx.reply("Failed to process the Lua file.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+        ctx.reply("Failed to process the Lua file.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
       }
     })
   } catch (error) {
     console.error(chalk.red("Obfuscation command error:", error))
-    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /obfus: ${e.message}`)));
+    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
   }
 })
 
@@ -1378,38 +1366,32 @@ bot.command("csn", async (ctx) => {
     if (!isPremium3) {
       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /csn: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-
     const userId = ctx.from.id
     const availableToken = await getAvailableToken(userId)
     const usageCount = await checkCsnUsage(userId)
     const canUseCsn = usageCount < 2 || availableToken > 0
-
     if (!canUseCsn) {
       return ctx.reply(
         `❌ You have reached the usage limit for /csn command (2x per 7 days).\nPlease wait before using this command again.`,
         {
           reply_to_message_id: ctx.message.message_id,
         },
-      ).catch(e => console.error(chalk.red(`Failed to reply in /csn: ${e.message}`)));
+      ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-
     const targetUserId = ctx.message.text.split(" ")[1]
     if (!targetUserId || isNaN(targetUserId)) {
       return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /csn: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-
     const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /csn: ${e.message}`)));
-
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     const randomString = generateRandomString(2)
     const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
     const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
-
     const csnContent =
       "LogToConsole([==[\n\n]==])\n" +
       "local muid = " +
@@ -1471,7 +1453,7 @@ bot.command("csn", async (ctx) => {
       "-- [ GTPS MODE ] --\n" +
       "pstate = -13     -- punch state\n" +
       "phand = 18       -- item ID\n\n" +
-      "-- Function untuk stop script yang berjalan\n" +
+      "-- Function to stop running script\n" +
       "local function stopScript()\n" +
       "    if _G._CASINO_WANGY_RUNNING then\n" +
       '        LogToConsole("`6[STOP] Stopping existing script...")\n' +
@@ -1506,7 +1488,7 @@ bot.command("csn", async (ctx) => {
       "stopScript()\n" +
       "Sleep(500)\n\n" +
       "if _G._CASINO_WANGY_RUNNING then\n" +
-      '    LogToConsole("`4[ERROR] Script masih berjalan! Tidak bisa dijalankan lagi.")\n' +
+      '    LogToConsole("`4[ERROR] Script is still running! Cannot run again.")\n' +
       "    return\n" +
       "end\n" +
       "_G._CASINO_WANGY_RUNNING = true\n\n" +
@@ -1525,29 +1507,23 @@ bot.command("csn", async (ctx) => {
       '    LogToConsole("`4[ERROR] Script file not found: "..sc)\n' +
       "    _G._CASINO_WANGY_RUNNING = false\n" +
       "end"
-
     const tempDir = path.join(__dirname, "temp_csn")
     if (!fs.existsSync(tempDir)) {
       fs.mkdirSync(tempDir, { recursive: true })
     }
-
     const obfuscatedCsnContent = await obfuscateLuaContent(csnContent, mainFileName)
     const mainFilePath = path.join(tempDir, mainFileName)
     const loaderFilePath = path.join(tempDir, loaderFileName)
-
     fs.writeFileSync(mainFilePath, obfuscatedCsnContent)
     fs.writeFileSync(loaderFilePath, loaderContent)
-
     try {
       await ctx.deleteMessage(processingMsg.message_id)
     } catch (deleteErr) {
       console.error(chalk.red("Error deleting processing message:", deleteErr))
     }
-
     let displayUsage = usageCount
     let remainingUses = 2 - usageCount
     let availableTokenAfterUse = availableToken
-
     if (canUseCsn && usageCount < 2) {
       await useOneToken(userId)
       availableTokenAfterUse = await getAvailableToken(userId)
@@ -1558,27 +1534,21 @@ bot.command("csn", async (ctx) => {
       remainingUses -= 1
     }
     if (remainingUses < 0) remainingUses = 0
-
     await ctx.replyWithDocument({
       source: fs.createReadStream(mainFilePath),
       filename: mainFileName,
-    }).catch(e => console.error(chalk.red(`Failed to send document in /csn: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to send document in /csn: ${error.message}`)));
     await ctx.replyWithDocument({
       source: fs.createReadStream(loaderFilePath),
       filename: loaderFileName,
-    }).catch(e => console.error(chalk.red(`Failed to send document in /csn: ${e.message}`)));
-
+    }).catch(error => console.error(chalk.red(`Failed to send document in /csn: ${error.message}`)));
     await logCsnUsage(userId)
-
     await ctx.reply(
-      `✅ CSN files generated successfully!
-📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 7 days)
-🎟️ Tokens Remaining: ${availableTokenAfterUse}`,
+      `✅ CSN files generated successfully!📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 7 days)🎟️ Tokens Remaining: ${availableTokenAfterUse}`,
       {
         reply_to_message_id: ctx.message.message_id,
       },
-    ).catch(e => console.error(chalk.red(`Failed to reply in /csn: ${e.message}`)));
-
+    ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     setTimeout(() => {
       try {
         if (fs.existsSync(mainFilePath)) fs.unlinkSync(mainFilePath)
@@ -1587,7 +1557,6 @@ bot.command("csn", async (ctx) => {
         console.error(chalk.red("Error cleaning up files:", cleanupErr))
       }
     }, 5000)
-
     const username = ctx.from.username || "unknown"
     const firstName = ctx.from.first_name || "N/A"
     try {
@@ -1601,7 +1570,7 @@ User Info:
 - Usage: ${usageCount + 1}/2
 - Files: ${mainFileName}, ${loaderFileName}
 - Status: Obfuscated & Sent Successfully`,
-      ).catch(err => console.error(chalk.red(`Failed to send message to owner: ${e.message}`)));
+      ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
     } catch (ownerErr) {
       console.error(chalk.red("Error sending info to bot owner:", ownerErr))
     }
@@ -1609,7 +1578,7 @@ User Info:
     console.error(chalk.red("CSN command error:", error))
     ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /csn: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
   }
 })
 
@@ -1618,25 +1587,20 @@ bot.command("steamunlocker", async (ctx) => {
     const userId = ctx.from.id
     const username = ctx.from.username || "Unknown"
     const isPremium2 = await isPremium2User(userId) // Check Premium 2
-
-    // Log ke owner
+    // Log to owner
     await bot.telegram.sendMessage(
       OWNER_USER_ID,
       `🔍 <b>Access Attempt for /steamunlocker</b> 🔍
 👤 <b>User:</b> ${username}
 🆔 <b>User ID:</b> <a href="tg://user?id=${userId}">${userId}</a>
 🔑 <b>Premium User:</b> ${isPremium2 ? "Yes" : "No"}
-
 This user attempted to access /steamunlocker.`,
       { parse_mode: "HTML" }
-    ).catch(err => console.error(chalk.red(`Failed to send message to owner: ${e.message}`)));
-
+    ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
     if (!isPremium2) {
       await ctx.reply(
         `❌ <b>Access Denied!</b> You are not a premium user.
-Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get started!
-
-` +
+Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get started!` +
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1656,8 +1620,7 @@ Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get
 ✅ Achievement support
 ✅ Free automatic updates — forever
 ✅ Cloud Save support
-+
-✅ Invite 1 friend to use Steam Unlocker — FREE
++✅ Invite 1 friend to use Steam Unlocker — FREE
 ✅ Play online together with your invited friend
 🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1669,8 +1632,7 @@ Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get
 ✅ Achievement support
 ✅ Free automatic updates — forever
 ✅ Cloud Save support
-+
-✅ Invite 2 friend to use Steam Unlocker — FREE
++✅ Invite 2 friend to use Steam Unlocker — FREE
 ✅ Play online together with your invited friend
 🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
@@ -1684,66 +1646,70 @@ Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get
             ],
           },
         }
-      ).catch(e => console.error(chalk.red(`Failed to reply in /steamunlocker: ${e.message}`)));
+      ).catch(error => console.error(chalk.red(`Failed to reply in /steamunlocker: ${error.message}`)));
       return;
     }
-
-    // Kirim file ke premium user
+    // Send file to premium user
     await ctx.replyWithDocument(
       { source: "SteamU.exe" },
       { caption: "🔑 Here is your <b>Steam Unlocker Tools</b>", parse_mode: "HTML" }
-    ).catch(e => console.error(chalk.red(`Failed to send document in /steamunlocker: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to send document in /steamunlocker: ${error.message}`)));
     console.log(chalk.green(`File SteamU.exe successfully sent to premium user ${userId}.`));
-
-    // Log ke owner
+    // Log to owner
     await bot.telegram.sendMessage(
       OWNER_USER_ID,
       `✅ <b>Premium Access Granted</b> ✅
 👤 <b>User:</b> ${username}
 🆔 <b>User ID:</b> <a href="tg://user?id=${userId}">${userId}</a>
-
 This user successfully accessed /steamunlocker.`,
       { parse_mode: "HTML" }
-    ).catch(err => console.error(chalk.red(`Failed to send message to owner: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("Failed to send SteamU.exe:", err.message));
     ctx.reply(`❌ Failed to send <b>Steam Unlocker.exe</b>. Please try again later or contact ${OwnerName}.`, {
       parse_mode: "HTML",
-    }).catch(e => console.error(chalk.red(`Failed to reply in /steamunlocker: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /steamunlocker: ${error.message}`)));
   }
-});
+})
 
 bot.command("resettoken", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("❌ You are not authorized to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /resettoken: ${e.message}`)));
+      return ctx.reply("❌ You are not authorized to use this command.").catch(error => console.error(chalk.red(`Failed to reply in /resettoken: ${error.message}`)));
     }
-    const userId = ctx.message.text.split(" ")[1]
-    if (!userId || isNaN(userId)) {
-      return ctx.reply("Usage: /resettoken <user_id>").catch(e => console.error(chalk.red(`Failed to reply in /resettoken: ${e.message}`)));
+    const args = ctx.message.text.split(" ").slice(1)
+    const targetUserId = await resolveTargetUserId(ctx, args); // Use resolveTargetUserId
+
+    if (!targetUserId) {
+      return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.\nUsage: /resettoken <user_id|@username|reply>", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /resettoken: ${error.message}`)));
     }
-    db.run("UPDATE csn_tokens SET token_count = 0 WHERE user_id = ?", [userId], (err) => {
+
+    db.run("UPDATE csn_tokens SET token_count = 0 WHERE user_id = ?", [targetUserId], function (err) {
       if (err) {
         console.error(chalk.red("Reset token error:", err))
-        return ctx.reply("❌ Failed to reset token.").catch(e => console.error(chalk.red(`Failed to reply in /resettoken: ${e.message}`)));
+        return ctx.reply("❌ Failed to reset token.").catch(error => console.error(chalk.red(`Failed to reply in /resettoken: ${error.message}`)));
       }
-      ctx.reply(`✅ Token untuk user ID ${userId} telah direset.`).catch(e => console.error(chalk.red(`Failed to reply in /resettoken: ${e.message}`)));
+      if (this.changes === 0) {
+        return ctx.reply(`⚠️ User ID ${targetUserId} does not have CSN tokens recorded or already has 0.`, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /resettoken: ${error.message}`)));
+      }
+      ctx.reply(`✅ Token for user ID ${targetUserId} has been reset to 0.`).catch(error => console.error(chalk.red(`Failed to reply in /resettoken: ${error.message}`)));
     })
   } catch (error) {
-    console.error(chalk.red(`Error in /resettoken command: ${e.message}`));
+    console.error(chalk.red(`Error in /resettoken command: ${error.message}`));
+    ctx.reply("❌ An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /resettoken: ${error.message}`)));
   }
 })
 
 bot.command("resetalltoken", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("❌ You are not authorized to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /resetalltoken: ${e.message}`)));
+      return ctx.reply("❌ You are not authorized to use this command.").catch(error => console.error(chalk.red(`Failed to reply in /resetalltoken: ${error.message}`)));
     }
     await resetAllCsnTokens(0) // Reset to 0 for this command
-    ctx.reply("✅ Semua token CSN berhasil direset.").catch(e => console.error(chalk.red(`Failed to reply in /resetalltoken: ${e.message}`)));
+    ctx.reply("✅ All CSN tokens have been reset successfully.").catch(error => console.error(chalk.red(`Failed to reply in /resetalltoken: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("Reset all tokens error:", err))
-    ctx.reply("❌ Gagal mereset semua token.").catch(e => console.error(chalk.red(`Failed to reply in /resetalltoken: ${e.message}`)));
+    ctx.reply("❌ Failed to reset all tokens.").catch(error => console.error(chalk.red(`Failed to reply in /resetalltoken: ${error.message}`)));
   }
 })
 
@@ -1751,800 +1717,356 @@ bot.command("addtoken", async (ctx) => {
   try {
     const senderId = ctx.from.id
     if (senderId !== OWNER_USER_ID) {
-      return ctx.reply("❌ You are not authorized to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+      return ctx.reply("❌ You are not authorized to use this command.").catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
     }
+
     const args = ctx.message.text.split(" ").slice(1)
-    const [targetId, jumlahToken] = args
-    if (!targetId || !jumlahToken || isNaN(jumlahToken) || Number.parseInt(jumlahToken) <= 0) {
-      return ctx.reply("Usage:\n/addtoken <user_id> <jumlah>\n/addtoken all <jumlah>").catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+    const target = args[0] // Can be user ID, username, or "all"
+    const jumlahToken = args[1] // Amount of tokens
+
+    if (!target || !jumlahToken || isNaN(jumlahToken) || Number.parseInt(jumlahToken) <= 0) {
+      return ctx.reply("Usage:\n/addtoken <user_id|@username|reply> <amount>\n/addtoken all <amount>").catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
     }
+
     const jumlah = Number.parseInt(jumlahToken)
 
-    // Add token to all Premium 3 users
-    if (targetId.toLowerCase() === "all") {
+    if (target.toLowerCase() === "all") {
       db.all("SELECT user_id FROM premium3_users", [], (err, rows) => {
         if (err) {
-          console.error(chalk.red("Error fetching premium3 users:", err))
-          return ctx.reply("❌ Failed to fetch Premium 3 users.").catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+          console.error(chalk.red("Error fetching premium3 users for addtoken all:", err))
+          return ctx.reply("❌ Failed to fetch Premium 3 users for bulk token addition.").catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
         }
         if (rows.length === 0) {
-          return ctx.reply("⚠️ No Premium 3 users found.").catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+          return ctx.reply("⚠️ No Premium 3 users found to add tokens to.").catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
         }
+        let successCount = 0;
+        let failedCount = 0;
         rows.forEach((row) => {
           db.run(
-            `INSERT INTO csn_tokens (user_id, token_count)
-    VALUES (?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
-            [row.user.id, jumlah],
-            (err) => {
-              if (err) console.error(chalk.red(`Failed to add token to user ${row.user_id}:`, err.message))
+            `INSERT INTO csn_tokens (user_id, token_count) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
+            [row.user_id, jumlah], // Corrected: row.user_id instead of row.user.id
+            function (err) {
+              if (err) {
+                console.error(chalk.red(`Failed to add token to user ${row.user_id}:`, err.message))
+                failedCount++;
+              } else {
+                successCount++;
+              }
             },
           )
         })
-        ctx.reply(`✅ Added ${jumlah} token(s) to all ${rows.length} Premium 3 users.`).catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+        ctx.reply(`✅ Added ${jumlah} token(s) to ${successCount} Premium 3 users. Failed for ${failedCount} users.`).catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
       })
       return
     }
 
-    // Default: Add token to 1 user
-    if (!/^\d+$/.test(targetId)) {
-      return ctx.reply("Usage:\n/addtoken <user_id> <jumlah>\n/addtoken all <jumlah>").catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+    // Single user case: use resolveTargetUserId
+    const targetUserId = await resolveTargetUserId(ctx, [target]); // Pass target as an array for resolveTargetUserId
+    if (!targetUserId) {
+      return ctx.reply("User not found. Please provide a valid user ID, username, or reply to a user's message.", {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
     }
-    const uid = Number.parseInt(targetId)
+
     db.run(
-      `INSERT INTO csn_tokens (user_id, token_count)
-VALUES (?, ?)
-ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
-      [uid, jumlah],
+      `INSERT INTO csn_tokens (user_id, token_count) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET token_count = token_count + excluded.token_count`,
+      [targetUserId, jumlah],
       (err) => {
         if (err) {
           console.error(chalk.red("Error adding token:", err))
-          return ctx.reply("❌ Failed to add token.").catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+          return ctx.reply("❌ Failed to add token.").catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
         }
-        ctx.reply(`✅ Added ${jumlah} token(s) to user ID ${uid}.`).catch(e => console.error(chalk.red(`Failed to reply in /addtoken: ${e.message}`)));
+        ctx.reply(`✅ Added ${jumlah} token(s) to user ID ${targetUserId}.`).catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
       },
     )
   } catch (error) {
-    console.error(chalk.red(`Error in /addtoken command: ${e.message}`));
+    console.error(chalk.red(`Error in /addtoken command: ${error.message}`));
+    ctx.reply("❌ An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /addtoken: ${error.message}`)));
   }
 })
 
 bot.command("update", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /update: ${e.message}`)));
+      return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
     }
-    await ctx.reply("Updating database on GitHub, please wait...", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /update: ${e.message}`)));
+    await ctx.reply("Updating database on GitHub, please wait...", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
     const success = await updateDatabaseOnGitHub()
     if (success) {
-      ctx.reply("✅ Database successfully updated on GitHub!", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /update: ${e.message}`)));
+      ctx.reply("✅ Database successfully updated on GitHub!", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
     } else {
       ctx.reply("❌ Failed to update database on GitHub. Check logs for details.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /update: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
     }
   } catch (error) {
     console.error(chalk.red("Update command error:", error))
-    ctx.reply(`❌ Error: ${error.message}`, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /update: ${e.message}`)));
+    ctx.reply(`❌ Error: ${error.message}`, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
   }
 })
 
 bot.command("send", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /send: ${e.message}`)));
+      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     }
     const users = await getAllUsers()
     if (users.length === 0) {
-      return ctx.reply("No data available.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /send: ${e.message}`)));
+      return ctx.reply("No data available.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     }
     const dbFilePath = path.join(__dirname, DATABASE_FILE)
     if (!fs.existsSync(dbFilePath)) {
-      return ctx.reply("Database file does not exist.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /send: ${e.message}`)));
+      return ctx.reply("Database file does not exist.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     }
-    await ctx.reply("Preparing database file for sending...", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /send: ${e.message}`)));
+    await ctx.reply("Preparing database file for sending...", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     await bot.telegram.sendDocument(OWNER_USER_ID, {
       source: fs.createReadStream(dbFilePath),
       filename: "user_data.db",
-    }).catch(err => console.error(chalk.red(`Failed to send document to owner: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to send document to owner: ${error.message}`)));
     console.log(chalk.green("Database sent successfully."))
-    await ctx.reply("Database file sent successfully.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /send: ${e.message}`)));
+    await ctx.reply("Database file sent successfully.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("Error sending data:", err.message))
-    ctx.reply(`Failed to send file: ${err.message}`, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /send: ${e.message}`)));
+    ctx.reply(`Failed to send file: ${err.message}`, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
   }
 })
 
 bot.command("filter", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /filter: ${e.message}`)));
+      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /filter: ${error.message}`)));
     }
     const args = ctx.message.text.split(" ")
     if (args.length < 3) {
-      return ctx.reply(`Please enter a valid filter and response.
-Example: /filter hello Hi there!`, {
+      return ctx.reply(`Please enter a valid filter and response.Example: /filter hello Hi there!`, {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /filter: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /filter: ${error.message}`)));
     }
     const filterText = args[1].toLowerCase()
     const responseText = args.slice(2).join(" ")
     db.run(
-      `INSERT OR REPLACE INTO filters (filter_text, response_text)
-VALUES (?, ?)`,
+      `INSERT OR REPLACE INTO filters (filter_text, response_text)VALUES (?, ?)`,
       [filterText, responseText],
       (err) => {
         if (err) {
           console.error(chalk.red("Error adding filter:", err.message))
           return ctx.reply("Failed to add filter.", {
             reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /filter: ${e.message}`)));
+          }).catch(error => console.error(chalk.red(`Failed to reply in /filter: ${error.message}`)));
         }
-        ctx.reply(`✅ Filter "<b>${filterText}</b>" added with response:
-"<b>${responseText}</b>"`, {
+        ctx.reply(`✅ Filter "<b>${filterText}</b>" added with response:"<b>${responseText}</b>"`, {
           reply_to_message_id: ctx.message.message_id,
           parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /filter: ${e.message}`)));
+        }).catch(error => console.error(chalk.red(`Failed to reply in /filter: ${error.message}`)));
       },
     )
   } catch (err) {
     console.error(chalk.red("Error processing filter command:", err.message))
-    ctx.reply("Failed to add filter.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /filter: ${e.message}`)));
+    ctx.reply("Failed to add filter.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /filter: ${error.message}`)));
   }
 })
 
 bot.command("unfilter", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
     }
     const args = ctx.message.text.split(" ").slice(1)
     const filterText = args.join(" ").toLowerCase()
     if (!filterText) {
-      return ctx.reply(`Please enter the filter to remove.
-Example: /unfilter hello`, {
+      return ctx.reply(`Please enter the filter to remove.Example: /unfilter hello`, {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
     }
     db.get("SELECT * FROM filters WHERE filter_text = ?", [filterText], (err, row) => {
       if (err) {
         console.error(chalk.red("Error checking filter:", err.message))
-        return ctx.reply("Database error while checking filter.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+        return ctx.reply("Database error while checking filter.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
       }
       if (!row) {
         return ctx.reply(`Filter "<b>${filterText}</b>" not found.`, {
           reply_to_message_id: ctx.message.message_id,
           parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+        }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
       }
       db.run("DELETE FROM filters WHERE filter_text = ?", [filterText], (err) => {
         if (err) {
           console.error(chalk.red("Error deleting filter:", err.message))
-          return ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+          return ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
         }
         ctx.reply(`✅ Filter "<b>${filterText}</b>" removed.`, {
           reply_to_message_id: ctx.message.message_id,
           parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+        }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
       })
     })
   } catch (err) {
     console.error(chalk.red("Error processing unfilter command:", err.message))
-    ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /unfilter: ${e.message}`)));
+    ctx.reply("Failed to remove filter.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /unfilter: ${error.message}`)));
   }
 })
 
-// New command: /addprem1 (for Obfuscation)
-bot.command("addprem1", async (ctx) => {
+// Helper to manage premium status (add/delete for any tier)
+const managePremiumStatus = async (ctx, premiumTableName, action, premiumTierName) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in managePremiumStatus (permission): ${error.message}`)));
     }
-    const args = ctx.message.text.split(" ").slice(1)
-    const target = args[0] // Can be user ID or "all"
-    let parsedGroupId = null; // Initialize to null
+
+    const args = ctx.message.text.split(" ").slice(1);
+    const target = args[0]; // Can be user ID, username, or "all"
+
+    let userIdsToProcess = [];
+    let replyMessage = "";
 
     if (target && target.toLowerCase() === "all") {
+      let parsedGroupId = null;
       if (args.length > 1) { // Group ID explicitly provided
         parsedGroupId = Number.parseInt(args[1]);
         if (isNaN(parsedGroupId) || parsedGroupId >= 0) { // Group IDs are typically negative
           return ctx.reply("Please provide a valid group ID (usually starts with -).", {
             reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
+          }).catch(error => console.error(chalk.red(`Failed to reply in managePremiumStatus (invalid group ID): ${error.message}`)));
         }
       } else { // "all" used without a group ID, use current chat ID
         if (ctx.chat.type === "private") {
-          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /addprem1 all or /addprem1 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
+          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /addprem1 all or /addprem1 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in managePremiumStatus (all in private): ${error.message}`)));
         }
         parsedGroupId = ctx.chat.id;
       }
 
-      const userIdsInGroup = await getUsersInGroup(parsedGroupId)
-      if (userIdsInGroup.length === 0) {
-        return ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>. Only users who have sent messages to the bot in this group can be added.`, {
+      userIdsToProcess = await getUsersInGroup(parsedGroupId);
+      if (userIdsToProcess.length === 0) {
+        return ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>. Only users who have sent messages to the bot in this group can be processed.`, {
           reply_to_message_id: ctx.message.message_id,
           parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
+        }).catch(error => console.error(chalk.red(`Failed to reply in managePremiumStatus (no users in group): ${error.message}`)));
       }
+      replyMessage = `${action === 'add' ? 'Adding' : 'Removing'} ${premiumTierName} access for ${userIdsToProcess.length} user(s) in group <code>${parsedGroupId}</code>...`;
+    } else { // Single user (ID, username, or reply)
+      const targetUserId = await resolveTargetUserId(ctx, args);
+      if (!targetUserId) {
+        return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.", {
+          reply_to_message_id: ctx.message.message_id,
+        }).catch(error => console.error(chalk.red(`Failed to reply in managePremiumStatus (user not found): ${error.message}`)));
+      }
+      userIdsToProcess.push(targetUserId);
+      replyMessage = `${action === 'add' ? 'Processing add' : 'Processing removal'} for user ID <code>${targetUserId}</code>...`;
+    }
 
-      let successCount = 0
-      for (const userId of userIdsInGroup) {
-        try {
-          await new Promise((resolve, reject) => {
-            db.run("INSERT OR REPLACE INTO premium1_users (user_id) VALUES (?)", [userId], (err) => {
+    await ctx.reply(replyMessage, {
+      reply_to_message_id: ctx.message.message_id,
+      parse_mode: "HTML",
+    }).catch(error => console.error(chalk.red(`Failed to send initial reply in managePremiumStatus: ${error.message}`)));
+
+    let successCount = 0;
+    let failedCount = 0;
+
+    for (const userId of userIdsToProcess) {
+      try {
+        await new Promise((resolve, reject) => {
+          if (action === 'add') {
+            db.run(`INSERT OR REPLACE INTO ${premiumTableName} (user_id) VALUES (?)`, [userId], (err) => {
               if (err) {
-                console.error(chalk.red(`Error adding premium 1 user ${userId} in group ${parsedGroupId}:`, err.message))
+                console.error(chalk.red(`Error adding ${premiumTierName} for user ${userId}:`, err.message));
+                failedCount++;
                 reject(err);
               } else {
                 successCount++;
-                bot.telegram.sendMessage(userId, `🎉 Congratulations! You have been granted Premium 1 access (Obfuscation)!`)
+                bot.telegram.sendMessage(userId, `🎉 Congratulations! You have been granted ${premiumTierName} access!`)
                   .catch((err) => {
-                    let errMsg = `Could not notify user ${userId} about Premium 1 status: ${err.message}`;
+                    let errMsg = `Could not notify user ${userId} about ${premiumTierName} status: ${err.message}`;
                     if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-                      errMsg = `User ${userId} blocked the bot, could not notify about Premium 1.`;
+                      errMsg = `User ${userId} blocked the bot, could not notify about ${premiumTierName}.`;
                     }
                     console.log(chalk.yellow(errMsg));
                   });
                 resolve();
               }
             });
-          });
-        } catch (innerErr) {
-          // Error already logged inside the promise
-        }
+          } else { // action === 'delete'
+            db.run(`DELETE FROM ${premiumTableName} WHERE user_id = ?`, [userId], function (err) {
+              if (err) {
+                console.error(chalk.red(`Error removing ${premiumTierName} for user ${userId}:`, err.message));
+                failedCount++;
+                reject(err);
+              } else if (this.changes > 0) {
+                successCount++;
+                bot.telegram.sendMessage(userId, `⚠️ Your ${premiumTierName} access has been revoked.`)
+                  .catch((err) => {
+                    let errMsg = `Could not notify user ${userId} about ${premiumTierName} status change: ${err.message}`;
+                    if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
+                      errMsg = `User ${userId} blocked the bot, could not notify about ${premiumTierName} revocation.`;
+                    }
+                    console.log(chalk.yellow(errMsg));
+                  });
+                resolve();
+              } else {
+                // User not found in the premium table, still count as success for the operation
+                // but log that they weren't actually removed.
+                console.log(chalk.yellow(`User ${userId} was not found in ${premiumTableName} for deletion.`));
+                successCount++; // Consider it a "success" that we tried and they weren't there
+                resolve();
+              }
+            });
+          }
+        });
+      } catch (innerErr) {
+        // Error already logged inside the promise
       }
-      ctx.reply(`✅ Added ${successCount} user(s) in group <code>${parsedGroupId}</code> to Premium 1 (Obfuscation)!`, {
-        reply_to_message_id: ctx.message.message_id,
-        parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
-    } else { // Single user ID
-      const userId = target
-      if (!userId || isNaN(userId)) {
-        return ctx.reply(`Please provide a valid user ID or "all" (optionally with a group ID).\nExample: /addprem1 123456789 or /addprem1 all or /addprem1 all -123456789`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
-      }
-      db.run("INSERT OR REPLACE INTO premium1_users (user_id) VALUES (?)", [userId], (err) => {
-        if (err) {
-          console.error(chalk.red("Error adding premium 1 user:", err.message))
-          return ctx.reply("❌ Failed to add Premium 1 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
-        }
-        ctx.reply(`✅ User ${userId} added to Premium 1 (Obfuscation)!`, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
-        bot.telegram
-          .sendMessage(userId, `🎉 Congratulations! You have been granted Premium 1 access (Obfuscation)!`)
-          .catch((err) => {
-            let errMsg = `Could not notify user ${userId} about Premium 1 status: ${err.message}`;
-            if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-              errMsg = `User ${userId} blocked the bot, could not notify about Premium 1.`;
-            }
-            console.log(chalk.yellow(errMsg));
-          });
-      })
     }
-  } catch (err) {
-    console.error(chalk.red("Error processing addprem1 command:", err.message))
-    ctx.reply("Failed to add Premium 1 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem1: ${e.message}`)));
+
+    if (userIdsToProcess.length > 1) {
+      await ctx.reply(`✅ Operation completed for ${premiumTierName}: ${successCount} successful, ${failedCount} failed.`, {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to send final summary reply in managePremiumStatus: ${error.message}`)));
+    } else if (successCount > 0) {
+      await ctx.reply(`✅ User ${userIdsToProcess[0]} ${action === 'add' ? 'added to' : 'removed from'} ${premiumTierName}!`, {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to send final single user reply in managePremiumStatus: ${error.message}`)));
+    } else {
+      await ctx.reply(`❌ Failed to ${action} ${premiumTierName} for user ${userIdsToProcess[0]}.`, {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to send final single user failure reply in managePremiumStatus: ${error.message}`)));
+    }
+
+  } catch (error) {
+    console.error(chalk.red(`Error in managePremiumStatus (${premiumTableName}, ${action}):`, error.message));
+    ctx.reply("An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to send error reply in managePremiumStatus: ${error.message}`)));
   }
-})
+};
+
+// New command: /addprem1 (for Obfuscation)
+bot.command("addprem1", async (ctx) => {
+  await managePremiumStatus(ctx, "premium1_users", "add", "Premium 1 (Obfuscation)");
+});
 
 // New command: /delprem1 (for Obfuscation)
 bot.command("delprem1", async (ctx) => {
-  try {
-    if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.", {
-        reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-    }
-    const args = ctx.message.text.split(" ").slice(1)
-    const target = args[0] // Can be user ID or "all"
-    let parsedGroupId = null; // Initialize to null
-
-    if (target && target.toLowerCase() === "all") {
-      if (args.length > 1) { // Group ID explicitly provided
-        parsedGroupId = Number.parseInt(args[1]);
-        if (isNaN(parsedGroupId) || parsedGroupId >= 0) {
-          return ctx.reply("Please provide a valid group ID (usually starts with -).", {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-        }
-      } else { // "all" used without a group ID, use current chat ID
-        if (ctx.chat.type === "private") {
-          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /delprem1 all or /delprem1 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-        }
-        parsedGroupId = ctx.chat.id;
-      }
-
-      // No confirmation needed, proceed directly
-      try {
-        const userIdsInGroup = await getUsersInGroup(parsedGroupId)
-        if (userIdsInGroup.length === 0) {
-          ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>.`, {
-            reply_to_message_id: ctx.message.message_id,
-            parse_mode: "HTML",
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-          return
-        }
-
-        let successCount = 0
-        for (const userId of userIdsInGroup) {
-          try {
-            await new Promise((resolve, reject) => {
-              db.run("DELETE FROM premium1_users WHERE user_id = ?", [userId], function (err) {
-                if (err) {
-                  console.error(chalk.red(`Error removing premium 1 user ${userId} in group ${parsedGroupId}:`, err.message))
-                  reject(err);
-                } else if (this.changes > 0) {
-                  successCount++;
-                  bot.telegram.sendMessage(userId, `⚠️ Your Premium 1 access (Obfuscation) has been revoked.`)
-                    .catch((err) => {
-                      let errMsg = `Could not notify user ${userId} about Premium 1 status change: ${err.message}`;
-                      if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-                        errMsg = `User ${userId} blocked the bot, could not notify about Premium 1 revocation.`;
-                      }
-                      console.log(chalk.yellow(errMsg));
-                    });
-                }
-                resolve();
-              });
-            });
-          } catch (innerErr) {
-            // Error already logged inside the promise
-          }
-        }
-        ctx.reply(`✅ Removed Premium 1 access for ${successCount} user(s) in group <code>${parsedGroupId}</code>.`, {
-          reply_to_message_id: ctx.message.message_id,
-          parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-      } catch (err) {
-        console.error(chalk.red("Error processing delprem1 all command:", err.message))
-        ctx.reply("Failed to remove Premium 1 users from the group.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-      }
-    } else { // Single user ID
-      const userId = target
-      if (!userId || isNaN(userId)) {
-        return ctx.reply(`Please provide a valid user ID or "all" (optionally with a group ID).\nExample: /delprem1 123456789 or /delprem1 all or /delprem1 all -123456789`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-      }
-      db.run("DELETE FROM premium1_users WHERE user_id = ?", [userId], function (err) {
-        if (err) {
-          console.error(chalk.red("Error removing Premium 1 user:", err.message))
-          return ctx.reply("❌ Failed to remove Premium 1 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-        }
-        if (this.changes === 0) {
-          return ctx.reply(`⚠️ User with ID ${userId} is not in the Premium 1 list.`, {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-        }
-        ctx.reply(`✅ User ${userId} removed from Premium 1 (Obfuscation).`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-        bot.telegram
-          .sendMessage(userId, `⚠️ Your Premium 1 access (Obfuscation) has been revoked.`)
-          .catch((err) => {
-            let errMsg = `Could not notify user ${userId} about Premium 1 status change: ${err.message}`;
-            if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-              errMsg = `User ${userId} blocked the bot, could not notify about Premium 1 revocation.`;
-            }
-            console.log(chalk.yellow(errMsg));
-          });
-      })
-    }
-  } catch (err) {
-    console.error(chalk.red("Error processing delprem1 command:", err.message))
-    ctx.reply("Failed to remove Premium 1 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem1: ${e.message}`)));
-  }
-})
+  await managePremiumStatus(ctx, "premium1_users", "delete", "Premium 1 (Obfuscation)");
+});
 
 // Updated command: /addprem2 (for Steam Unlocker)
 bot.command("addprem2", async (ctx) => {
-  try {
-    if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.", {
-        reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-    }
-    const args = ctx.message.text.split(" ").slice(1)
-    const target = args[0] // Can be user ID or "all"
-    let parsedGroupId = null; // Initialize to null
-
-    if (target && target.toLowerCase() === "all") {
-      if (args.length > 1) { // Group ID explicitly provided
-        parsedGroupId = Number.parseInt(args[1]);
-        if (isNaN(parsedGroupId) || parsedGroupId >= 0) {
-          return ctx.reply("Please provide a valid group ID (usually starts with -).", {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-        }
-      } else { // "all" used without a group ID, use current chat ID
-        if (ctx.chat.type === "private") {
-          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /addprem2 all or /addprem2 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-        }
-        parsedGroupId = ctx.chat.id;
-      }
-
-      const userIdsInGroup = await getUsersInGroup(parsedGroupId)
-      if (userIdsInGroup.length === 0) {
-        return ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>. Only users who have sent messages to the bot in this group can be added.`, {
-          reply_to_message_id: ctx.message.message_id,
-          parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-      }
-
-      let successCount = 0
-      for (const userId of userIdsInGroup) {
-        try {
-          await new Promise((resolve, reject) => {
-            db.run("INSERT OR REPLACE INTO premium2_users (user_id) VALUES (?)", [userId], (err) => {
-              if (err) {
-                console.error(chalk.red(`Error adding premium 2 user ${userId} in group ${parsedGroupId}:`, err.message))
-                reject(err);
-              } else {
-                successCount++;
-                bot.telegram.sendMessage(userId, `🎉 Congratulations! You have been granted Premium 2 access (Steam Unlocker)!`)
-                  .catch((err) => {
-                    let errMsg = `Could not notify user ${userId} about Premium 2 status: ${err.message}`;
-                    if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-                      errMsg = `User ${userId} blocked the bot, could not notify about Premium 2.`;
-                    }
-                    console.log(chalk.yellow(errMsg));
-                  });
-                resolve();
-              }
-            });
-          });
-        } catch (innerErr) {
-          // Error already logged inside the promise
-        }
-      }
-      ctx.reply(`✅ Added ${successCount} user(s) in group <code>${parsedGroupId}</code> to Premium 2 (Steam Unlocker)!`, {
-        reply_to_message_id: ctx.message.message_id,
-        parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-    } else {
-      const userId = target
-      if (!userId || isNaN(userId)) {
-        return ctx.reply(`Please provide a valid user ID or "all" (optionally with a group ID).\nExample: /addprem2 123456789 or /addprem2 all or /addprem2 all -123456789`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-      }
-      db.run("INSERT OR REPLACE INTO premium2_users (user_id) VALUES (?)", [userId], (err) => {
-        if (err) {
-          console.error(chalk.red("Error adding premium2 user:", err.message))
-          return ctx.reply("Failed to add premium2 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-        }
-        ctx.reply(`✅ User ${userId} added to Premium 2 (Steam Unlocker)!`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-        bot.telegram
-          .sendMessage(userId, `🎉 Congratulations! You have been granted Premium 2 access (Steam Unlocker)!`)
-          .catch((err) => {
-            let errMsg = `Could not notify user ${userId} about Premium 2 status: ${err.message}`;
-            if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-              errMsg = `User ${userId} blocked the bot, could not notify about Premium 2.`;
-            }
-            console.log(chalk.yellow(errMsg));
-          });
-      })
-    }
-  } catch (err) {
-    console.error(chalk.red("Error processing addprem2 command:", err.message))
-    ctx.reply("Failed to add premium2 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem2: ${e.message}`)));
-  }
-})
+  await managePremiumStatus(ctx, "premium2_users", "add", "Premium 2 (Steam Unlocker)");
+});
 
 // Updated command: /delprem2 (for Steam Unlocker)
 bot.command("delprem2", async (ctx) => {
-  try {
-    if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.", {
-        reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-    }
-    const args = ctx.message.text.split(" ").slice(1)
-    const target = args[0] // Can be user ID or "all"
-    let parsedGroupId = null; // Initialize to null
-
-    if (target && target.toLowerCase() === "all") {
-      if (args.length > 1) { // Group ID explicitly provided
-        parsedGroupId = Number.parseInt(args[1]);
-        if (isNaN(parsedGroupId) || parsedGroupId >= 0) {
-          return ctx.reply("Please provide a valid group ID (usually starts with -).", {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-        }
-      } else { // "all" used without a group ID, use current chat ID
-        if (ctx.chat.type === "private") {
-          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /delprem2 all or /delprem2 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-        }
-        parsedGroupId = ctx.chat.id;
-      }
-
-      // No confirmation needed, proceed directly
-      try {
-        const userIdsInGroup = await getUsersInGroup(parsedGroupId)
-        if (userIdsInGroup.length === 0) {
-          ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>.`, {
-            reply_to_message_id: ctx.message.message_id,
-            parse_mode: "HTML",
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-          return
-        }
-
-        let successCount = 0
-        for (const userId of userIdsInGroup) {
-          try {
-            await new Promise((resolve, reject) => {
-              db.run("DELETE FROM premium2_users WHERE user_id = ?", [userId], function (err) {
-                if (err) {
-                  console.error(chalk.red(`Error removing premium 2 user ${userId} in group ${parsedGroupId}:`, err.message))
-                  reject(err);
-                } else if (this.changes > 0) {
-                  successCount++;
-                  bot.telegram.sendMessage(userId, `⚠️ Your Premium 2 access (Steam Unlocker) has been revoked.`)
-                    .catch((err) => {
-                      let errMsg = `Could not notify user ${userId} about Premium 2 status change: ${err.message}`;
-                      if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-                        errMsg = `User ${userId} blocked the bot, could not notify about Premium 2 revocation.`;
-                      }
-                      console.log(chalk.yellow(errMsg));
-                    });
-                }
-                resolve();
-              });
-            });
-          } catch (innerErr) {
-            // Error already logged inside the promise
-          }
-        }
-        ctx.reply(`✅ Removed Premium 2 access for ${successCount} user(s) in group <code>${parsedGroupId}</code>.`, {
-          reply_to_message_id: ctx.message.message_id,
-          parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-      } catch (err) {
-        console.error(chalk.red("Error processing delprem2 all command:", err.message))
-        ctx.reply("Failed to remove Premium 2 users from the group.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-      }
-    } else {
-      const userId = target
-      if (!userId || isNaN(userId)) {
-        return ctx.reply("❌ Please provide a valid user ID.\nExample: /delprem2 123456789", {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-      }
-      db.run("DELETE FROM premium2_users WHERE user_id = ?", [userId], function (err) {
-        if (err) {
-          console.error(chalk.red("Error removing Premium 2 user:", err))
-          return ctx.reply("❌ Failed to remove Premium 2 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-        }
-        if (this.changes === 0) {
-          return ctx.reply("⚠️ User ID not found in Premium 2 list.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-        }
-        ctx.reply(`✅ User ID ${userId} has been removed from Premium 2 (Steam Unlocker).`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-        bot.telegram
-          .sendMessage(userId, `⚠️ Your Premium 2 access (Steam Unlocker) has been revoked.`)
-          .catch((err) => {
-            let errMsg = `Could not notify user ${userId} about Premium 2 status change: ${err.message}`;
-            if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-              errMsg = `User ${userId} blocked the bot, could not notify about Premium 2 revocation.`;
-            }
-            console.log(chalk.yellow(errMsg));
-          });
-      })
-    }
-  } catch (error) {
-    console.error(chalk.red("delprem2 error:", error))
-    ctx.reply("❌ An error occurred while processing the command.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem2: ${e.message}`)));
-  }
-})
+  await managePremiumStatus(ctx, "premium2_users", "delete", "Premium 2 (Steam Unlocker)");
+});
 
 // New command: /addprem3 (for CSN)
 bot.command("addprem3", async (ctx) => {
-  try {
-    if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.", {
-        reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-    }
-    const args = ctx.message.text.split(" ").slice(1)
-    const target = args[0] // Can be user ID or "all"
-    let parsedGroupId = null; // Initialize to null
-
-    if (target && target.toLowerCase() === "all") {
-      if (args.length > 1) { // Group ID explicitly provided
-        parsedGroupId = Number.parseInt(args[1]);
-        if (isNaN(parsedGroupId) || parsedGroupId >= 0) {
-          return ctx.reply("Please provide a valid group ID (usually starts with -).", {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-        }
-      } else { // "all" used without a group ID, use current chat ID
-        if (ctx.chat.type === "private") {
-          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /addprem3 all or /addprem3 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-        }
-        parsedGroupId = ctx.chat.id;
-      }
-
-      const userIdsInGroup = await getUsersInGroup(parsedGroupId)
-      if (userIdsInGroup.length === 0) {
-        return ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>. Only users who have sent messages to the bot in this group can be added.`, {
-          reply_to_message_id: ctx.message.message_id,
-          parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-      }
-
-      let successCount = 0
-      for (const userId of userIdsInGroup) {
-        try {
-          await new Promise((resolve, reject) => {
-            db.run("INSERT OR REPLACE INTO premium3_users (user_id) VALUES (?)", [userId], (err) => {
-              if (err) {
-                console.error(chalk.red(`Error adding premium 3 user ${userId} in group ${parsedGroupId}:`, err.message))
-                reject(err);
-              } else {
-                successCount++;
-                bot.telegram.sendMessage(userId, `🎉 Congratulations! You have been granted Premium 3 access (CSN)!`)
-                  .catch((err) => {
-                    let errMsg = `Could not notify user ${userId} about Premium 3 status: ${err.message}`;
-                    if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-                      errMsg = `User ${userId} blocked the bot, could not notify about Premium 3.`;
-                    }
-                    console.log(chalk.yellow(errMsg));
-                  });
-                resolve();
-              }
-            });
-          });
-        } catch (innerErr) {
-          // Error already logged inside the promise
-        }
-      }
-      ctx.reply(`✅ Added ${successCount} user(s) in group <code>${parsedGroupId}</code> to Premium 3 (CSN)!`, {
-        reply_to_message_id: ctx.message.message_id,
-        parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-    } else {
-      const userId = target
-      if (!userId || isNaN(userId)) {
-        return ctx.reply(`Please provide a valid user ID or "all" (optionally with a group ID).\nExample: /addprem3 123456789 or /addprem3 all or /addprem3 all -123456789`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-      }
-      db.run("INSERT OR REPLACE INTO premium3_users (user_id) VALUES (?)", [userId], (err) => {
-        if (err) {
-          console.error(chalk.red("Error adding premium 3 user:", err.message))
-          return ctx.reply("❌ Failed to add Premium 3 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-        }
-        ctx.reply(`✅ User ${userId} added to Premium 3 (CSN)!`, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-        bot.telegram
-          .sendMessage(userId, `🎉 Congratulations! You have been granted Premium 3 access (CSN)!`)
-          .catch((err) => {
-            let errMsg = `Could not notify user ${userId} about Premium 3 status: ${err.message}`;
-            if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-              errMsg = `User ${userId} blocked the bot, could not notify about Premium 3.`;
-            }
-            console.log(chalk.yellow(errMsg));
-          });
-      })
-    }
-  } catch (err) {
-    console.error(chalk.red("Error processing addprem3 command:", err.message))
-    ctx.reply("Failed to add Premium 3 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /addprem3: ${e.message}`)));
-  }
-})
+  await managePremiumStatus(ctx, "premium3_users", "add", "Premium 3 (CSN)");
+});
 
 // New command: /delprem3 (for CSN)
 bot.command("delprem3", async (ctx) => {
-  try {
-    if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.", {
-        reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-    }
-    const args = ctx.message.text.split(" ").slice(1)
-    const target = args[0] // Can be user ID or "all"
-    let parsedGroupId = null; // Initialize to null
-
-    if (target && target.toLowerCase() === "all") {
-      if (args.length > 1) { // Group ID explicitly provided
-        parsedGroupId = Number.parseInt(args[1]);
-        if (isNaN(parsedGroupId) || parsedGroupId >= 0) {
-          return ctx.reply("Please provide a valid group ID (usually starts with -).", {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-        }
-      } else { // "all" used without a group ID, use current chat ID
-        if (ctx.chat.type === "private") {
-          return ctx.reply("When using 'all', this command must be used in a group chat or by specifying a group ID.\nExample: /delprem3 all or /delprem3 all -123456789", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-        }
-        parsedGroupId = ctx.chat.id;
-      }
-
-      // No confirmation needed, proceed directly
-      try {
-        const userIdsInGroup = await getUsersInGroup(parsedGroupId)
-        if (userIdsInGroup.length === 0) {
-          ctx.reply(`⚠️ No users found who have messaged the bot in group ID <code>${parsedGroupId}</code>.`, {
-            reply_to_message_id: ctx.message.message_id,
-            parse_mode: "HTML",
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-          return
-        }
-
-        let successCount = 0
-        for (const userId of userIdsInGroup) {
-          try {
-            await new Promise((resolve, reject) => {
-              db.run("DELETE FROM premium3_users WHERE user_id = ?", [userId], function (err) {
-                if (err) {
-                  console.error(chalk.red(`Error removing premium 3 user ${userId} in group ${parsedGroupId}:`, err.message))
-                  reject(err);
-                } else if (this.changes > 0) {
-                  successCount++;
-                  bot.telegram.sendMessage(userId, `⚠️ Your Premium 3 access (CSN) has been revoked.`)
-                    .catch((err) => {
-                      let errMsg = `Could not notify user ${userId} about Premium 3 status change: ${err.message}`;
-                      if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-                        errMsg = `User ${userId} blocked the bot, could not notify about Premium 3 revocation.`;
-                      }
-                      console.log(chalk.yellow(errMsg));
-                    });
-                }
-                resolve();
-              });
-            });
-          } catch (innerErr) {
-            // Error already logged inside the promise
-          }
-        }
-        ctx.reply(`✅ Removed Premium 3 access for ${successCount} user(s) in group <code>${parsedGroupId}</code>.`, {
-          reply_to_message_id: ctx.message.message_id,
-          parse_mode: "HTML",
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-      } catch (err) {
-        console.error(chalk.red("Error processing delprem3 all command:", err.message))
-        ctx.reply("Failed to remove Premium 3 users from the group.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-      }
-    } else {
-      const userId = target
-      if (!userId || isNaN(userId)) {
-        return ctx.reply(`Please provide a valid user ID or "all" (optionally with a group ID).\nExample: /delprem3 123456789 or /delprem3 all or /delprem3 all -123456789`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-      }
-      db.run("DELETE FROM premium3_users WHERE user_id = ?", [userId], function (err) {
-        if (err) {
-          console.error(chalk.red("Error removing Premium 3 user:", err.message))
-          return ctx.reply("❌ Failed to remove Premium 3 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-        }
-        if (this.changes === 0) {
-          return ctx.reply(`⚠️ User with ID ${userId} is not in the Premium 3 list.`, {
-            reply_to_message_id: ctx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-        }
-        ctx.reply(`✅ User ${userId} removed from Premium 3 (CSN).`, {
-          reply_to_message_id: ctx.message.message_id,
-        }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-        bot.telegram
-          .sendMessage(userId, `⚠️ Your Premium 3 access (CSN) has been revoked.`)
-          .catch((err) => {
-            let errMsg = `Could not notify user ${userId} about Premium 3 status change: ${err.message}`;
-            if (err.response && err.response.error_code === 403 && err.description && err.description.includes("bot was blocked by the user")) {
-              errMsg = `User ${userId} blocked the bot, could not notify about Premium 3 revocation.`;
-            }
-            console.log(chalk.yellow(errMsg));
-          });
-      })
-    }
-  } catch (err) {
-    console.error(chalk.red("Error processing delprem3 command:", err.message))
-    ctx.reply("Failed to remove Premium 3 user.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /delprem3: ${e.message}`)));
-  }
-})
+  await managePremiumStatus(ctx, "premium3_users", "delete", "Premium 3 (CSN)");
+});
 
 // Updated delallprem to clear all premium tables
 bot.command("delallprem", async (ctx) => {
@@ -2552,15 +2074,14 @@ bot.command("delallprem", async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem: ${error.message}`)));
     }
     const confirmationMsg = await ctx.reply(
-      `⚠️ Are you sure you want to remove ALL premium users from ALL premium tiers? This action cannot be undone.
-Reply "CONFIRM" to this message to proceed.`,
+      `⚠️ Are you sure you want to remove ALL premium users from ALL premium tiers? This action cannot be undone.Reply "CONFIRM" to this message to proceed.`,
       {
         reply_to_message_id: ctx.message.message_id,
       },
-    ).catch(e => console.error(chalk.red(`Failed to send confirmation in /delallprem: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to send confirmation in /delallprem: ${error.message}`)));
     const confirmationHandler = async (confirmCtx) => {
       if (
         confirmCtx.message.reply_to_message &&
@@ -2577,7 +2098,7 @@ Reply "CONFIRM" to this message to proceed.`,
                   db.run("ROLLBACK;")
                   return confirmCtx.reply("Failed to delete all Premium 1 users.", {
                     reply_to_message_id: confirmCtx.message.message_id,
-                  }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+                  }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
                 }
                 db.run("DELETE FROM premium2_users", (err) => {
                   if (err) {
@@ -2585,7 +2106,7 @@ Reply "CONFIRM" to this message to proceed.`,
                     db.run("ROLLBACK;")
                     return confirmCtx.reply("Failed to delete all Premium 2 users.", {
                       reply_to_message_id: confirmCtx.message.message_id,
-                    }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+                    }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
                   }
                   db.run("DELETE FROM premium3_users", (err) => {
                     if (err) {
@@ -2593,7 +2114,7 @@ Reply "CONFIRM" to this message to proceed.`,
                       db.run("ROLLBACK;")
                       return confirmCtx.reply("Failed to delete all Premium 3 users.", {
                         reply_to_message_id: confirmCtx.message.message_id,
-                      }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+                      }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
                     }
                     db.run("COMMIT;", (commitErr) => {
                       if (commitErr) {
@@ -2601,13 +2122,13 @@ Reply "CONFIRM" to this message to proceed.`,
                         db.run("ROLLBACK;")
                         return confirmCtx.reply("Failed to complete deletion of all premium users.", {
                           reply_to_message_id: confirmCtx.message.message_id,
-                        }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+                        }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
                       }
                       confirmCtx.reply("✅ All premium users from all tiers have been removed successfully.", {
                         reply_to_message_id: confirmCtx.message.message_id,
-                      }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+                      }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
                     })
-                  }); // Fix: Missing closing parenthesis for this db.run call
+                  });
                 })
               })
             })
@@ -2615,13 +2136,13 @@ Reply "CONFIRM" to this message to proceed.`,
             console.error(chalk.red("Error processing delallprem command:", err.message))
             confirmCtx.reply("Failed to delete all premium users.", {
               reply_to_message_id: ctx.message.message_id,
-            }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+            }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
           }
           bot.off("message", confirmationHandler) // Use bot.off to remove listener
         } else {
           confirmCtx.reply("Deletion cancelled or incorrect confirmation message.", {
             reply_to_message_id: confirmCtx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${e.message}`)));
+          }).catch(error => console.error(chalk.red(`Failed to reply in /delallprem confirmation: ${error.message}`)));
           bot.off("message", confirmationHandler) // Remove listener if confirmation is wrong
         }
       }
@@ -2631,7 +2152,7 @@ Reply "CONFIRM" to this message to proceed.`,
       bot.off("message", confirmationHandler)
     }, 60000)
   } catch (error) {
-    console.error(chalk.red(`Error in /delallprem command: ${e.message}`));
+    console.error(chalk.red(`Error in /delallprem command: ${error.message}`));
   }
 })
 
@@ -2639,7 +2160,7 @@ Reply "CONFIRM" to this message to proceed.`,
 bot.command("listprem", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /listprem: ${e.message}`)));
+      return ctx.reply("You do not have permission to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /listprem: ${error.message}`)));
     }
     const premium1Users = await new Promise((resolve, reject) => {
       db.all("SELECT user_id FROM premium1_users", [], (err, rows) => (err ? reject(err) : resolve(rows)))
@@ -2650,47 +2171,38 @@ bot.command("listprem", async (ctx) => {
     const premium3Users = await new Promise((resolve, reject) => {
       db.all("SELECT user_id FROM premium3_users", [], (err, rows) => (err ? reject(err) : resolve(rows)))
     })
-
     const allPremiumUserIds = new Set([
       ...premium1Users.map((u) => u.user_id),
       ...premium2Users.map((u) => u.user_id),
       ...premium3Users.map((u) => u.user_id),
     ])
-
     if (allPremiumUserIds.size === 0) {
-      return ctx.reply("No premium users found across all tiers.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /listprem: ${e.message}`)));
+      return ctx.reply("No premium users found across all tiers.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /listprem: ${error.message}`)));
     }
-
     await ctx.reply(`Found ${allPremiumUserIds.size} unique premium users. Fetching details...`, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /listprem: ${e.message}`)));
-
-    let premiumList = `📋 <b>All Premium Users List:</b>
-
-`
+    }).catch(error => console.error(chalk.red(`Failed to reply in /listprem: ${error.message}`)));
+    let premiumList = `📋 <b>All Premium Users List:</b>`
     let count = 0
     const chunkSize = 20 // Send messages in chunks of 20 users
-
     for (const userId of allPremiumUserIds) {
       try {
         const userData = await getUserFullData(userId)
         if (userData) {
-          premiumList += `<b>ID:</b> <code>${userData.user_id}</code>
-`
+          premiumList += `<b>ID:</b> <code>${userData.user_id}</code>`
           premiumList += `  <b>Name:</b> ${userData.first_name} ${userData.last_name || ""}\n`
           premiumList += `  <b>Username:</b> ${userData.username ? "@" + userData.username : "N/A"}\n`
           premiumList += `  <b>Premium 1 (Obfuscation):</b> ${userData.is_premium1 ? "✅ Yes" : "❌ No"}\n`
           premiumList += `  <b>Premium 2 (Steam Unlocker):</b> ${userData.is_premium2 ? "✅ Yes" : "❌ No"}\n`
           premiumList += `  <b>Premium 3 (CSN):</b> ${userData.is_premium3 ? "✅ Yes" : "❌ No"}\n\n`
         } else {
-          premiumList += `<b>ID:</b> <code>${userId}</code>
-`
+          premiumList += `<b>ID:</b> <code>${userId}</code>`
           premiumList += `  <b>Info:</b> Could not fetch user data (User not in 'users' table)\n\n`
         }
         count++
         // Check if it's time to send a chunk or if it's the last user
         if (count % chunkSize === 0 || Array.from(allPremiumUserIds).indexOf(userId) === allPremiumUserIds.size - 1) {
-          await ctx.replyWithHTML(premiumList, { disable_web_page_preview: true }).catch(e => console.error(chalk.red(`Failed to send chunk in /listprem: ${e.message}`)));
+          await ctx.replyWithHTML(premiumList, { disable_web_page_preview: true }).catch(error => console.error(chalk.red(`Failed to send chunk in /listprem: ${error.message}`)));
           premiumList = `` // Reset for next chunk
         }
       } catch (err) {
@@ -2700,7 +2212,7 @@ bot.command("listprem", async (ctx) => {
     }
   } catch (err) {
     console.error(chalk.red("Error processing listprem command:", err.message))
-    ctx.reply("Failed to retrieve premium user list.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /listprem: ${e.message}`)));
+    ctx.reply("Failed to retrieve premium user list.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /listprem: ${error.message}`)));
   }
 })
 
@@ -2709,30 +2221,28 @@ bot.command("bc", async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /bc: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /bc: ${error.message}`)));
     }
     const messageContent = ctx.message.text.replace("/bc", "").trim()
     if (!messageContent) {
-      return ctx.reply(`⚠️ Please enter a message to send.
-Example: /bc Hello everyone!`, {
+      return ctx.reply(`⚠️ Please enter a message to send.Example: /bc Hello everyone!`, {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /bc: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /bc: ${error.message}`)));
     }
     const users = await getAllUsers()
     if (users.length === 0) {
-      return ctx.reply("⚠️ No users available for broadcast.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /bc: ${e.message}`)));
+      return ctx.reply("⚠️ No users available for broadcast.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /bc: ${error.message}`)));
     }
     const statusMsg = await ctx.reply(`📣 Starting broadcast to ${users.length} users...`, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /bc: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /bc: ${error.message}`)));
     let successCount = 0
     let failedCount = 0
     const limit = pLimit(100)
     const tasks = users.map((user) =>
       limit(async () => {
         try {
-          await bot.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by ${OwnerName}</b> 📣
-${messageContent}`, {
+          await bot.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by ${OwnerName}</b> 📣${messageContent}`, {
             parse_mode: "HTML",
             disable_web_page_preview: true,
           })
@@ -2766,9 +2276,9 @@ ${messageContent}`, {
 ✅ Sent: ${successCount}
 ❌ Failed: ${failedCount}
 ⏳ Remaining: ${users.length - (successCount + failedCount)}`,
-        ).catch(e => console.error(chalk.red(`Failed to edit message in /bc progress: ${e.message}`)));
+        ).catch(error => console.error(chalk.red(`Failed to edit message in /bc progress: ${error.message}`)));
       } catch (error) {
-        console.error(chalk.red(`Error updating broadcast progress message: ${e.message}`));
+        console.error(chalk.red(`Error updating broadcast progress message: ${error.message}`));
         clearInterval(progressInterval); // Stop trying to update if it fails
       }
     }, 1000)
@@ -2783,10 +2293,10 @@ ${messageContent}`, {
 ❌ <b>Failed:</b> ${failedCount}
 📊 <b>Success Rate:</b> ${Math.round((successCount / users.length) * 100)}%`,
       { parse_mode: "HTML" },
-    ).catch(e => console.error(chalk.red(`Failed to edit final message in /bc: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to edit final message in /bc: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("Broadcast error:", err.message))
-    ctx.reply(`❌ Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /bc: ${e.message}`)));
+    ctx.reply(`❌ Failed to send broadcast: ${err.message}`, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /bc: ${error.message}`)));
   }
 })
 
@@ -2794,7 +2304,6 @@ const broadcastMessages = [
   `📢 <b>AUTO BROADCAST BY ${OwnerName}</b>
 ❓ <b>Not a premium user yet?</b>
 You're missing out on the full power of <b>Steam Unlocker</b>!
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2819,6 +2328,7 @@ You're missing out on the full power of <b>Steam Unlocker</b>!
 💬 Chat <b>${OwnerName}</b> now to upgrade your access!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
 ]
+
 let autoBroadcastRunning = false
 let autoBroadcastInterval = null
 
@@ -2875,13 +2385,12 @@ async function autoBroadcast() {
 bot.command("autobc", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /autobc: ${e.message}`)));
+      return ctx.reply("🚫 You do not have permission to use this command.").catch(error => console.error(chalk.red(`Failed to reply in /autobc: ${error.message}`)));
     }
     if (autoBroadcastRunning) {
-      return ctx.reply("⚠️ Auto Broadcast is already running every 1 hour.").catch(e => console.error(chalk.red(`Failed to reply in /autobc: ${e.message}`)));
+      return ctx.reply("⚠️ Auto Broadcast is already running every 1 hour.").catch(error => console.error(chalk.red(`Failed to reply in /autobc: ${error.message}`)));
     }
-    await ctx.reply(`✅ Auto Broadcast started.
-Now broadcasting every 1 hour.`).catch(e => console.error(chalk.red(`Failed to reply in /autobc: ${e.message}`)));
+    await ctx.reply(`✅ Auto Broadcast started. Now broadcasting every 1 hour.`).catch(error => console.error(chalk.red(`Failed to reply in /autobc: ${error.message}`)));
     autoBroadcast()
     autoBroadcastInterval = setInterval(
       () => {
@@ -2892,46 +2401,48 @@ Now broadcasting every 1 hour.`).catch(e => console.error(chalk.red(`Failed to r
     )
     autoBroadcastRunning = true
   } catch (error) {
-    console.error(chalk.red(`Error in /autobc command: ${e.message}`));
+    console.error(chalk.red(`Error in /autobc command: ${error.message}`));
   }
 })
 
 bot.command("stopautobc", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /stopautobc: ${e.message}`)));
+      return ctx.reply("🚫 You do not have permission to use this command.").catch(error => console.error(chalk.red(`Failed to reply in /stopautobc: ${error.message}`)));
     }
     if (!autoBroadcastRunning) {
-      return ctx.reply("⚠️ Auto Broadcast is not running.").catch(e => console.error(chalk.red(`Failed to reply in /stopautobc: ${e.message}`)));
+      return ctx.reply("⚠️ Auto Broadcast is not running.").catch(error => console.error(chalk.red(`Failed to reply in /stopautobc: ${error.message}`)));
     }
     clearInterval(autoBroadcastInterval)
     autoBroadcastRunning = false
-    await ctx.reply("🛑 Auto Broadcast has been stopped.").catch(e => console.error(chalk.red(`Failed to reply in /stopautobc: ${e.message}`)));
+    await ctx.reply("🛑 Auto Broadcast has been stopped.").catch(error => console.error(chalk.red(`Failed to reply in /stopautobc: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /stopautobc command: ${e.message}`));
+    console.error(chalk.red(`Error in /stopautobc command: ${error.message}`));
   }
 })
 
 bot.command("bcstatus", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /bcstatus: ${e.message}`)));
+      return ctx.reply("🚫 You do not have permission to use this command.").catch(error => console.error(chalk.red(`Failed to reply in /bcstatus: ${error.message}`)));
     }
     return ctx.reply(
       autoBroadcastRunning
         ? "🟢 Auto Broadcast is currently <b>running</b> every 1 hour."
         : "🔴 Auto Broadcast is <b>not active</b>.",
       { parse_mode: "HTML" },
-    ).catch(e => console.error(chalk.red(`Failed to reply in /bcstatus: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to reply in /bcstatus: ${error.message}`)));
   } catch (error) {
-    console.error(chalk.red(`Error in /bcstatus command: ${e.message}`));
+    console.error(chalk.red(`Error in /bcstatus command: ${error.message}`));
   }
 })
 
 bot.command("stats", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 You do not have permission to use this command.").catch(e => console.error(chalk.red(`Failed to reply in /stats: ${e.message}`)));
+      return ctx.reply("🚫 You do not have permission to use this command.", {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to reply in /stats: ${error.message}`)));
     }
     const totalUsers = await new Promise((resolve, reject) => {
       db.get("SELECT COUNT(*) as count FROM users", (err, row) => {
@@ -2964,10 +2475,10 @@ bot.command("stats", async (ctx) => {
 • Premium 2 (Steam Unlocker) Users: ${totalPremium2Users}
 • Premium 3 (CSN) Users: ${totalPremium3Users}
 • Uptime: ${uptime}`
-    ctx.replyWithHTML(statsMessage, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /stats: ${e.message}`)));
+    ctx.replyWithHTML(statsMessage, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /stats: ${error.message}`)));
   } catch (error) {
     console.error(chalk.red("Error fetching bot statistics:", error))
-    ctx.reply("❌ Failed to retrieve bot statistics.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /stats: ${e.message}`)));
+    ctx.reply("❌ Failed to retrieve bot statistics.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /stats: ${error.message}`)));
   }
 })
 
@@ -2977,18 +2488,16 @@ bot.command("listusers", async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /listusers: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /listusers: ${error.message}`)));
     }
     const users = await getAllUsers() // This gets basic user info
     if (users.length === 0) {
-      return ctx.reply("⚠️ No users registered in the database.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /listusers: ${e.message}`)));
+      return ctx.reply("⚠️ No users registered in the database.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /listusers: ${error.message}`)));
     }
     await ctx.reply(`📊 Found ${users.length} registered users. Fetching details...`, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /listusers: ${e.message}`)));
-    let userList = `📋 <b>All Registered Users:</b>
-
-`
+    }).catch(error => console.error(chalk.red(`Failed to reply in /listusers: ${error.message}`)));
+    let userList = `📋 <b>All Registered Users:</b>`
     let count = 0
     const chunkSize = 20 // Send messages in chunks of 20 users
     for (const [index, user] of users.entries()) {
@@ -2996,8 +2505,7 @@ bot.command("listusers", async (ctx) => {
       const isPremium2 = await isPremium2User(user.user_id)
       const isPremium3 = await isPremium3User(user.user_id)
       const csnTokens = await getAvailableToken(user.user_id)
-      userList += `<b>ID:</b> <code>${user.user_id}</code>
-`
+      userList += `<b>ID:</b> <code>${user.user_id}</code>`
       userList += `  <b>Name:</b> ${user.first_name} ${user.last_name || ""}\n`
       userList += `  <b>Username:</b> ${user.username ? "@" + user.username : "N/A"}\n`
       userList += `  <b>Premium 1 (Obfuscation):</b> ${isPremium1 ? "✅ Yes" : "❌ No"}\n`
@@ -3007,7 +2515,7 @@ bot.command("listusers", async (ctx) => {
       userList += `  <b>Last Active:</b> ${user.message_time}\n\n`
       count++
       if (count % chunkSize === 0 || index === users.length - 1) {
-        await ctx.replyWithHTML(userList, { disable_web_page_preview: true }).catch(e => console.error(chalk.red(`Failed to send chunk in /listusers: ${e.message}`)));
+        await ctx.replyWithHTML(userList, { disable_web_page_preview: true }).catch(error => console.error(chalk.red(`Failed to send chunk in /listusers: ${error.message}`)));
         userList = `` // Reset for next chunk
       }
     }
@@ -3015,13 +2523,13 @@ bot.command("listusers", async (ctx) => {
       // In case no users were added to the list (shouldn't happen if users.length > 0)
       await ctx.reply("No detailed user information could be retrieved.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /listusers: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /listusers: ${error.message}`)));
     }
   } catch (error) {
     console.error(chalk.red("Error in /listusers command:", error))
     ctx.reply("❌ Failed to retrieve user list. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /listusers: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /listusers: ${error.message}`)));
   }
 })
 
@@ -3031,21 +2539,19 @@ bot.command("viewuser", async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /viewuser: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /viewuser: ${error.message}`)));
     }
     const args = ctx.message.text.split(" ").slice(1);
     const targetUserId = await resolveTargetUserId(ctx, args);
-
     if (!targetUserId) {
-      return ctx.reply("Pengguna tidak ditemukan. Harap berikan ID pengguna, username, atau balas pesan pengguna.", { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply in /viewuser: ${e.message}`)));
+      return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /viewuser: ${error.message}`)));
     }
-
     const userData = await getUserFullData(targetUserId);
     if (!userData) {
       return ctx.reply(`⚠️ User with ID <code>${targetUserId}</code> not found in the database.`, {
         reply_to_message_id: ctx.message.message_id,
         parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /viewuser: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /viewuser: ${error.message}`)));
     }
     const userInfo = `👤 <b>User Details for ID:</b> <code>${userData.user_id}</code>
 • <b>Name:</b> ${userData.first_name} ${userData.last_name || ""}
@@ -3060,12 +2566,12 @@ bot.command("viewuser", async (ctx) => {
     await ctx.replyWithHTML(userInfo, {
       reply_to_message_id: ctx.message.message_id,
       disable_web_page_preview: true,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /viewuser: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /viewuser: ${error.message}`)));
   } catch (error) {
     console.error(chalk.red("Error in /viewuser command:", error))
     ctx.reply("❌ An error occurred while fetching user details. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /viewuser: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /viewuser: ${error.message}`)));
   }
 })
 
@@ -3075,17 +2581,18 @@ bot.command("deluser", async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /deluser: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /deluser: ${error.message}`)));
     }
-    const args = ctx.message.text.split(" ")
-    const targetUserId = args[1]
-    if (!targetUserId || isNaN(targetUserId)) {
-      return ctx.reply("Usage: /deluser <code>&lt;user_id&gt;</code>\nExample: /deluser 123456789", {
+    const args = ctx.message.text.split(" ").slice(1);
+    const targetUserId = await resolveTargetUserId(ctx, args); // Use resolveTargetUserId
+
+    if (!targetUserId) {
+      return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.\nUsage: /deluser <user_id|@username|reply>", {
         reply_to_message_id: ctx.message.message_id,
         parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /deluser: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /deluser: ${error.message}`)));
     }
-    const userIdToDelete = Number.parseInt(targetUserId)
+    const userIdToDelete = targetUserId; // Use the resolved ID
 
     // Check if user exists before asking for confirmation
     const userExists = await new Promise((resolve) => {
@@ -3093,23 +2600,19 @@ bot.command("deluser", async (ctx) => {
         resolve(!!row)
       })
     })
-
     if (!userExists) {
       return ctx.reply(`⚠️ User with ID <code>${userIdToDelete}</code> not found in the database.`, {
         reply_to_message_id: ctx.message.message_id,
         parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /deluser: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /deluser: ${error.message}`)));
     }
-
     const confirmationMsg = await ctx.reply(
-      `⚠️ Are you sure you want to delete ALL data for user ID <code>${userIdToDelete}</code>? This includes user info, premium status, CSN tokens, and usage logs. This action cannot be undone.
-Reply "CONFIRM DELETE ${userIdToDelete}" to this message to proceed.`,
+      `⚠️ Are you sure you want to delete ALL data for user ID <code>${userIdToDelete}</code>? This includes user info, premium status, CSN tokens, and usage logs. This action cannot be undone.Reply "CONFIRM DELETE ${userIdToDelete}" to this message to proceed.`,
       {
         reply_to_message_id: ctx.message.message_id,
         parse_mode: "HTML",
       },
-    ).catch(e => console.error(chalk.red(`Failed to send confirmation in /deluser: ${e.message}`)));
-
+    ).catch(error => console.error(chalk.red(`Failed to send confirmation in /deluser: ${error.message}`)));
     const confirmationHandler = async (confirmCtx) => {
       if (
         confirmCtx.message.reply_to_message &&
@@ -3122,18 +2625,18 @@ Reply "CONFIRM DELETE ${userIdToDelete}" to this message to proceed.`,
             confirmCtx.reply(`✅ All data for user ID <code>${userIdToDelete}</code> has been successfully deleted.`, {
               reply_to_message_id: confirmCtx.message.message_id,
               parse_mode: "HTML",
-            }).catch(e => console.error(chalk.red(`Failed to reply in /deluser confirmation: ${e.message}`)));
+            }).catch(error => console.error(chalk.red(`Failed to reply in /deluser confirmation: ${error.message}`)));
           } catch (err) {
             console.error(chalk.red("Error deleting user data:", err))
             confirmCtx.reply("❌ Failed to delete user data. An error occurred during the database operation.", {
               reply_to_message_id: confirmCtx.message.message_id,
-            }).catch(e => console.error(chalk.red(`Failed to reply in /deluser confirmation: ${e.message}`)));
+            }).catch(error => console.error(chalk.red(`Failed to reply in /deluser confirmation: ${error.message}`)));
           }
           bot.off("message", confirmationHandler) // Remove listener after confirmation
         } else {
           confirmCtx.reply("Deletion cancelled or incorrect confirmation message.", {
             reply_to_message_id: confirmCtx.message.message_id,
-          }).catch(e => console.error(chalk.red(`Failed to reply in /deluser confirmation: ${e.message}`)));
+          }).catch(error => console.error(chalk.red(`Failed to reply in /deluser confirmation: ${error.message}`)));
           bot.off("message", confirmationHandler) // Remove listener if confirmation is wrong
         }
       }
@@ -3146,7 +2649,8 @@ Reply "CONFIRM DELETE ${userIdToDelete}" to this message to proceed.`,
       console.log(chalk.yellow(`Confirmation listener for /deluser ${userIdToDelete} timed out.`))
     }, 60000) // 60 seconds timeout
   } catch (error) {
-    console.error(chalk.red(`Error in /deluser command: ${e.message}`));
+    console.error(chalk.red(`Error in /deluser command: ${error.message}`));
+    ctx.reply("❌ An error occurred while processing your request.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /deluser: ${error.message}`)));
   }
 })
 
@@ -3154,26 +2658,26 @@ Reply "CONFIRM DELETE ${userIdToDelete}" to this message to proceed.`,
 bot.command("resetdb", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 Anda tidak memiliki izin untuk menggunakan perintah ini.", {
+      return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /resetdb: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /resetdb: ${error.message}`)));
     }
     console.log(chalk.blue(`[RESETDB] Owner ${ctx.from.id} initiated /resetdb command.`))
-    await ctx.reply("🔄 Memulai penghapusan semua data database (kecuali token CSN). Harap tunggu...", {
+    await ctx.reply("🔄 Starting database data deletion (except CSN tokens). Please wait...", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetdb: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetdb: ${error.message}`)));
     console.log(chalk.yellow("[RESETDB] Clearing database tables (excluding csn_tokens)..."))
     await clearDatabaseExceptCsnTokens()
     console.log(chalk.green("[RESETDB] Database tables cleared successfully (csn_tokens preserved)."))
-    await ctx.reply(`✅ Semua data database (kecuali token CSN) telah berhasil dihapus.`, {
+    await ctx.reply(`✅ All database data (except CSN tokens) has been successfully deleted.`, {
       reply_to_message_id: ctx.message.message_id,
       parse_mode: "HTML",
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetdb: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetdb: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("[RESETDB] Error during database clear:", err))
-    ctx.reply("❌ Gagal menghapus database. Terjadi kesalahan selama operasi database.", {
+    ctx.reply("❌ Failed to clear database. An error occurred during the database operation.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetdb: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetdb: ${error.message}`)));
   }
 })
 
@@ -3181,24 +2685,24 @@ bot.command("resetdb", async (ctx) => {
 bot.command("resetcsn-", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 Anda tidak memiliki izin untuk menggunakan perintah ini.", {
+      return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /resetcsn-: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /resetcsn-: ${error.message}`)));
     }
     console.log(chalk.blue(`[RESETCSN] Owner ${ctx.from.id} initiated /resetcsn command.`))
-    await ctx.reply("🔄 Mereset semua token CSN ke nilai awal (2). Harap tunggu...", {
+    await ctx.reply("🔄 Resetting all CSN tokens to initial value (2). Please wait...", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetcsn-: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetcsn-: ${error.message}`)));
     await resetAllCsnTokens(2) // Reset all CSN tokens to 2
     console.log(chalk.green("[RESETCSN] All CSN tokens reset to initial value (2) successfully."))
-    await ctx.reply(`✅ Semua token CSN telah berhasil direset ke 2.`, {
+    await ctx.reply(`✅ All CSN tokens have been successfully reset to 2.`, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetcsn-: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetcsn-: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("[RESETCSN] Error during CSN token reset:", err))
-    ctx.reply("❌ Gagal mereset token CSN. Terjadi kesalahan selama operasi database.", {
+    ctx.reply("❌ Failed to reset CSN tokens. An error occurred during the database operation.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetcsn-: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetcsn-: ${error.message}`)));
   }
 })
 
@@ -3206,32 +2710,32 @@ bot.command("resetcsn-", async (ctx) => {
 bot.command("addtokenall", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 Anda tidak memiliki izin untuk menggunakan perintah ini.", {
+      return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addtokenall: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /addtokenall: ${error.message}`)));
     }
     const args = ctx.message.text.split(" ").slice(1)
     const jumlahToken = Number.parseInt(args[0])
     if (isNaN(jumlahToken) || jumlahToken <= 0) {
-      return ctx.reply("Usage: /addtokenall <code>&lt;jumlah&gt;</code>\nExample: /addtokenall 5", {
+      return ctx.reply("Usage: /addtokenall <code>&lt;amount&gt;</code>\nExample: /addtokenall 5", {
         reply_to_message_id: ctx.message.message_id,
         parse_mode: "HTML",
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addtokenall: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /addtokenall: ${error.message}`)));
     }
     console.log(
       chalk.blue(`[ADDTOKENALL] Owner ${ctx.from.id} initiated /addtokenall command with amount: ${jumlahToken}.`),
     )
-    await ctx.reply(`🔄 Menambahkan ${jumlahToken} token ke semua pengguna Premium 3. Harap tunggu...`, {
+    await ctx.reply(`🔄 Adding ${jumlahToken} tokens to all Premium 3 users. Please wait...`, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /addtokenall: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /addtokenall: ${error.message}`)));
     const premium3Users = await new Promise((resolve, reject) => {
       db.all("SELECT user_id FROM premium3_users", [], (err, rows) => (err ? reject(err) : resolve(rows)))
     })
     if (premium3Users.length === 0) {
       console.log(chalk.yellow("[ADDTOKENALL] No Premium 3 users found to add tokens to."))
-      return ctx.reply("⚠️ Tidak ada pengguna Premium 3 yang ditemukan.", {
+      return ctx.reply("⚠️ No Premium 3 users found.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /addtokenall: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /addtokenall: ${error.message}`)));
     }
     let successCount = 0
     let failedCount = 0
@@ -3281,18 +2785,17 @@ bot.command("addtokenall", async (ctx) => {
       ),
     )
     await ctx.reply(
-      `✅ Berhasil menambahkan ${jumlahToken} token ke ${successCount} pengguna Premium 3.
-❌ Gagal untuk ${failedCount} pengguna.`,
+      `✅ Successfully added ${jumlahToken} token(s) to ${successCount} Premium 3 users.\n❌ Failed for ${failedCount} users.`,
       {
         reply_to_message_id: ctx.message.message_id,
         parse_mode: "HTML",
       },
-    ).catch(e => console.error(chalk.red(`Failed to reply in /addtokenall: ${e.message}`)));
+    ).catch(error => console.error(chalk.red(`Failed to reply in /addtokenall: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("[ADDTOKENALL] Error during addtokenall command:", err))
-    ctx.reply("❌ Gagal menambahkan token. Terjadi kesalahan selama operasi database.", {
+    ctx.reply("❌ Failed to add tokens. An error occurred during the database operation.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /addtokenall: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /addtokenall: ${error.message}`)));
   }
 })
 
@@ -3300,25 +2803,25 @@ bot.command("addtokenall", async (ctx) => {
 bot.command("fixdb", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 Anda tidak memiliki izin untuk menggunakan perintah ini.", {
+      return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /fixdb: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /fixdb: ${error.message}`)));
     }
     console.log(chalk.blue(`[FIXDB] Owner ${ctx.from.id} initiated /fixdb command.`))
-    await ctx.reply("🔄 Memeriksa dan memperbaiki tabel database yang hilang. Harap tunggu...", {
+    await ctx.reply("🔄 Checking and fixing missing database tables. Please wait...", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /fixdb: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /fixdb: ${error.message}`)));
     await createTables() // This function will create tables if they don't exist
     console.log(chalk.green("[FIXDB] Database tables checked and fixed successfully."))
-    await ctx.reply(`✅ Database telah diperiksa dan diperbaiki. Semua tabel yang diperlukan sudah ada.`, {
+    await ctx.reply(`✅ Database has been checked and fixed. All necessary tables are in place.`, {
       reply_to_message_id: ctx.message.message_id,
       parse_mode: "HTML",
-    }).catch(e => console.error(chalk.red(`Failed to reply in /fixdb: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /fixdb: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("[FIXDB] Error during database fix:", err))
-    ctx.reply("❌ Gagal memperbaiki database. Terjadi kesalahan.", {
+    ctx.reply("❌ Failed to fix database. An error occurred.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /fixdb: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /fixdb: ${error.message}`)));
   }
 })
 
@@ -3326,26 +2829,26 @@ bot.command("fixdb", async (ctx) => {
 bot.command("resetweeklycsn", async (ctx) => {
   try {
     if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("🚫 Anda tidak memiliki izin untuk menggunakan perintah ini.", {
+      return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(e => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${e.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${error.message}`)));
     }
     console.log(chalk.blue(`[RESETWEEKLYCSN] Owner ${ctx.from.id} initiated /resetweeklycsn command.`))
-    await ctx.reply("🔄 Mereset penggunaan CSN mingguan untuk semua pengguna. Harap tunggu...", {
+    await ctx.reply("🔄 Resetting weekly CSN usage for all users. Please wait...", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${error.message}`)));
     // Clear weekly usage records
     await clearCsnUsageTable()
     console.log(chalk.green("[RESETWEEKLYCSN] Weekly CSN usage table cleared successfully."))
-    await ctx.reply(`✅ Penggunaan CSN mingguan untuk semua pengguna telah berhasil direset.`, {
+    await ctx.reply(`✅ Weekly CSN usage for all users has been successfully reset.`, {
       reply_to_message_id: ctx.message.message_id,
       parse_mode: "HTML",
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${error.message}`)));
   } catch (err) {
     console.error(chalk.red("[RESETWEEKLYCSN] Error during weekly CSN usage reset:", err))
-    ctx.reply("❌ Gagal mereset penggunaan CSN mingguan. Terjadi kesalahan.", {
+    ctx.reply("❌ Failed to reset weekly CSN usage. An error occurred.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(e => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${e.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /resetweeklycsn: ${error.message}`)));
   }
 })
 
@@ -3354,7 +2857,6 @@ bot.on("message", async (ctx) => {
     if (!ctx.message.text) return
     const chatId = ctx.chat.id
     const messageText = ctx.message.text.toLowerCase()
-
     if (ctx.chat.type !== "private") {
       const kicked = await isBotKicked(chatId)
       if (kicked) {
@@ -3362,7 +2864,6 @@ bot.on("message", async (ctx) => {
         return
       }
     }
-
     const user = ctx.from
     const message_time = new Date().toISOString()
     const chatType = ctx.chat.type
@@ -3375,7 +2876,6 @@ bot.on("message", async (ctx) => {
             ? "Supergroup Chat"
             : "Unknown"
     const chatIdForDb = ctx.chat.id // Use ctx.chat.id for the chat_id column
-
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "",
@@ -3385,7 +2885,6 @@ bot.on("message", async (ctx) => {
       message_time,
       chat_id: chatIdForDb, // Pass the chat_id
     })
-
     db.all("SELECT * FROM filters", [], (err, rows) => {
       if (err) {
         console.error(chalk.red("Error retrieving filters:", err.message))
@@ -3393,7 +2892,7 @@ bot.on("message", async (ctx) => {
       }
       for (const row of rows) {
         if (messageText.includes(row.filter_text.toLowerCase())) {
-          ctx.reply(row.response_text, { reply_to_message_id: ctx.message.message_id }).catch(e => console.error(chalk.red(`Failed to reply to filter: ${e.message}`)));
+          ctx.reply(row.response_text, { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply to filter: ${error.message}`)));
           break
         }
       }
