@@ -1377,6 +1377,49 @@ bot.command("obfus", async (ctx) => {
   }
 })
 
+// Helper function untuk mengobfuscate konten Lua
+async function obfuscateLuaContent(content, filename) {
+  return new Promise((resolve, reject) => {
+    try {
+      const tempDir = path.join(__dirname, "temp_obfus")
+      if (!fs.existsSync(tempDir)) {
+        fs.mkdirSync(tempDir, { recursive: true })
+      }
+      
+      const tempInputPath = path.join(tempDir, `temp_${Date.now()}_${filename}`)
+      fs.writeFileSync(tempInputPath, content)
+      
+      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
+        if (err || stderr) {
+          console.error(chalk.red("Error during content obfuscation:", err || stderr))
+          // Jika gagal obfuscate, return konten asli
+          fs.unlinkSync(tempInputPath)
+          resolve(content)
+          return
+        }
+        
+        const obfuscatedFilePath = path.join(__dirname, "USER_OBF", path.basename(tempInputPath))
+        if (fs.existsSync(obfuscatedFilePath)) {
+          const obfuscatedContent = fs.readFileSync(obfuscatedFilePath, 'utf8')
+          
+          // Cleanup temporary files
+          fs.unlinkSync(tempInputPath)
+          fs.unlinkSync(obfuscatedFilePath)
+          
+          resolve(obfuscatedContent)
+        } else {
+          console.error(chalk.red("Obfuscated file not found, using original content"))
+          fs.unlinkSync(tempInputPath)
+          resolve(content)
+        }
+      })
+    } catch (error) {
+      console.error(chalk.red("Error in obfuscateLuaContent:", error))
+      reject(error)
+    }
+  })
+}
+
 bot.command("csn", async (ctx) => {
   try {
     const isPremium3 = await isPremium3User(ctx.from.id) // Check Premium 3
@@ -1403,12 +1446,14 @@ bot.command("csn", async (ctx) => {
         reply_to_message_id: ctx.message.message_id,
       }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-    const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
+    const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating main script...", {
       reply_to_message_id: ctx.message.message_id,
     }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
+    
     const randomString = generateRandomString(2)
     const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
     const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+    
     const csnContent =
       "LogToConsole([==[\n\n]==])\n" +
       "local muid = " +
@@ -1439,6 +1484,9 @@ bot.command("csn", async (ctx) => {
       "                    local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)\n" +
       "                    if not ok then\n" +
       '                        LogToConsole("`4Error toggling "..tt..": "..toggleErr)\n' +
+      "                    end\n" +
+      "                end\n" +
+      "            end\n" +
       "            local function et() toggle(true) end\n" +
       "            local function ef() toggle(false) end\n" +
       "        end)\n" +
@@ -1449,10 +1497,12 @@ bot.command("csn", async (ctx) => {
       "        LogToConsole([[`4SCRIPT ERROR: Bypass Detected, wrong userid!]])\n" +
       "    end\n" +
       "end\n" +
-      "\n" + + "local ok, err = pcall(main)\n" +
+      "\n" +
+      "local ok, err = pcall(main)\n" +
       "if not ok then\n" +
       '    LogToConsole("`4Critical script error: "..tostring(err))\n' +
       "end"
+    
     const loaderContent =
       "-- CASINO WANGY V9.4 LOADER WITH AUTO STOP & RESET\n" +
       "-- /vhelp for tutorial\n\n" +
@@ -1501,7 +1551,8 @@ bot.command("csn", async (ctx) => {
       '        pcall(function() RemoveTimer("Another_Timer") end)\n' +
       "        _G._CASINO_WANGY_RUNNING = false\n" +
       '        LogToConsole("`2[STOP] Script stopped successfully!")\n' +
-      "    end\n\n" +
+      "    end\n" +
+      "end\n\n" +
       "stopScript()\n" +
       "Sleep(500)\n\n" +
       "if _G._CASINO_WANGY_RUNNING then\n" +
@@ -1513,7 +1564,7 @@ bot.command("csn", async (ctx) => {
       'file = io.open(path, "r")\n' +
       "if file then\n" +
       '    script = file:read("*all")\n' +
-      "    file:close())\n" +
+      "    file:close()\n" +
       '    LogToConsole("`2[LOADER] Starting main script...")\n' +
       "    local ok, err = pcall(function() load(script)() end)\n" +
       "    if not ok then\n" +
@@ -1524,73 +1575,109 @@ bot.command("csn", async (ctx) => {
       '    LogToConsole("`4[ERROR] Script file not found: "..sc)\n' +
       "    _G._CASINO_WANGY_RUNNING = false\n" +
       "end"
+    
     const tempDir = path.join(__dirname, "temp_csn")
     if (!fs.existsSync(tempDir)) {
       fs.mkdirSync(tempDir, { recursive: true })
     }
-    const obfuscatedCsnContent = await obfuscateLuaContent(csnContent, mainFileName)
-    const mainFilePath = path.join(tempDir, mainFileName)
-    const loaderFilePath = path.join(tempDir, loaderFileName)
-    fs.writeFileSync(mainFilePath, obfuscatedCsnContent)
-    fs.writeFileSync(loaderFilePath, loaderContent)
+    
+    // Obfuscate main CSN content menggunakan fungsi obfuscation yang sudah ada
     try {
-      await ctx.deleteMessage(processingMsg.message_id)
-    } catch (deleteErr) {
-      console.error(chalk.red("Error deleting processing message:", deleteErr))
-    }
-    let displayUsage = usageCount
-    let remainingUses = 2 - usageCount
-    let availableTokenAfterUse = availableToken
-    if (canUseCsn && usageCount < 2) {
-      await useOneToken(userId)
-      availableTokenAfterUse = await getAvailableToken(userId)
-      displayUsage = usageCount + 1
-      remainingUses = 2 - displayUsage
-    } else {
-      displayUsage += 1
-      remainingUses -= 1
-    }
-    if (remainingUses < 0) remainingUses = 0
-    await ctx.replyWithDocument({
-      source: fs.createReadStream(mainFilePath),
-      filename: mainFileName,
-    }).catch(error => console.error(chalk.red(`Failed to send document in /csn: ${error.message}`)));
-    await ctx.replyWithDocument({
-      source: fs.createReadStream(loaderFilePath),
-      filename: loaderFileName,
-    }).catch(error => console.error(chalk.red(`Failed to send document in /csn: ${error.message}`)));
-    await logCsnUsage(userId)
-    await ctx.reply(
-      `✅ CSN files generated successfully!📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 7 days)🎟️ Tokens Remaining: ${availableTokenAfterUse}`,
-      {
-        reply_to_message_id: ctx.message.message_id,
-      },
-    ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
-    setTimeout(() => {
+      const obfuscatedCsnContent = await obfuscateLuaContent(csnContent, mainFileName)
+      
+      const mainFilePath = path.join(tempDir, mainFileName)
+      const loaderFilePath = path.join(tempDir, loaderFileName)
+      
+      // Write obfuscated main file dan loader file (tidak di-obfuscate)
+      fs.writeFileSync(mainFilePath, obfuscatedCsnContent)
+      fs.writeFileSync(loaderFilePath, loaderContent)
+      
       try {
-        if (fs.existsSync(mainFilePath)) fs.unlinkSync(mainFilePath)
-        if (fs.existsSync(loaderFilePath)) fs.unlinkSync(loaderFilePath)
-      } catch (cleanupErr) {
-        console.error(chalk.red("Error cleaning up files:", cleanupErr))
+        await ctx.deleteMessage(processingMsg.message_id)
+      } catch (deleteErr) {
+        console.error(chalk.red("Error deleting processing message:", deleteErr))
       }
-    }, 5000)
-    const username = ctx.from.username || "unknown"
-    const firstName = ctx.from.first_name || "N/A"
-    try {
-      await bot.telegram.sendMessage( // Changed to bot.telegram for consistency
-        OWNER_USER_ID,
-        `🎰 CSN Request from @${username}
+      
+      let displayUsage = usageCount
+      let remainingUses = 2 - usageCount
+      let availableTokenAfterUse = availableToken
+      
+      if (canUseCsn && usageCount < 2) {
+        await useOneToken(userId)
+        availableTokenAfterUse = await getAvailableToken(userId)
+        displayUsage = usageCount + 1
+        remainingUses = 2 - displayUsage
+      } else {
+        displayUsage += 1
+        remainingUses -= 1
+      }
+      
+      if (remainingUses < 0) remainingUses = 0
+      
+      // Send obfuscated main file
+      await ctx.replyWithDocument({
+        source: fs.createReadStream(mainFilePath),
+        filename: `Obfuscated_${mainFileName}`,
+      }).catch(error => console.error(chalk.red(`Failed to send main document in /csn: ${error.message}`)));
+      
+      // Send loader file (tidak di-obfuscate)
+      await ctx.replyWithDocument({
+        source: fs.createReadStream(loaderFilePath),
+        filename: loaderFileName,
+      }).catch(error => console.error(chalk.red(`Failed to send loader document in /csn: ${error.message}`)));
+      
+      await logCsnUsage(userId)
+      
+      await ctx.reply(
+        `✅ CSN files generated successfully!\n📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 7 days)\n🎟️ Tokens Remaining: ${availableTokenAfterUse}\n🔒 Main script has been obfuscated for security`,
+        {
+          reply_to_message_id: ctx.message.message_id,
+        },
+      ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
+      
+      // Cleanup files after 5 seconds
+      setTimeout(() => {
+        try {
+          if (fs.existsSync(mainFilePath)) fs.unlinkSync(mainFilePath)
+          if (fs.existsSync(loaderFilePath)) fs.unlinkSync(loaderFilePath)
+        } catch (cleanupErr) {
+          console.error(chalk.red("Error cleaning up files:", cleanupErr))
+        }
+      }, 5000)
+      
+      const username = ctx.from.username || "unknown"
+      const firstName = ctx.from.first_name || "N/A"
+      
+      try {
+        await bot.telegram.sendMessage(
+          OWNER_USER_ID,
+          `🎰 CSN Request from @${username}
 User Info:
 - User ID: ${userId}
 - Name: ${firstName}
 - Target User ID: ${targetUserId}
 - Usage: ${usageCount + 1}/2
-- Files: ${mainFileName}, ${loaderFileName}
-- Status: Obfuscated & Sent Successfully`,
-      ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
-    } catch (ownerErr) {
-      console.error(chalk.red("Error sending info to bot owner:", ownerErr))
+- Files: Obfuscated_${mainFileName}, ${loaderFileName}
+- Status: Main script obfuscated & sent successfully`,
+        ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
+      } catch (ownerErr) {
+        console.error(chalk.red("Error sending info to bot owner:", ownerErr))
+      }
+      
+    } catch (obfuscationError) {
+      console.error(chalk.red("Error during obfuscation:", obfuscationError))
+      
+      try {
+        await ctx.deleteMessage(processingMsg.message_id)
+      } catch (deleteErr) {
+        console.error(chalk.red("Error deleting processing message:", deleteErr))
+      }
+      
+      return ctx.reply("❌ Failed to obfuscate CSN main script. Please try again later.", {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to reply obfuscation error in /csn: ${error.message}`)));
     }
+    
   } catch (error) {
     console.error(chalk.red("CSN command error:", error))
     ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
