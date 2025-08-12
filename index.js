@@ -660,7 +660,47 @@ const logCsnUsage = (userId) => {
   })
 }
 
-
+const obfuscateLuaContent = (content, fileName) => {
+  return new Promise((resolve, reject) => {
+    try {
+      const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
+      fs.writeFileSync(tempInputPath, content)
+      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
+        console.log("stdout:", stdout)
+        console.log("stderr:", stderr)
+        if (err || stderr) {
+          console.error(chalk.red("Error during CSN obfuscation:", err || stderr))
+          resolve(content)
+        } else {
+          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+          if (fs.existsSync(obfuscatedPath)) {
+            const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8")
+            try {
+              fs.unlinkSync(tempInputPath)
+              fs.unlinkSync(obfuscatedPath)
+            } catch (cleanupErr) {
+              console.error(chalk.yellow("Error cleaning up obfuscation files:", cleanupErr))
+            }
+            resolve(obfuscatedContent)
+          } else {
+            console.error(chalk.yellow("Obfuscated file not found, using original content"))
+            resolve(content)
+          }
+        }
+        try {
+          if (fs.existsSync(tempInputPath)) {
+            fs.unlinkSync(tempInputPath)
+          }
+        } catch (cleanupErr) {
+          console.error(chalk.yellow("Error cleaning up input file:", cleanupErr))
+        }
+      })
+    } catch (error) {
+      console.error(chalk.red("Error in obfuscation process:", error))
+      resolve(content)
+    }
+  })
+}
 
 const generateRandomString = (length) => {
   let result = ""
@@ -1337,107 +1377,17 @@ bot.command("obfus", async (ctx) => {
   }
 })
 
-// Helper function untuk mengobfuscate konten Lua
-async function obfuscateLuaContent(content, filename) {
-  return new Promise((resolve, reject) => {
-    try {
-      const tempDir = path.join(__dirname, "temp_obfus")
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir, { recursive: true })
-      }
-      
-      const tempInputPath = path.join(tempDir, `temp_${Date.now()}_${filename}`)
-      fs.writeFileSync(tempInputPath, content)
-      
-      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
-        if (err || stderr) {
-          console.error(chalk.red("Error during content obfuscation:", err || stderr))
-          // Jika gagal obfuscate, return konten asli
-          fs.unlinkSync(tempInputPath)
-          resolve(content)
-          return
-        }
-        
-        const obfuscatedFilePath = path.join(__dirname, "USER_OBF", path.basename(tempInputPath))
-        if (fs.existsSync(obfuscatedFilePath)) {
-          const obfuscatedContent = fs.readFileSync(obfuscatedFilePath, 'utf8')
-          
-          // Cleanup temporary files
-          fs.unlinkSync(tempInputPath)
-          fs.unlinkSync(obfuscatedFilePath)
-          
-          resolve(obfuscatedContent)
-        } else {
-          console.error(chalk.red("Obfuscated file not found, using original content"))
-          fs.unlinkSync(tempInputPath)
-          resolve(content)
-        }
-      })
-    } catch (error) {
-      console.error(chalk.red("Error in obfuscateLuaContent:", error))
-      reject(error)
-    }
-  })
-}
-
-// Helper function untuk mengobfuscate konten Lua
-async function obfuscateLuaContent(content, filename) {
-  return new Promise((resolve, reject) => {
-    try {
-      const tempDir = path.join(__dirname, "temp_obfus")
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir, { recursive: true })
-      }
-      
-      const tempInputPath = path.join(tempDir, `temp_${Date.now()}_${filename}`)
-      fs.writeFileSync(tempInputPath, content)
-      
-      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
-        if (err || stderr) {
-          console.error(chalk.red("Error during content obfuscation:", err || stderr))
-          // Jika gagal obfuscate, return konten asli
-          fs.unlinkSync(tempInputPath)
-          resolve(content)
-          return
-        }
-        
-        const obfuscatedFilePath = path.join(__dirname, "USER_OBF", path.basename(tempInputPath))
-        if (fs.existsSync(obfuscatedFilePath)) {
-          const obfuscatedContent = fs.readFileSync(obfuscatedFilePath, 'utf8')
-          
-          // Cleanup temporary files
-          fs.unlinkSync(tempInputPath)
-          fs.unlinkSync(obfuscatedFilePath)
-          
-          resolve(obfuscatedContent)
-        } else {
-          console.error(chalk.red("Obfuscated file not found, using original content"))
-          fs.unlinkSync(tempInputPath)
-          resolve(content)
-        }
-      })
-    } catch (error) {
-      console.error(chalk.red("Error in obfuscateLuaContent:", error))
-      reject(error)
-    }
-  })
-}
-
 bot.command("csn", async (ctx) => {
   try {
-    // Cek Premium Access - menggunakan isPremium3User sesuai dengan versi terbaru
-    const isPremium3 = await isPremium3User(ctx.from.id)
+    const isPremium3 = await isPremium3User(ctx.from.id) // Check Premium 3
     if (!isPremium3) {
       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)))
+      }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-
     const userId = ctx.from.id
     const availableToken = await getAvailableToken(userId)
     const usageCount = await checkCsnUsage(userId)
-    
-    // Cek usage limit dan token availability
     const canUseCsn = usageCount < 2 || availableToken > 0
     if (!canUseCsn) {
       return ctx.reply(
@@ -1445,29 +1395,27 @@ bot.command("csn", async (ctx) => {
         {
           reply_to_message_id: ctx.message.message_id,
         },
-      ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)))
+      ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-
     const targetUserId = ctx.message.text.split(" ")[1]
     if (!targetUserId || isNaN(targetUserId)) {
       return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)))
+      }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     }
-
-    const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating main script...", {
+    const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)))
-
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
     const randomString = generateRandomString(2)
     const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
     const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
-
-    const csnContent = 
+    const csnContent =
       "LogToConsole([==[\n\n]==])\n" +
-      "local muid = " + targetUserId + "\n" +
-      "LogToConsole(\"UserID : \" .. GetLocal().userID)\n" +
-      "LogToConsole(\"Script ID : \" .. muid)\n" +
+      "local muid = " +
+      targetUserId +
+      "\n" +
+      'LogToConsole("UserID : " .. GetLocal().userID)\n' +
+      'LogToConsole("Script ID : " .. muid)\n' +
       "LogToConsole([==[\n\n]==])\n" +
       "local src = debug.getinfo(GetLocal).short_src\n" +
       "local uid = muid\n" +
@@ -1475,244 +1423,179 @@ bot.command("csn", async (ctx) => {
       "local function main()\n" +
       "    if GetLocal().userID == muid and src == '[C]' then\n" +
       "        local success, err = pcall(function()\n" +
-      "            sendNotification(\"SCRIPT IS RUNNING!\")\n" +
+      '            sendNotification("SCRIPT IS RUNNING!")\n' +
       "            local function toggle(bool)\n" +
       "                local tog = {\n" +
-      "                    \"NoClip and Ghost\",\n" +
-      "                    \"Slow Fall\",\n" +
-      "                    \"Anti Punch\",\n" +
-      "                    \"Anti Lava\",\n" +
-      "                    \"Antibounce\",\n" +
-      "                    \"No Name\",\n" +
-      "                    \"Moonwalk\",\n" +
-      "                    \"No Walk\"\n" +
+      '                    "NoClip and Ghost",\n' +
+      '                    "Slow Fall",\n' +
+      '                    "Anti Punch",\n' +
+      '                    "Anti Lava",\n' +
+      '                    "Antibounce",\n' +
+      '                    "No Name",\n' +
+      '                    "Moonwalk",\n' +
+      '                    "No Walk"\n' +
       "                }\n" +
       "                for _, tt in ipairs(tog) do\n" +
       "                    local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)\n" +
       "                    if not ok then\n" +
-      "                        LogToConsole(\"`4Error toggling \"..tt..\": \"..toggleErr)\n" +
-      "                    end\n" +
-      "                end\n" +
-      "            end\n" +
+      '                        LogToConsole("`4Error toggling "..tt..": "..toggleErr)\n' +
       "            local function et() toggle(true) end\n" +
       "            local function ef() toggle(false) end\n" +
       "        end)\n" +
       "        if not success then\n" +
-      "            LogToConsole(\"`4Script error: \"..tostring(err))\n" +
+      '            LogToConsole("`4Script error: "..tostring(err))\n' +
       "        end\n" +
       "    else\n" +
       "        LogToConsole([[`4SCRIPT ERROR: Bypass Detected, wrong userid!]])\n" +
       "    end\n" +
       "end\n" +
-      "\n" +
-      "local ok, err = pcall(main)\n" +
+      "\n" + + "local ok, err = pcall(main)\n" +
       "if not ok then\n" +
-      "    LogToConsole(\"`4Critical script error: \"..tostring(err))\n" +
+      '    LogToConsole("`4Critical script error: "..tostring(err))\n' +
       "end"
-
-    const loaderContent = 
+    const loaderContent =
       "-- CASINO WANGY V9.4 LOADER WITH AUTO STOP & RESET\n" +
       "-- /vhelp for tutorial\n\n" +
       "-- [ MAIN CONFIG ] --\n" +
-      "mode = \"rgt\"    -- \"rgt\" or \"gtps\"\n" +
+      'mode = "rgt"    -- "rgt" or "gtps"\n' +
       "delay = 100     -- ms delay\n" +
       "realFake = true -- enable features\n" +
-      "sc = \"" + mainFileName + "\"  -- script filename\n\n" +
+      'sc = "' +
+      mainFileName +
+      '"  -- script filename\n\n' +
       "-- [ RGT MODE ] --\n" +
-      "rmode = \"punch\" -- \"put\" or \"punch\"\n" +
+      'rmode = "punch" -- "put" or "punch"\n' +
       "rstate = 17     -- punch state\n" +
       "rhand = 18      -- item ID (3 = dirt seed)\n\n" +
       "-- [ GTPS MODE ] --\n" +
       "pstate = -13     -- punch state\n" +
       "phand = 18       -- item ID\n\n" +
-      "-- Function untuk stop script yang berjalan\n" +
+      "-- Function to stop running script\n" +
       "local function stopScript()\n" +
       "    if _G._CASINO_WANGY_RUNNING then\n" +
-      "        LogToConsole(\"`6[STOP] Stopping existing script...\")\n" +
+      '        LogToConsole("`6[STOP] Stopping existing script...")\n' +
       "        local hooks = {\n" +
-      "            \"OnSendPacket\",\n" +
-      "            \"OnSendPacketRaw\",\n" +
-      "            \"OnVariant\",\n" +
-      "            \"OnTalkBubble\",\n" +
-      "            \"OnConsoleMessage\"\n" +
+      '            "OnSendPacket",\n' +
+      '            "OnSendPacketRaw",\n' +
+      '            "OnVariant",\n' +
+      '            "OnTalkBubble",\n' +
+      '            "OnConsoleMessage"\n' +
       "        }\n" +
       "        for _, hook in ipairs(hooks) do\n" +
       "            pcall(function() RemoveHook(hook) end)\n" +
       "        end\n" +
       "        local toggles = {\n" +
-      "            \"NoClip and Ghost\",\n" +
-      "            \"Slow Fall\",\n" +
-      "            \"Anti Punch\",\n" +
-      "            \"Anti Lava\",\n" +
-      "            \"Antibounce\",\n" +
-      "            \"No Name\",\n" +
-      "            \"Moonwalk\",\n" +
-      "            \"No Walk\"\n" +
+      '            "NoClip and Ghost",\n' +
+      '            "Slow Fall",\n' +
+      '            "Anti Punch",\n' +
+      '            "Anti Lava",\n' +
+      '            "Antibounce",\n' +
+      '            "No Name",\n' +
+      '            "Moonwalk",\n' +
+      '            "No Walk"\n' +
       "        }\n" +
       "        for _, toggle in ipairs(toggles) do\n" +
       "            pcall(EditToggle, toggle, false)\n" +
       "        end\n" +
-      "        pcall(function() RemoveTimer(\"Casino_Timer\") end)\n" +
-      "        pcall(function() RemoveTimer(\"Another_Timer\") end)\n" +
+      '        pcall(function() RemoveTimer("Casino_Timer") end)\n' +
+      '        pcall(function() RemoveTimer("Another_Timer") end)\n' +
       "        _G._CASINO_WANGY_RUNNING = false\n" +
-      "        LogToConsole(\"`2[STOP] Script stopped successfully!\")\n" +
-      "    end\n" +
-      "end\n\n" +
+      '        LogToConsole("`2[STOP] Script stopped successfully!")\n' +
+      "    end\n\n" +
       "stopScript()\n" +
       "Sleep(500)\n\n" +
       "if _G._CASINO_WANGY_RUNNING then\n" +
-      "    LogToConsole(\"`4[ERROR] Script masih berjalan! Tidak bisa dijalankan lagi.\")\n" +
+      '    LogToConsole("`4[ERROR] Script is still running! Cannot run again.")\n' +
       "    return\n" +
       "end\n" +
       "_G._CASINO_WANGY_RUNNING = true\n\n" +
-      "path = \"/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/\"..sc\n" +
-      "file = io.open(path, \"r\")\n" +
+      'path = "/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/"..sc\n' +
+      'file = io.open(path, "r")\n' +
       "if file then\n" +
-      "    script = file:read(\"*all\")\n" +
-      "    file:close()\n" +
-      "    LogToConsole(\"`2[LOADER] Starting main script...\")\n" +
+      '    script = file:read("*all")\n' +
+      "    file:close())\n" +
+      '    LogToConsole("`2[LOADER] Starting main script...")\n' +
       "    local ok, err = pcall(function() load(script)() end)\n" +
       "    if not ok then\n" +
-      "        LogToConsole(\"`4[ERROR] Script execution failed: \"..tostring(err))\n" +
+      '        LogToConsole("`4[ERROR] Script execution failed: "..tostring(err))\n' +
       "        _G._CASINO_WANGY_RUNNING = false\n" +
       "    end\n" +
       "else\n" +
-      "    LogToConsole(\"`4[ERROR] Script file not found: \"..sc)\n" +
+      '    LogToConsole("`4[ERROR] Script file not found: "..sc)\n' +
       "    _G._CASINO_WANGY_RUNNING = false\n" +
       "end"
-
     const tempDir = path.join(__dirname, "temp_csn")
     if (!fs.existsSync(tempDir)) {
       fs.mkdirSync(tempDir, { recursive: true })
     }
-
-    // Obfuscate main CSN content menggunakan fungsi obfuscation
+    const obfuscatedCsnContent = await obfuscateLuaContent(csnContent, mainFileName)
+    const mainFilePath = path.join(tempDir, mainFileName)
+    const loaderFilePath = path.join(tempDir, loaderFileName)
+    fs.writeFileSync(mainFilePath, obfuscatedCsnContent)
+    fs.writeFileSync(loaderFilePath, loaderContent)
     try {
-      const obfuscatedCsnContent = await obfuscateLuaContent(csnContent, mainFileName)
-      
-      const mainFilePath = path.join(tempDir, mainFileName)
-      const loaderFilePath = path.join(tempDir, loaderFileName)
-
-      // Write obfuscated main file dan loader file (tidak di-obfuscate)
-      fs.writeFileSync(mainFilePath, obfuscatedCsnContent)
-      fs.writeFileSync(loaderFilePath, loaderContent)
-
+      await ctx.deleteMessage(processingMsg.message_id)
+    } catch (deleteErr) {
+      console.error(chalk.red("Error deleting processing message:", deleteErr))
+    }
+    let displayUsage = usageCount
+    let remainingUses = 2 - usageCount
+    let availableTokenAfterUse = availableToken
+    if (canUseCsn && usageCount < 2) {
+      await useOneToken(userId)
+      availableTokenAfterUse = await getAvailableToken(userId)
+      displayUsage = usageCount + 1
+      remainingUses = 2 - displayUsage
+    } else {
+      displayUsage += 1
+      remainingUses -= 1
+    }
+    if (remainingUses < 0) remainingUses = 0
+    await ctx.replyWithDocument({
+      source: fs.createReadStream(mainFilePath),
+      filename: mainFileName,
+    }).catch(error => console.error(chalk.red(`Failed to send document in /csn: ${error.message}`)));
+    await ctx.replyWithDocument({
+      source: fs.createReadStream(loaderFilePath),
+      filename: loaderFileName,
+    }).catch(error => console.error(chalk.red(`Failed to send document in /csn: ${error.message}`)));
+    await logCsnUsage(userId)
+    await ctx.reply(
+      `✅ CSN files generated successfully!📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 7 days)🎟️ Tokens Remaining: ${availableTokenAfterUse}`,
+      {
+        reply_to_message_id: ctx.message.message_id,
+      },
+    ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
+    setTimeout(() => {
       try {
-        await ctx.deleteMessage(processingMsg.message_id)
-      } catch (deleteErr) {
-        console.error(chalk.red("Error deleting processing message:", deleteErr))
+        if (fs.existsSync(mainFilePath)) fs.unlinkSync(mainFilePath)
+        if (fs.existsSync(loaderFilePath)) fs.unlinkSync(loaderFilePath)
+      } catch (cleanupErr) {
+        console.error(chalk.red("Error cleaning up files:", cleanupErr))
       }
-
-      // Send obfuscated main file dengan prefix "Obfuscated_"
-      await ctx.replyWithDocument({
-        source: fs.createReadStream(mainFilePath),
-        filename: `Obfuscated_${mainFileName}`,
-      }).catch(error => console.error(chalk.red(`Failed to send main document in /csn: ${error.message}`)))
-
-      // Send loader file (tidak di-obfuscate)
-      await ctx.replyWithDocument({
-        source: fs.createReadStream(loaderFilePath),
-        filename: loaderFileName,
-      }).catch(error => console.error(chalk.red(`Failed to send loader document in /csn: ${error.message}`)))
-
-      // Log usage dan update token
-      await logCsnUsage(userId)
-
-      // Hitung display usage dan remaining uses
-      let displayUsage = usageCount
-      let remainingUses = 2 - usageCount
-      let availableTokenAfterUse = availableToken
-
-      if (canUseCsn && usageCount < 2) {
-        displayUsage = usageCount + 1
-        remainingUses = 2 - displayUsage
-      } else if (usageCount >= 2 && availableToken > 0) {
-        await useOneToken(userId)
-        availableTokenAfterUse = await getAvailableToken(userId)
-        displayUsage = 2
-        remainingUses = 0
-      }
-
-      if (remainingUses < 0) remainingUses = 0
-
-      await ctx.reply(
-        `✅ CSN files generated successfully!
-
-📊 Usage: ${displayUsage}/2 (${remainingUses} uses remaining in next 7 days)
-🎟️ Tokens Remaining: ${availableTokenAfterUse}
-🔒 Main script has been obfuscated for security
-
-📁 Files sent:
-• ${`Obfuscated_${mainFileName}`} (Main script - Obfuscated)
-• ${loaderFileName} (Loader script - Plain text)`,
-        {
-          reply_to_message_id: ctx.message.message_id,
-        },
-      ).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)))
-
-      // Cleanup files after 5 seconds
-      setTimeout(() => {
-        try {
-          if (fs.existsSync(mainFilePath)) fs.unlinkSync(mainFilePath)
-          if (fs.existsSync(loaderFilePath)) fs.unlinkSync(loaderFilePath)
-        } catch (cleanupErr) {
-          console.error(chalk.red("Error cleaning up files:", cleanupErr))
-        }
-      }, 5000)
-
-      // Send notification to owner
-      const username = ctx.from.username || "unknown"
-      const firstName = ctx.from.first_name || "N/A"
-      const lastName = ctx.from.last_name || "N/A"
-
-      // Get user info from database
-      db.get(`SELECT * FROM users WHERE user_id = ?`, [userId], async (err, row) => {
-        if (err) {
-          console.error(chalk.red("Error retrieving user:", err.message))
-        }
-        const userInfo = row ? `User ID: ${row.user_id}\n${row.message_time}` : "User not found in database"
-
-        try {
-          await bot.telegram.sendMessage(
-            OWNER_USER_ID,
-            `🎰 CSN Request from @${username}
+    }, 5000)
+    const username = ctx.from.username || "unknown"
+    const firstName = ctx.from.first_name || "N/A"
+    try {
+      await bot.telegram.sendMessage( // Changed to bot.telegram for consistency
+        OWNER_USER_ID,
+        `🎰 CSN Request from @${username}
 User Info:
 - User ID: ${userId}
-- Name: ${firstName} ${lastName}
-- Username: @${username}
+- Name: ${firstName}
 - Target User ID: ${targetUserId}
-- Usage: ${displayUsage}/2
-- Tokens Remaining: ${availableTokenAfterUse}
-- Files: Obfuscated_${mainFileName}, ${loaderFileName}
-- Status: Main script obfuscated & sent successfully
-
-Database Info:
-${userInfo}`,
-          ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)))
-        } catch (ownerErr) {
-          console.error(chalk.red("Error sending info to bot owner:", ownerErr))
-        }
-      })
-
-    } catch (obfuscationError) {
-      console.error(chalk.red("Error during obfuscation:", obfuscationError))
-      
-      try {
-        await ctx.deleteMessage(processingMsg.message_id)
-      } catch (deleteErr) {
-        console.error(chalk.red("Error deleting processing message:", deleteErr))
-      }
-      
-      return ctx.reply("❌ Failed to obfuscate CSN main script. Please try again later.", {
-        reply_to_message_id: ctx.message.message_id,
-      }).catch(error => console.error(chalk.red(`Failed to reply obfuscation error in /csn: ${error.message}`)))
+- Usage: ${usageCount + 1}/2
+- Files: ${mainFileName}, ${loaderFileName}
+- Status: Obfuscated & Sent Successfully`,
+      ).catch(error => console.error(chalk.red(`Failed to send message to owner: ${error.message}`)));
+    } catch (ownerErr) {
+      console.error(chalk.red("Error sending info to bot owner:", ownerErr))
     }
-
   } catch (error) {
     console.error(chalk.red("CSN command error:", error))
     ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)))
+    }).catch(error => console.error(chalk.red(`Failed to reply in /csn: ${error.message}`)));
   }
 })
 
