@@ -660,47 +660,7 @@ const logCsnUsage = (userId) => {
   })
 }
 
-const obfuscateLuaContent = (content, fileName) => {
-  return new Promise((resolve, reject) => {
-    try {
-      const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
-      fs.writeFileSync(tempInputPath, content)
-      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
-        console.log("stdout:", stdout)
-        console.log("stderr:", stderr)
-        if (err || stderr) {
-          console.error(chalk.red("Error during CSN obfuscation:", err || stderr))
-          resolve(content)
-        } else {
-          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
-          if (fs.existsSync(obfuscatedPath)) {
-            const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8")
-            try {
-              fs.unlinkSync(tempInputPath)
-              fs.unlinkSync(obfuscatedPath)
-            } catch (cleanupErr) {
-              console.error(chalk.yellow("Error cleaning up obfuscation files:", cleanupErr))
-            }
-            resolve(obfuscatedContent)
-          } else {
-            console.error(chalk.yellow("Obfuscated file not found, using original content"))
-            resolve(content)
-          }
-        }
-        try {
-          if (fs.existsSync(tempInputPath)) {
-            fs.unlinkSync(tempInputPath)
-          }
-        } catch (cleanupErr) {
-          console.error(chalk.yellow("Error cleaning up input file:", cleanupErr))
-        }
-      })
-    } catch (error) {
-      console.error(chalk.red("Error in obfuscation process:", error))
-      resolve(content)
-    }
-  })
-}
+
 
 const generateRandomString = (length) => {
   let result = ""
