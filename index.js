@@ -888,6 +888,23 @@ const resolveTargetUserId = async (ctx, args) => {
   return targetId;
 };
 
+bot.command("qris", async (ctx) => {
+  try {
+    const qrisPath = path.join(__dirname, "qris.png");
+    if (!fs.existsSync(qrisPath)) {
+      return ctx.reply("❌ QRIS image not found. Please contact the owner.");
+    }
+    await ctx.replyWithPhoto({ source: qrisPath }, {
+      caption: "📌 Scan this QRIS to make a payment.",
+      reply_to_message_id: ctx.message.message_id
+    });
+  } catch (error) {
+    console.error("Error in /qris command:", error);
+    ctx.reply("❌ Failed to send QRIS image.");
+  }
+});
+
+
 bot.command("check", async (ctx) => {
   try {
     const args = ctx.message.text.split(" ").slice(1);
