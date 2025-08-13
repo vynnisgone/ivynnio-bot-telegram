@@ -1418,21 +1418,29 @@ bot.command("csn", async (ctx) => {
     const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
 
     // Fixed CSN script with proper string escaping
+    const bt = "`";
     const csnContent = `
 LogToConsole([==[
+
+
 ]==])
 local muid = ${targetUserId}
 LogToConsole("UserID : " .. GetLocal().userID)
 LogToConsole("Script ID : " .. muid)
 LogToConsole([==[
+
+
 ]==])
 local src = debug.getinfo(GetLocal).short_src
 local uid = muid
 
+-- Main function with error handling
 local function main()
-    if GetLocal().userID == muid and src == '[C]' then
+    -- Check if the script should run
+    if GetLocal().userID == muid and src == "[C]" then
         local success, err = pcall(function()
             sendNotification("SCRIPT IS RUNNING!")
+
             local function toggle(bool)
                 local tog = {
                     "NoClip and Ghost",
@@ -1447,51 +1455,321 @@ local function main()
                 for _, tt in ipairs(tog) do
                     local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)
                     if not ok then
-                        LogToConsole([[\`4Error toggling ]]..tt..[[\: ]]..toggleErr)
+                        LogToConsole("${bt}4Error toggling "..tt..": "..toggleErr)
                     end
                 end
             end
-            local function et() toggle(true) end
-            local function ef() toggle(false) end
+            
+            local function et()
+                toggle(true)
+            end
+            
+            local function ef()
+                toggle(false)
+            end
+
+            -- Function to handle punching action
+            local function punch(x, y, z, v)
+                local ok, pathErr = pcall(function() FindPath(x, y+1) end)
+                if not ok then
+                    LogToConsole("${bt}4Pathfinding error: "..pathErr)
+                    return false
+                end
+                
+                local pkt = {
+                    Sleep(delay), 
+                    x = GetLocal().posX, 
+                    y = GetLocal().posY, 
+                    px = x, 
+                    py = y, 
+                    type = 3, 
+                    value = z, 
+                    state = v, 
+                    netid = GetLocal().netID 
+                }
+                
+                local ok, sendErr = pcall(function() SendPacketRaw(true, pkt) end)
+                if not ok then
+                    LogToConsole("${bt}4Packet send error: "..sendErr)
+                    return false
+                end
+                return true
+            end
+
+            local function ab(ab)
+                if not ab or not ab.value then return false end
+                
+                if ab.value == 18 then
+                    return true
+                end
+                
+                if ab.state == 2576 or ab.state == 2608 or ab.state == 2592 or ab.state == 2560 or ab.state == 2568 then
+                    if pstate == "random" or rstate == "random" or sstate == "random" then
+                        pstate = math.random(-9999999999, -9999997770)
+                        rstate = math.random(-9999999999, -9999997770)
+                        sstate = math.random(-9999999999, -9999997770)
+                    end
+                    
+                    if mode == "rgt" then
+                        local ok, tileErr = pcall(function()
+                            local tileBg2 = tile.setBg(tile.getTile(ab.px, ab.py), 0)
+                            local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
+                        end)
+                        if not ok then
+                            LogToConsole("${bt}4Tile modification error: "..tileErr)
+                        end
+                        
+                        if rmode == "punch" then
+                            LogToConsole("Get State : " .. tostring(rstate))
+                            LogToConsole("Get Hand : " .. tostring(rhand))
+                            et()
+                            SendPacket(2,"action|input\n|text|/sleep")
+                            
+                            local punchOk = punch(ab.px, ab.py, rhand, rstate)
+                            if punchOk then
+                                LogToConsole("${bt}2[   Success Punching   ]")
+                                pcall(function() tile.setBg(tile.getTile(ab.px, ab.py), 758) end)
+                            else
+                                LogToConsole("${bt}4Failed")
+                            end
+                            Sleep(80)
+                            ef()
+                        elseif rmode == "put" then
+                            local ok, putErr = pcall(function()
+                                local tileBg = tile.setBg(tile.getTile(ab.px, ab.py), 758)
+                                local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
+                                if tileBg and tileFg then
+                                    LogToConsole("${bt}2[ Success, Now you can put block to roulette ]")
+                                end
+                                if ab.value == rhand then
+                                    if punch(ab.px, ab.py, rhand, rstate) then
+                                        LogToConsole("${bt}2success")
+                                    else
+                                        LogToConsole("${bt}4Failed to put")
+                                    end
+                                end
+                            end)
+                            if not ok then
+                                LogToConsole("${bt}4Put error: "..putErr)
+                            end
+                            ef()
+                        end
+                    end
+
+                    if mode == "gtps" then
+                        et()
+                        Sleep(delay)
+                        LogToConsole("Get State : " .. tostring(pstate))
+                        LogToConsole("Get Hand : " .. tostring(phand))
+                        
+                        local punchOk = punch(ab.px, ab.py, phand, pstate)
+                        if punchOk then
+                            LogToConsole("${bt}2[   Success Punching   ]")
+                        else
+                            LogToConsole("${bt}4Failed")
+                        end
+                        ef()
+                    end
+                end
+                return false
+            end
+
+            -- Function to count the talk bubbles and perform actions
+            local function count()
+                local ok, hookErr = pcall(function()
+                    AddHook(function(a)
+                        if not a then return false end
+                        
+                        if a.v1 == "OnTalkBubble" and a.v3:find("That area is owned by") then
+                            return true
+                        end
+                        
+                        if a.v1 == "OnTalkBubble" and a.v3:find("spun the wheel and got") and
+                           (a.v3:find("${bt}4(%d+)``!") or a.v3:find("${bt}b(%d+)``!") or a.v3:find("${bt}2(%d+)``!")) then
+                            local SpunNumber = a.v3:match("${bt}4(%d+)``!") or a.v3:match("${bt}b(%d+)``!") or a.v3:match("${bt}2(%d+)``!")
+                            local Reme, Qeme
+                            
+                            if SpunNumber == "19" or SpunNumber == "28" then
+                                Reme = 0
+                                Qeme = (SpunNumber == "19") and 9 or 8
+                            else
+                                local Num1, Num2 = math.floor(SpunNumber / 10), SpunNumber % 10
+                                Reme = Num1 + Num2
+                                if Reme > 10 then
+                                    Reme = Reme % 10
+                                elseif Reme == 10 then
+                                    Reme = math.floor(Reme / 10)
+                                end
+                                Qeme = Num2
+                            end
+                            
+                            local ok, sendErr = pcall(function()
+                                SendVariant({
+                                    v1 = "OnTalkBubble",
+                                    v2 = a.v2,
+                                    v3 = a.v3 .. "${bt}8[ ${bt}5REME : ${bt}0" .. Reme .. "${bt}8] [ ${bt}6QEME : ${bt}0" .. Qeme .. "${bt}8]"
+                                })
+                            end)
+                            if not ok then
+                                LogToConsole("${bt}4Variant send error: "..sendErr)
+                            end
+                            
+                            return true
+                        end
+                        return false
+                    end, "OnVariant")
+                end)
+                if not ok then
+                    LogToConsole("${bt}4Count hook error: "..hookErr)
+                end
+            end
+
+            -- Function to show dialog
+            local function dal()
+                local ok, dialogErr = pcall(function()
+                    sendDialog({
+                        title = "Tutorial Casino Wangy V9.4",
+                        message = [==[
+                        
+WORLD TEST :
+REYVINALDO (rgt)
+ZX2N (cps)
+
+=====================================
+]==], confirm = "oke"})
+                end)
+                if not ok then
+                    LogToConsole("${bt}4Dialog error: "..dialogErr)
+                end
+            end
+
+            -- Hook for help command
+            local function ivynnio(type, str)
+                if not str then return false end
+                
+                if str:find("/vhelp") then
+                    dal()
+                    return true
+                end
+                return false
+            end
+
+            -- Adding hooks with error handling
+            local ok, hookErr = pcall(function()
+                AddHook(ivynnio, "OnSendPacket")
+                if realFake == true then
+                    count()
+                end
+                AddHook(ab, "OnSendPacketRaw")
+            end)
+            if not ok then
+                LogToConsole("${bt}4Hook error: "..hookErr)
+            end
         end)
+        
         if not success then
-            LogToConsole([[\`4Script error: ]]..tostring(err))
+            LogToConsole("${bt}4Script error: "..tostring(err))
         end
     else
-        LogToConsole([[\`4SCRIPT ERROR: Bypass Detected, wrong userid!]])
+        LogToConsole("${bt}4SCRIPT ERROR: Bypass Detected, wrong userid!]])
     end
 end
 
+-- Run main with error handling
 local ok, err = pcall(main)
 if not ok then
-    LogToConsole([[\`4Critical script error: ]]..tostring(err))
+    LogToConsole("${bt}4Critical script error: "..tostring(err))
 end
-`.trim();
+    `
 
-    // Loader script
     const loaderContent = `
 -- CASINO WANGY V9.4 LOADER WITH AUTO STOP & RESET
 -- /vhelp for tutorial
 
 -- [ MAIN CONFIG ] --
 mode = "rgt"    -- "rgt" or "gtps"
+
+
 delay = 100     -- ms delay
 realFake = true -- enable features
 sc = "${mainFileName}"  -- script filename
 
+
 -- [ RGT MODE ] --
 rmode = "punch" -- "put" or "punch"
 rstate = 17     -- punch state
-rhand = 18      -- item ID (3 = dirt seed)
+rhand = 3       -- item ID (3 = dirt seed)
+
 
 -- [ GTPS MODE ] --
-pstate = -13     -- punch state
-phand = 18       -- item ID
+pstate = -13
+phand = 18 -- 18 only for gtps
 
--- Function to stop running script
+path = "/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/"..sc
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 local function stopScript()
     if _G._CASINO_WANGY_RUNNING then
-        LogToConsole([[\`6[STOP] Stopping existing script...]])
+        LogToConsole("${bt}6[STOP] Stopping existing script...")
+
         local hooks = {
             "OnSendPacket",
             "OnSendPacketRaw",
@@ -1502,6 +1780,7 @@ local function stopScript()
         for _, hook in ipairs(hooks) do
             pcall(function() RemoveHook(hook) end)
         end
+
         local toggles = {
             "NoClip and Ghost",
             "Slow Fall",
@@ -1515,10 +1794,12 @@ local function stopScript()
         for _, toggle in ipairs(toggles) do
             pcall(EditToggle, toggle, false)
         end
+
         pcall(function() RemoveTimer("Casino_Timer") end)
         pcall(function() RemoveTimer("Another_Timer") end)
+
         _G._CASINO_WANGY_RUNNING = false
-        LogToConsole([[\`2[STOP] Script stopped successfully!]])
+        LogToConsole("${bt}2[STOP] Script stopped successfully!")
     end
 end
 
@@ -1526,28 +1807,31 @@ stopScript()
 Sleep(500)
 
 if _G._CASINO_WANGY_RUNNING then
-    LogToConsole([[\`4[ERROR] Script is still running! Cannot run again.]])
+    LogToConsole("${bt}4[ERROR] Script masih berjalan! Tidak bisa dijalankan lagi.")
     return
 end
 _G._CASINO_WANGY_RUNNING = true
 
-path = "/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/"..sc
 file = io.open(path, "r")
 if file then
     script = file:read("*all")
     file:close()
-    LogToConsole([[\`2[LOADER] Starting main script...]])
-    local ok, err = pcall(function() load(script)() end)
+
+    LogToConsole("${bt}2[LOADER] Starting main script...")
+    local ok, err = pcall(function()
+        load(script)()
+    end)
+
     if not ok then
-        LogToConsole([[\`4[ERROR] Script execution failed: ]]..tostring(err))
-        _G._CASINO_WANGY_RUNNING = false
+        LogToConsole("${bt}4[ERROR] Script execution failed: "..tostring(err))
+        _G._CASINO_WANGY_RUNNING = false 
     end
 else
-    LogToConsole([[\`4[ERROR] Script file not found: ]]..sc)
+    LogToConsole("${bt}4[ERROR] Script file not found: "..sc)
     _G._CASINO_WANGY_RUNNING = false
 end
-`.trim();
-
+    `;
+    
     // Create temp directory if not exists
     const tempDir = path.join(__dirname, "temp_csn");
     if (!fs.existsSync(tempDir)) {
