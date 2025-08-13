@@ -2608,7 +2608,9 @@ bot.command("bc", async (ctx) => {
     const tasks = users.map((user) =>
       limit(async () => {
         try {
-          await bot.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by ${OwnerName}</b> 📣${messageContent}`, {
+          await bot.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by ${OwnerName}</b> 📣
+          
+          ${messageContent}`, {
             parse_mode: "HTML",
             disable_web_page_preview: true,
           })
@@ -2667,7 +2669,9 @@ bot.command("bc", async (ctx) => {
 })
 
 const broadcastMessages = [
-  `📢 <b>AUTO BROADCAST BY ${OwnerName}</b>
+  `📢 <b>AUTO BROADCAST BY ${OwnerName}
+  
+  </b>
 ❓ <b>Not a premium user yet?</b>
 You're missing out on the full power of <b>Steam Unlocker</b>!
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
