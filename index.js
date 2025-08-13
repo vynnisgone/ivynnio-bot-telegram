@@ -1384,7 +1384,7 @@ bot.command("csn", async (ctx) => {
       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
         reply_to_message_id: ctx.message.message_id,
       })
-    }
+    } 
 
     const userId = ctx.from.id
     const availableToken = await getAvailableToken(userId)
