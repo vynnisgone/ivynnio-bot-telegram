@@ -1377,7 +1377,7 @@ bot.command("obfus", async (ctx) => {
   }
 })
 
-bot.command("csn", async (ctx) => {
+bot.command("csnz", async (ctx) => {
   try {
     const isPremium3 = await isPremium3User(ctx.from.id);
     if (!isPremium3) {
