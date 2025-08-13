@@ -1379,17 +1379,17 @@ bot.command("obfus", async (ctx) => {
 
 bot.command("csn", async (ctx) => {
   try {
-    const isPremium3 = await isPremium3User(ctx.from.id)
+    const isPremium3 = await isPremium3User(ctx.from.id);
     if (!isPremium3) {
       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
         reply_to_message_id: ctx.message.message_id,
-      })
-    } 
+      });
+    }
 
-    const userId = ctx.from.id
-    const availableToken = await getAvailableToken(userId)
-    const usageCount = await checkCsnUsage(userId)
-    const canUseCsn = usageCount < 2 || availableToken > 0
+    const userId = ctx.from.id;
+    const availableToken = await getAvailableToken(userId);
+    const usageCount = await checkCsnUsage(userId);
+    const canUseCsn = usageCount < 2 || availableToken > 0;
 
     if (!canUseCsn) {
       return ctx.reply(
@@ -1397,27 +1397,27 @@ bot.command("csn", async (ctx) => {
         {
           reply_to_message_id: ctx.message.message_id,
         }
-      )
+      );
     }
 
-    const args = ctx.message.text.split(" ").slice(1)
-    const targetUserId = args[0]
+    const args = ctx.message.text.split(" ").slice(1);
+    const targetUserId = args[0];
     
     if (!targetUserId || isNaN(targetUserId)) {
       return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
         reply_to_message_id: ctx.message.message_id,
-      })
+      });
     }
 
     const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
       reply_to_message_id: ctx.message.message_id,
-    })
+    });
 
-    const randomString = generateRandomString(2)
-    const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
-    const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+    const randomString = generateRandomString(2);
+    const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
+    const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
 
-    // Fixed CSN script without syntax errors
+    // Fixed CSN script with proper string escaping
     const csnContent = `
 LogToConsole([==[
 ]==])
@@ -1447,7 +1447,7 @@ local function main()
                 for _, tt in ipairs(tog) do
                     local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)
                     if not ok then
-                        LogToConsole("`4Error toggling "..tt..": "..toggleErr)
+                        LogToConsole([[\`4Error toggling ]]..tt..[[\: ]]..toggleErr)
                     end
                 end
             end
@@ -1455,18 +1455,18 @@ local function main()
             local function ef() toggle(false) end
         end)
         if not success then
-            LogToConsole("`4Script error: "..tostring(err))
+            LogToConsole([[\`4Script error: ]]..tostring(err))
         end
     else
-        LogToConsole([[`4SCRIPT ERROR: Bypass Detected, wrong userid!]])
+        LogToConsole([[\`4SCRIPT ERROR: Bypass Detected, wrong userid!]])
     end
 end
 
 local ok, err = pcall(main)
 if not ok then
-    LogToConsole("`4Critical script error: "..tostring(err))
+    LogToConsole([[\`4Critical script error: ]]..tostring(err))
 end
-`.trim()
+`.trim();
 
     // Loader script
     const loaderContent = `
@@ -1491,7 +1491,7 @@ phand = 18       -- item ID
 -- Function to stop running script
 local function stopScript()
     if _G._CASINO_WANGY_RUNNING then
-        LogToConsole("`6[STOP] Stopping existing script...")
+        LogToConsole([[\`6[STOP] Stopping existing script...]])
         local hooks = {
             "OnSendPacket",
             "OnSendPacketRaw",
@@ -1518,7 +1518,7 @@ local function stopScript()
         pcall(function() RemoveTimer("Casino_Timer") end)
         pcall(function() RemoveTimer("Another_Timer") end)
         _G._CASINO_WANGY_RUNNING = false
-        LogToConsole("`2[STOP] Script stopped successfully!")
+        LogToConsole([[\`2[STOP] Script stopped successfully!]])
     end
 end
 
@@ -1526,7 +1526,7 @@ stopScript()
 Sleep(500)
 
 if _G._CASINO_WANGY_RUNNING then
-    LogToConsole("`4[ERROR] Script is still running! Cannot run again.")
+    LogToConsole([[\`4[ERROR] Script is still running! Cannot run again.]])
     return
 end
 _G._CASINO_WANGY_RUNNING = true
@@ -1536,86 +1536,86 @@ file = io.open(path, "r")
 if file then
     script = file:read("*all")
     file:close()
-    LogToConsole("`2[LOADER] Starting main script...")
+    LogToConsole([[\`2[LOADER] Starting main script...]])
     local ok, err = pcall(function() load(script)() end)
     if not ok then
-        LogToConsole("`4[ERROR] Script execution failed: "..tostring(err))
+        LogToConsole([[\`4[ERROR] Script execution failed: ]]..tostring(err))
         _G._CASINO_WANGY_RUNNING = false
     end
 else
-    LogToConsole("`4[ERROR] Script file not found: "..sc)
+    LogToConsole([[\`4[ERROR] Script file not found: ]]..sc)
     _G._CASINO_WANGY_RUNNING = false
 end
-`.trim()
+`.trim();
 
     // Create temp directory if not exists
-    const tempDir = path.join(__dirname, "temp_csn")
+    const tempDir = path.join(__dirname, "temp_csn");
     if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true })
+      fs.mkdirSync(tempDir, { recursive: true });
     }
 
     // Save original script to temp file
-    const tempScriptPath = path.join(tempDir, `temp_${mainFileName}`)
-    fs.writeFileSync(tempScriptPath, csnContent)
+    const tempScriptPath = path.join(tempDir, `temp_${mainFileName}`);
+    fs.writeFileSync(tempScriptPath, csnContent);
 
     // Obfuscate the script
-    const obfuscatedScriptPath = path.join(tempDir, mainFileName)
+    const obfuscatedScriptPath = path.join(tempDir, mainFileName);
     try {
       await new Promise((resolve, reject) => {
         exec(`lua cli.lua ${tempScriptPath}`, (error, stdout, stderr) => {
           if (error) {
-            console.error('Obfuscation error:', error)
-            reject(error)
-            return
+            console.error('Obfuscation error:', error);
+            reject(error);
+            return;
           }
           
           // Check if obfuscated file was created
-          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua");
           if (fs.existsSync(obfuscatedPath)) {
-            fs.renameSync(obfuscatedPath, obfuscatedScriptPath)
-            resolve()
+            fs.renameSync(obfuscatedPath, obfuscatedScriptPath);
+            resolve();
           } else {
-            reject(new Error('Obfuscated file not found'))
+            reject(new Error('Obfuscated file not found'));
           }
-        })
-      })
+        });
+      });
     } catch (obfuscateError) {
-      console.error('Failed to obfuscate:', obfuscateError)
+      console.error('Failed to obfuscate:', obfuscateError);
       // Fallback to original if obfuscation fails
-      fs.copyFileSync(tempScriptPath, obfuscatedScriptPath)
+      fs.copyFileSync(tempScriptPath, obfuscatedScriptPath);
     }
 
     // Save loader script
-    const loaderPath = path.join(tempDir, loaderFileName)
-    fs.writeFileSync(loaderPath, loaderContent)
+    const loaderPath = path.join(tempDir, loaderFileName);
+    fs.writeFileSync(loaderPath, loaderContent);
 
     // Delete processing message
     try {
-      await ctx.deleteMessage(processingMsg.message_id)
+      await ctx.deleteMessage(processingMsg.message_id);
     } catch (deleteErr) {
-      console.error("Error deleting processing message:", deleteErr)
+      console.error("Error deleting processing message:", deleteErr);
     }
 
     // Send files to user
     await ctx.replyWithDocument({
       source: fs.createReadStream(obfuscatedScriptPath),
       filename: mainFileName,
-    })
+    });
 
     await ctx.replyWithDocument({
       source: fs.createReadStream(loaderPath),
       filename: loaderFileName,
-    })
+    });
 
     // Update usage and tokens
     if (canUseCsn && usageCount < 2) {
-      await logCsnUsage(userId)
+      await logCsnUsage(userId);
     } else {
-      await useOneToken(userId)
+      await useOneToken(userId);
     }
 
-    const newTokenCount = await getAvailableToken(userId)
-    const remainingUses = Math.max(2 - (usageCount + 1), 0)
+    const newTokenCount = await getAvailableToken(userId);
+    const remainingUses = Math.max(2 - (usageCount + 1), 0);
 
     await ctx.reply(
       `✅ CSN files generated successfully!\n` +
@@ -1624,22 +1624,22 @@ end
       {
         reply_to_message_id: ctx.message.message_id,
       }
-    )
+    );
 
     // Clean up temp files
     setTimeout(() => {
       try {
-        fs.unlinkSync(tempScriptPath)
-        fs.unlinkSync(obfuscatedScriptPath)
-        fs.unlinkSync(loaderPath)
+        fs.unlinkSync(tempScriptPath);
+        fs.unlinkSync(obfuscatedScriptPath);
+        fs.unlinkSync(loaderPath);
       } catch (cleanupErr) {
-        console.error("Error cleaning up files:", cleanupErr)
+        console.error("Error cleaning up files:", cleanupErr);
       }
-    }, 5000)
+    }, 5000);
 
     // Notify owner
-    const username = ctx.from.username || "unknown"
-    const firstName = ctx.from.first_name || "N/A"
+    const username = ctx.from.username || "unknown";
+    const firstName = ctx.from.first_name || "N/A";
     try {
       await bot.telegram.sendMessage(
         OWNER_USER_ID,
@@ -1651,18 +1651,18 @@ end
         `- Usage: ${usageCount + 1}/2\n` +
         `- Files: ${mainFileName}, ${loaderFileName}\n` +
         `- Status: Obfuscated & Sent Successfully`
-      )
+      );
     } catch (ownerErr) {
-      console.error("Error sending info to bot owner:", ownerErr)
+      console.error("Error sending info to bot owner:", ownerErr);
     }
 
   } catch (error) {
-    console.error("CSN command error:", error)
+    console.error("CSN command error:", error);
     ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    })
+    });
   }
-})
+});
 
 bot.command("steamunlocker", async (ctx) => {
   try {
