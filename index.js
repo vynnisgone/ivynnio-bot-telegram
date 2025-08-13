@@ -1417,10 +1417,7 @@ bot.command("csn", async (ctx) => {
     const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
     const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
 
-    // Fixed CSN script with proper string escaping
-    const bt = "`";
-    const bt2 = bt + bt;
-// CSN script with string concatenation approach
+
 const csnContent = `
 LogToConsole([==[
 
@@ -1966,7 +1963,9 @@ This user attempted to access /steamunlocker.`,
     if (!isPremium2) {
       await ctx.reply(
         `❌ <b>Access Denied!</b> You are not a premium user.
-Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get started!` +
+
+Unlock the <b>Steam Unlocker</b> now — 
+just message <b>${OwnerName}</b> to get started!` +
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2609,8 +2608,8 @@ bot.command("bc", async (ctx) => {
       limit(async () => {
         try {
           await bot.telegram.sendMessage(user.user_id, `📣 <b>Broadcast by ${OwnerName}</b> 📣
-          
-          ${messageContent}`, {
+            
+${messageContent}`, {
             parse_mode: "HTML",
             disable_web_page_preview: true,
           })
@@ -2669,33 +2668,45 @@ bot.command("bc", async (ctx) => {
 })
 
 const broadcastMessages = [
-  `📢 <b>AUTO BROADCAST BY ${OwnerName}
+  `📢 <b>AUTO BROADCAST BY ${OwnerName}</b>
   
-  </b>
 ❓ <b>Not a premium user yet?</b>
-You're missing out on the full power of <b>Steam Unlocker</b>!
+Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get started!` +
+`
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💎 <b>VIP Access — $30</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Library Adder
-✅ Built-in Online Fix
-✅ All DLCs
-✅ Achievements Support
-✅ Cloud Saves
-✅ Free Auto Updates
+✅ Add games to your library instantly
+✅ Built-in Online Fix (no manual patching!)
+✅ All DLCs unlocked
+✅ Achievement support
+✅ Cloud Save support
+✅ Free automatic updates — forever
+🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 👑 <b>Premium Access — $50</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎁 Invite 1 friend — FREE
-🎮 Online multiplayer with invited friend
+✅ Add games to your library instantly
+✅ Built-in Online Fix (no manual patching!)
+✅ All DLCs unlocked
+✅ Achievement support
+✅ Free automatic updates — forever
+✅ Cloud Save support
++✅ Invite 1 friend to use Steam Unlocker — FREE
+✅ Play online together with your invited friend
+🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚀 <b>Super Premium — $70</b>
+🚀 <b>Super Premium Access — $70</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔓 Use on up to 3 PCs
-🎮 Online multiplayer with up to 2 friends
-👑 Best value for gamers who want full freedom
-🔥 One-time payment — no subscriptions ever!
-💬 Chat <b>${OwnerName}</b> now to upgrade your access!
+✅ Add games to your library instantly
+✅ Built-in Online Fix (no manual patching!)
+✅ All DLCs unlocked
+✅ Achievement support
+✅ Free automatic updates — forever
+✅ Cloud Save support
++✅ Invite 2 friend to use Steam Unlocker — FREE
+✅ Play online together with your invited friend
+🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
 ]
 
