@@ -1423,7 +1423,7 @@ LogToConsole([==[
 
 
 ]==])
-local muid = ` + targetUserId + `
+local muid = `+ targetUserId +`
 LogToConsole("UserID : " .. GetLocal().userID)
 LogToConsole("Script ID : " .. muid)
 LogToConsole([==[
@@ -1454,7 +1454,7 @@ local function main()
                 for _, tt in ipairs(tog) do
                     local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)
                     if not ok then
-                        LogToConsole("` + "`" + `4Error toggling "..tt..": "..toggleErr)
+                        LogToConsole("`+"`"+`4Error toggling "..tt..": "..toggleErr)
                     end
                 end
             end
@@ -1471,7 +1471,7 @@ local function main()
             local function punch(x, y, z, v)
                 local ok, pathErr = pcall(function() FindPath(x, y+1) end)
                 if not ok then
-                    LogToConsole("` + "`" + `4Pathfinding error: "..pathErr)
+                    LogToConsole("`+"`"+`4Pathfinding error: "..pathErr)
                     return false
                 end
                 
@@ -1489,7 +1489,7 @@ local function main()
                 
                 local ok, sendErr = pcall(function() SendPacketRaw(true, pkt) end)
                 if not ok then
-                    LogToConsole("` + "`" + `4Packet send error: "..sendErr)
+                    LogToConsole("`+"`"+`4Packet send error: "..sendErr)
                     return false
                 end
                 return true
@@ -1515,21 +1515,21 @@ local function main()
                             local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
                         end)
                         if not ok then
-                            LogToConsole("` + "`" + `4Tile modification error: "..tileErr)
+                            LogToConsole("`+"`"+`4Tile modification error: "..tileErr)
                         end
                         
                         if rmode == "punch" then
                             LogToConsole("Get State : " .. tostring(rstate))
                             LogToConsole("Get Hand : " .. tostring(rhand))
                             et()
-                            SendPacket(2,"action|input\\n|text|/sleep")
+                            SendPacket(2,"action|input\n|text|/sleep")
                             
                             local punchOk = punch(ab.px, ab.py, rhand, rstate)
                             if punchOk then
-                                LogToConsole("` + "`" + `2[   Success Punching   ]")
+                                LogToConsole("`+"`"+`2[   Success Punching   ]")
                                 pcall(function() tile.setBg(tile.getTile(ab.px, ab.py), 758) end)
                             else
-                                LogToConsole("` + "`" + `4Failed")
+                                LogToConsole("`+"`"+`4Failed")
                             end
                             Sleep(80)
                             ef()
@@ -1538,18 +1538,18 @@ local function main()
                                 local tileBg = tile.setBg(tile.getTile(ab.px, ab.py), 758)
                                 local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
                                 if tileBg and tileFg then
-                                    LogToConsole("` + "`" + `2[ Success, Now you can put block to roulette ]")
+                                    LogToConsole("`+"`"+`2[ Success, Now you can put block to roulette ]")
                                 end
                                 if ab.value == rhand then
                                     if punch(ab.px, ab.py, rhand, rstate) then
-                                        LogToConsole("` + "`" + `2success")
+                                        LogToConsole("`+"`"+`2success")
                                     else
-                                        LogToConsole("` + "`" + `4Failed to put")
+                                        LogToConsole("`+"`"+`4Failed to put")
                                     end
                                 end
                             end)
                             if not ok then
-                                LogToConsole("` + "`" + `4Put error: "..putErr)
+                                LogToConsole("`+"`"+`4Put error: "..putErr)
                             end
                             ef()
                         end
@@ -1563,9 +1563,9 @@ local function main()
                         
                         local punchOk = punch(ab.px, ab.py, phand, pstate)
                         if punchOk then
-                            LogToConsole("` + "`" + `2[   Success Punching   ]")
+                            LogToConsole("`+"`"+`2[   Success Punching   ]")
                         else
-                            LogToConsole("` + "`" + `4Failed")
+                            LogToConsole("`+"`"+`4Failed")
                         end
                         ef()
                     end
@@ -1584,8 +1584,8 @@ local function main()
                         end
                         
                         if a.v1 == "OnTalkBubble" and a.v3:find("spun the wheel and got") and
-                           (a.v3:find("` + "`" + `4(%d+)` + "``" + `!") or a.v3:find("` + "`" + `b(%d+)` + "``" + `!") or a.v3:find("` + "`" + `2(%d+)` + "``" + `!")) then
-                            local SpunNumber = a.v3:match("` + "`" + `4(%d+)` + "``" + `!") or a.v3:match("` + "`" + `b(%d+)` + "``" + `!") or a.v3:match("` + "`" + `2(%d+)` + "``" + `!")
+                           (a.v3:find("`+"`"+`4(%d+)`+"`"+``+"`"+`!") or a.v3:find("`+"`"+`b(%d+)`+"`"+``+"`"+`!") or a.v3:find("`+"`"+`2(%d+)`+"`"+``+"`"+`!")) then
+                            local SpunNumber = a.v3:match("`+"`"+`4(%d+)`+"`"+``+"`"+`!") or a.v3:match("`+"`"+`b(%d+)`+"`"+``+"`"+`!") or a.v3:match("`+"`"+`2(%d+)`+"`"+``+"`"+`!")
                             local Reme, Qeme
                             
                             if SpunNumber == "19" or SpunNumber == "28" then
@@ -1606,11 +1606,11 @@ local function main()
                                 SendVariant({
                                     v1 = "OnTalkBubble",
                                     v2 = a.v2,
-                                    v3 = a.v3 .. "` + "`" + `8[ ` + "`" + `5REME : ` + "`" + `0" .. Reme .. "` + "`" + `8] [ ` + "`" + `6QEME : ` + "`" + `0" .. Qeme .. "` + "`" + `8]"
+                                    v3 = a.v3 .. "`+"`"+`8[ `+"`"+`5REME : `+"`"+`0" .. Reme .. "`+"`"+`8] [ `+"`"+`6QEME : `+"`"+`0" .. Qeme .. "`+"`"+`8]"
                                 })
                             end)
                             if not ok then
-                                LogToConsole("` + "`" + `4Variant send error: "..sendErr)
+                                LogToConsole("`+"`"+`4Variant send error: "..sendErr)
                             end
                             
                             return true
@@ -1619,7 +1619,7 @@ local function main()
                     end, "OnVariant")
                 end)
                 if not ok then
-                    LogToConsole("` + "`" + `4Count hook error: "..hookErr)
+                    LogToConsole("`+"`"+`4Count hook error: "..hookErr)
                 end
             end
 
@@ -1638,7 +1638,7 @@ ZX2N (cps)
 ]==], confirm = "oke"})
                 end)
                 if not ok then
-                    LogToConsole("` + "`" + `4Dialog error: "..dialogErr)
+                    LogToConsole("`+"`"+`4Dialog error: "..dialogErr)
                 end
             end
 
@@ -1662,22 +1662,22 @@ ZX2N (cps)
                 AddHook(ab, "OnSendPacketRaw")
             end)
             if not ok then
-                LogToConsole("` + "`" + `4Hook error: "..hookErr)
+                LogToConsole("`+"`"+`4Hook error: "..hookErr)
             end
         end)
         
         if not success then
-            LogToConsole("` + "`" + `4Script error: "..tostring(err))
+            LogToConsole("`+"`"+`4Script error: "..tostring(err))
         end
     else
-        LogToConsole([[` + "`" + `4SCRIPT ERROR: Bypass Detected, wrong userid!]])
+        LogToConsole([[`+"`"+`4SCRIPT ERROR: Bypass Detected, wrong userid!]])
     end
 end
 
 -- Run main with error handling
 local ok, err = pcall(main)
 if not ok then
-    LogToConsole("` + "`" + `4Critical script error: "..tostring(err))
+    LogToConsole("`+"`"+`4Critical script error: "..tostring(err))
 end
 `;
 const loaderContent = `
