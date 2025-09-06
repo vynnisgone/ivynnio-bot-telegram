@@ -1486,7 +1486,7 @@ local function main()
                     netid = GetLocal().netID 
                 }
                 
-                local ok, sendErr = pcall(function() SendPacketRaw(true, pkt) end)
+                local ok, sendErr = pcall(function() SendPacketRaw(false, pkt) end)
                 if not ok then
                     LogToConsole("\`4Packet send error: "..sendErr)
                     return false
