@@ -6,7 +6,8 @@ const moment = require("moment")
 const { exec } = require("child_process")
 const axios = require("axios")
 const express = require("express")
-const pLimit = require("p-limit")
+// const pLimit = require("p-limit")
+import pLimit from "p-limit"
 const chalk = require("chalk")
 require("dotenv").config()
 
