@@ -1379,572 +1379,153 @@ bot.command("obfus", async (ctx) => {
 
 bot.command("csn", async (ctx) => {
   try {
-    const isPremium3 = await isPremium3User(ctx.from.id);
+    const isPremium3 = await isPremium3User(ctx.from.id)
     if (!isPremium3) {
       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
         reply_to_message_id: ctx.message.message_id,
-      });
+      })
     }
 
-    const userId = ctx.from.id;
-    const availableToken = await getAvailableToken(userId);
-    const usageCount = await checkCsnUsage(userId);
-    const canUseCsn = usageCount < 2 || availableToken > 0;
+    const userId = ctx.from.id
+    const availableToken = await getAvailableToken(userId)
+    const usageCount = await checkCsnUsage(userId)
+    const canUseCsn = usageCount < 2 || availableToken > 0
 
     if (!canUseCsn) {
       return ctx.reply(
         `❌ You have reached the usage limit for /csn command (2x per 7 days).\nPlease wait before using this command again.`,
-        {
-          reply_to_message_id: ctx.message.message_id,
-        }
-      );
+        { reply_to_message_id: ctx.message.message_id },
+      )
     }
 
-    const args = ctx.message.text.split(" ").slice(1);
-    const targetUserId = args[0];
-    
+    const args = ctx.message.text.split(" ").slice(1)
+    const targetUserId = args[0]
+
     if (!targetUserId || isNaN(targetUserId)) {
       return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
         reply_to_message_id: ctx.message.message_id,
-      });
+      })
     }
 
     const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
       reply_to_message_id: ctx.message.message_id,
-    });
-
-    const randomString = generateRandomString(2);
-    const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
-    const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`;
-
-
-    const csnContent = `LogToConsole([==[
-
-
-]==])
-local muid = "${targetUserId}"
-LogToConsole("UserID : " .. GetLocal().userID)
-LogToConsole("Script ID : " .. muid)
-LogToConsole([==[
-
-
-]==])
-local src = debug.getinfo(GetLocal).short_src
-local uid = muid
-
--- Main function with error handling
-local function main()
-    -- Check if the script should run
-    if GetLocal().userID == muid and src == "[C]" then
-        local success, err = pcall(function()
-            sendNotification("SCRIPT IS RUNNING!")
-
-            local function toggle(bool)
-                local tog = {
-                    "NoClip and Ghost",
-                    "Slow Fall",
-                    "Anti Punch",
-                    "Anti Lava",
-                    "Antibounce",
-                    "No Name",
-                    "Moonwalk",
-                    "No Walk"
-                }
-                for _, tt in ipairs(tog) do
-                    local ok, toggleErr = pcall(function() EditToggle(tt, bool) end)
-                    if not ok then
-                        LogToConsole("\`4Error toggling "..tt..": "..toggleErr)
-                    end
-                end
-            end
-            
-            local function et()
-                toggle(true)
-            end
-            
-            local function ef()
-                toggle(false)
-            end
-
-            -- Function to handle punching action
-            local function punch(x, y, z, v)
-                local ok, pathErr = pcall(function() FindPath(x, y+1) end)
-                if not ok then
-                    LogToConsole("\`4Pathfinding error: "..pathErr)
-                    return false
-                end
-                
-                local pkt = {
-                    Sleep(delay), 
-                    x = GetLocal().posX, 
-                    y = GetLocal().posY, 
-                    px = x, 
-                    py = y, 
-                    type = 3, 
-                    value = z, 
-                    state = v, 
-                    netid = GetLocal().netID 
-                }
-                
-                local ok, sendErr = pcall(function() SendPacketRaw(false, pkt) end)
-                if not ok then
-                    LogToConsole("\`4Packet send error: "..sendErr)
-                    return false
-                end
-                return true
-            end
-
-            local function ab(ab)
-                if not ab or not ab.value then return false end
-                
-                if ab.value == 18 then
-                    return true
-                end
-                
-                if ab.state == 2576 or ab.state == 2608 or ab.state == 2592 or ab.state == 2560 or ab.state == 2568 then
-                    if pstate == "random" or rstate == "random" or sstate == "random" then
-                        pstate = math.random(-9999999999, -9999997770)
-                        rstate = math.random(-9999999999, -9999997770)
-                        sstate = math.random(-9999999999, -9999997770)
-                    end
-                    
-                    if mode == "rgt" then
-                        local ok, tileErr = pcall(function()
-                            local tileBg2 = tile.setBg(tile.getTile(ab.px, ab.py), 0)
-                            local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
-                        end)
-                        if not ok then
-                            LogToConsole("\`4Tile modification error: "..tileErr)
-                        end
-                        
-                        if rmode == "punch" then
-                            LogToConsole("Get State : " .. tostring(rstate))
-                            LogToConsole("Get Hand : " .. tostring(rhand))
-                            et()
-                            SendPacket(2,"action|input\\n|text|/sleep")
-                            
-                            local punchOk = punch(ab.px, ab.py, rhand, rstate)
-                            if punchOk then
-                                LogToConsole("\`2[   Success Punching   ]")
-                                pcall(function() tile.setBg(tile.getTile(ab.px, ab.py), 758) end)
-                            else
-                                LogToConsole("\`4Failed")
-                            end
-                            Sleep(80)
-                            ef()
-                        elseif rmode == "put" then
-                            local ok, putErr = pcall(function()
-                                local tileBg = tile.setBg(tile.getTile(ab.px, ab.py), 758)
-                                local tileFg = tile.setFg(tile.getTile(ab.px, ab.py), 0)
-                                if tileBg and tileFg then
-                                    LogToConsole("\`2[ Success, Now you can put block to roulette ]")
-                                end
-                                if ab.value == rhand then
-                                    if punch(ab.px, ab.py, rhand, rstate) then
-                                        LogToConsole("\`2success")
-                                    else
-                                        LogToConsole("\`4Failed to put")
-                                    end
-                                end
-                            end)
-                            if not ok then
-                                LogToConsole("\`4Put error: "..putErr)
-                            end
-                            ef()
-                        end
-                    end
-
-                    if mode == "gtps" then
-                        et()
-                        Sleep(delay)
-                        LogToConsole("Get State : " .. tostring(pstate))
-                        LogToConsole("Get Hand : " .. tostring(phand))
-                        
-                        local punchOk = punch(ab.px, ab.py, phand, pstate)
-                        if punchOk then
-                            LogToConsole("\`2[   Success Punching   ]")
-                        else
-                            LogToConsole("\`4Failed")
-                        end
-                        ef()
-                    end
-                end
-                return false
-            end
-
-            -- Function to count the talk bubbles and perform actions
-            local function count()
-                local ok, hookErr = pcall(function()
-                    AddHook(function(a)
-                        if not a then return false end
-                        
-                        if a.v1 == "OnTalkBubble" and a.v3:find("That area is owned by") then
-                            return true
-                        end
-                        
-                        if a.v1 == "OnTalkBubble" and a.v3:find("spun the wheel and got") and
-                           (a.v3:find("\`4(%d+)\`\`!") or a.v3:find("\`b(%d+)\`\`!") or a.v3:find("\`2(%d+)\`\`!")) then
-                            local SpunNumber = a.v3:match("\`4(%d+)\`\`!") or a.v3:match("\`b(%d+)\`\`!") or a.v3:match("\`2(%d+)\`\`!")
-                            local Reme, Qeme
-                            
-                            if SpunNumber == "19" or SpunNumber == "28" then
-                                Reme = 0
-                                Qeme = (SpunNumber == "19") and 9 or 8
-                            else
-                                local Num1, Num2 = math.floor(SpunNumber / 10), SpunNumber % 10
-                                Reme = Num1 + Num2
-                                if Reme > 10 then
-                                    Reme = Reme % 10
-                                elseif Reme == 10 then
-                                    Reme = math.floor(Reme / 10)
-                                end
-                                Qeme = Num2
-                            end
-                            
-                            local ok, sendErr = pcall(function()
-                                SendVariant({
-                                    v1 = "OnTalkBubble",
-                                    v2 = a.v2,
-                                    v3 = a.v3 .. "\`8[ \`5REME : \`0" .. Reme .. "\`8] [ \`6QEME : \`0" .. Qeme .. "\`8]"
-                                })
-                            end)
-                            if not ok then
-                                LogToConsole("\`4Variant send error: "..sendErr)
-                            end
-                            
-                            return true
-                        end
-                        return false
-                    end, "OnVariant")
-                end)
-                if not ok then
-                    LogToConsole("\`4Count hook error: "..hookErr)
-                end
-            end
-
-            -- Function to show dialog
-            local function dal()
-                local ok, dialogErr = pcall(function()
-                    sendDialog({
-                        title = "Tutorial Casino Wangy V9.4",
-                        message = [==[
-                        
-WORLD TEST :
-REYVINALDO (rgt)
-ZX2N (cps)
-
-=====================================
-]==], confirm = "oke"})
-                end)
-                if not ok then
-                    LogToConsole("\`4Dialog error: "..dialogErr)
-                end
-            end
-
-            -- Hook for help command
-            local function ivynnio(type, str)
-                if not str then return false end
-                
-                if str:find("/vhelp") then
-                    dal()
-                    return true
-                end
-                return false
-            end
-
-            -- Adding hooks with error handling
-            local ok, hookErr = pcall(function()
-                AddHook(ivynnio, "OnSendPacket")
-                AddHook(ab, "OnSendPacketRaw")
-                if realFake == true then
-                    count()
-                end
-            end)
-            if not ok then
-                LogToConsole("\`4Hook error: "..hookErr)
-            end
-        end)
-        
-        if not success then
-            LogToConsole("\`4Script error: "..tostring(err))
-        end
-    else
-        LogToConsole([[\`4SCRIPT ERROR: Bypass Detected, wrong userid!]])
-    end
-end
-
--- Run main with error handling
-local ok, err = pcall(main)
-if not ok then
-    LogToConsole("\`4Critical script error: "..tostring(err))
-end`
-
-
-
-const loaderContent = `
--- CASINO WANGY V9.4 LOADER WITH AUTO STOP & RESET
--- /vhelp for tutorial
-
--- [ MAIN CONFIG ] --
-mode = "rgt"    -- "rgt" or "gtps"
-
-
-delay = 100     -- ms delay
-realFake = true -- enable features
-sc = "` + mainFileName + `"  -- script filename
-
-
--- [ RGT MODE ] --
-rmode = "punch" -- "put" or "punch"
-rstate = 17     -- punch state
-rhand = 3       -- item ID (3 = dirt seed)
-
-
--- [ GTPS MODE ] --
-pstate = -13
-phand = 18 -- 18 only for gtps
-
-path = "/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/"..sc
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-local function stopScript()
-    if _G._CASINO_WANGY_RUNNING then
-        LogToConsole("` + "`" + `6[STOP] Stopping existing script...")
-
-        local hooks = {
-            "OnSendPacket",
-            "OnSendPacketRaw",
-            "OnVariant",
-            "OnTalkBubble",
-            "OnConsoleMessage"
-        }
-        for _, hook in ipairs(hooks) do
-            pcall(function() RemoveHook(hook) end)
-        end
-
-        local toggles = {
-            "NoClip and Ghost",
-            "Slow Fall",
-            "Anti Punch",
-            "Anti Lava",
-            "Antibounce",
-            "No Name",
-            "Moonwalk",
-            "No Walk"
-        }
-        for _, toggle in ipairs(toggles) do
-            pcall(EditToggle, toggle, false)
-        end
-
-        pcall(function() RemoveTimer("Casino_Timer") end)
-        pcall(function() RemoveTimer("Another_Timer") end)
-
-        _G._CASINO_WANGY_RUNNING = false
-        LogToConsole("` + "`" + `2[STOP] Script stopped successfully!")
-    end
-end
-
-stopScript()
-Sleep(500)
-
-if _G._CASINO_WANGY_RUNNING then
-    LogToConsole("` + "`" + `4[ERROR] Script masih berjalan! Tidak bisa dijalankan lagi.")
-    return
-end
-_G._CASINO_WANGY_RUNNING = true
-
-file = io.open(path, "r")
-if file then
-    script = file:read("*all")
-    file:close()
-
-    LogToConsole("` + "`" + `2[LOADER] Starting main script...")
-    local ok, err = pcall(function()
-        load(script)()
-    end)
-
-    if not ok then
-        LogToConsole("` + "`" + `4[ERROR] Script execution failed: "..tostring(err))
-        _G._CASINO_WANGY_RUNNING = false 
-    end
-else
-    LogToConsole("` + "`" + `4[ERROR] Script file not found: "..sc)
-    _G._CASINO_WANGY_RUNNING = false
-end
-`;    
-    // Create temp directory if not exists
-    const tempDir = path.join(__dirname, "temp_csn");
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
+    })
+
+    const randomString = generateRandomString(2)
+    const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+    const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+
+    // === MAIN SCRIPT ===
+    const csnSourcePath = path.join(__dirname, "csn_source.lua")
+    if (!fs.existsSync(csnSourcePath)) {
+      await ctx.editMessageText("❌ CSN source file not found. Please contact admin.", {
+        message_id: processingMsg.message_id,
+        chat_id: ctx.chat.id,
+      })
+      return
     }
 
-    // Save original script to temp file
-    const tempScriptPath = path.join(tempDir, `temp_${mainFileName}`);
-    fs.writeFileSync(tempScriptPath, csnContent);
+    let csnContent = fs.readFileSync(csnSourcePath, "utf8")
+    csnContent = csnContent.replace(/local userids = ".*?"/, `local userids = "${targetUserId}"`)
 
-    // Obfuscate the script
-    const obfuscatedScriptPath = path.join(tempDir, mainFileName);
+    const tempDir = path.join(__dirname, "temp_csn")
+    if (!fs.existsSync(tempDir)) {
+      fs.mkdirSync(tempDir, { recursive: true })
+    }
+
+    const tempScriptPath = path.join(tempDir, `temp_${mainFileName}`)
+    fs.writeFileSync(tempScriptPath, csnContent)
+
+    const obfuscatedScriptPath = path.join(tempDir, mainFileName)
     try {
       await new Promise((resolve, reject) => {
         exec(`lua cli.lua ${tempScriptPath}`, (error, stdout, stderr) => {
           if (error) {
-            console.error('Obfuscation error:', error);
-            reject(error);
-            return;
+            console.error("Obfuscation error:", error)
+            reject(error)
+            return
           }
-          
-          // Check if obfuscated file was created
-          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua");
+          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
           if (fs.existsSync(obfuscatedPath)) {
-            fs.renameSync(obfuscatedPath, obfuscatedScriptPath);
-            resolve();
+            fs.renameSync(obfuscatedPath, obfuscatedScriptPath)
+            resolve()
           } else {
-            reject(new Error('Obfuscated file not found'));
+            reject(new Error("Obfuscated file not found"))
           }
-        });
-      });
+        })
+      })
     } catch (obfuscateError) {
-      console.error('Failed to obfuscate:', obfuscateError);
-      // Fallback to original if obfuscation fails
-      fs.copyFileSync(tempScriptPath, obfuscatedScriptPath);
+      console.error("Failed to obfuscate:", obfuscateError)
+      fs.copyFileSync(tempScriptPath, obfuscatedScriptPath)
     }
 
-    // Save loader script
-    const loaderPath = path.join(tempDir, loaderFileName);
-    fs.writeFileSync(loaderPath, loaderContent);
-
-    // Delete processing message
-    try {
-      await ctx.deleteMessage(processingMsg.message_id);
-    } catch (deleteErr) {
-      console.error("Error deleting processing message:", deleteErr);
+    // === LOADER SCRIPT ===
+    const loaderSourcePath = path.join(__dirname, "loader.lua")
+    if (!fs.existsSync(loaderSourcePath)) {
+      await ctx.editMessageText("❌ Loader source file not found. Please contact admin.", {
+        message_id: processingMsg.message_id,
+        chat_id: ctx.chat.id,
+      })
+      return
     }
 
-    // Send files to user
-    await ctx.replyWithDocument({
-      source: fs.createReadStream(obfuscatedScriptPath),
-      filename: mainFileName,
-    });
+    let loaderContent = fs.readFileSync(loaderSourcePath, "utf8")
+    loaderContent = loaderContent.replace(/sc = ".*?"/, `sc = "${mainFileName}"`)
 
-    await ctx.replyWithDocument({
-      source: fs.createReadStream(loaderPath),
-      filename: loaderFileName,
-    });
+    const loaderPath = path.join(tempDir, loaderFileName)
+    fs.writeFileSync(loaderPath, loaderContent)
 
-    // Update usage and tokens
-    if (canUseCsn && usageCount < 2) {
-      await logCsnUsage(userId);
-    } else {
-      await useOneToken(userId);
-    }
+    // === SEND FILES ===
+    try { await ctx.deleteMessage(processingMsg.message_id) } catch {}
 
-    const newTokenCount = await getAvailableToken(userId);
-    const remainingUses = Math.max(2 - (usageCount + 1), 0);
+    await ctx.replyWithDocument(
+      { source: fs.createReadStream(obfuscatedScriptPath), filename: mainFileName },
+      { caption: `🎰 CSN Obfuscated Script\nTarget User ID: ${targetUserId}` },
+    )
+
+    await ctx.replyWithDocument(
+      { source: fs.createReadStream(loaderPath), filename: loaderFileName },
+      { caption: `🚀 CSN Loader Script\nRun this to execute the main script` },
+    )
+
+    // === LOG USAGE ===
+    if (canUseCsn && usageCount < 2) await logCsnUsage(userId)
+    else await useOneToken(userId)
+
+    const newTokenCount = await getAvailableToken(userId)
+    const remainingUses = Math.max(2 - (usageCount + 1), 0)
 
     await ctx.reply(
-      `✅ CSN files generated successfully!\n` +
-      `📊 Usage: ${usageCount + 1}/2 (${remainingUses} uses remaining in next 7 days)\n` +
-      `🎟️ Tokens Remaining: ${newTokenCount}`,
-      {
-        reply_to_message_id: ctx.message.message_id,
-      }
-    );
+      `✅ CSN files generated successfully!\n\n` +
+        `📁 Files:\n` +
+        `• ${mainFileName} (Obfuscated)\n` +
+        `• ${loaderFileName} (Loader)\n\n` +
+        `🎯 Target: ${targetUserId}\n` +
+        `📊 Usage: ${usageCount + 1}/2 (${remainingUses} left)\n` +
+        `🎟️ Tokens: ${newTokenCount}\n\n` +
+        `📝 Put both files in ScriptLua folder and run the loader.`,
+      { reply_to_message_id: ctx.message.message_id },
+    )
 
-    // Clean up temp files
+    // === CLEANUP ===
     setTimeout(() => {
       try {
-        fs.unlinkSync(tempScriptPath);
-        fs.unlinkSync(obfuscatedScriptPath);
-        fs.unlinkSync(loaderPath);
-      } catch (cleanupErr) {
-        console.error("Error cleaning up files:", cleanupErr);
-      }
-    }, 5000);
-
-    // Notify owner
-    const username = ctx.from.username || "unknown";
-    const firstName = ctx.from.first_name || "N/A";
-    try {
-      await bot.telegram.sendMessage(
-        OWNER_USER_ID,
-        `🎰 CSN Request from @${username}\n` +
-        `User Info:\n` +
-        `- User ID: ${userId}\n` +
-        `- Name: ${firstName}\n` +
-        `- Target User ID: ${targetUserId}\n` +
-        `- Usage: ${usageCount + 1}/2\n` +
-        `- Files: ${mainFileName}, ${loaderFileName}\n` +
-        `- Status: Obfuscated & Sent Successfully`
-      );
-    } catch (ownerErr) {
-      console.error("Error sending info to bot owner:", ownerErr);
-    }
-
+        fs.unlinkSync(tempScriptPath)
+        fs.unlinkSync(obfuscatedScriptPath)
+        fs.unlinkSync(loaderPath)
+        console.log("✅ Temp files deleted")
+      } catch (err) {
+        console.error("⚠️ Error deleting temp files:", err)
+}
+    }, 5000)
   } catch (error) {
-    console.error("CSN command error:", error);
+    console.error("CSN command error:", error)
     ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    });
+    })
   }
-});
+})
+
 
 bot.command("steamunlocker", async (ctx) => {
   try {
