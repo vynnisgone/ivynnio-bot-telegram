@@ -15,7 +15,7 @@ const app = express()
 const port = process.env.PORT || 3000
 const BOT_TOKEN = process.env.BOT_TOKEN
 const bot = new Telegraf(BOT_TOKEN)
-const OWNER_USER_ID = 57560736681
+const OWNER_USER_ID = 5756073668
 const OwnerName = "@Reyvinaldo"
 const DATABASE_FILE = "user_data.db"
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN
@@ -1378,157 +1378,157 @@ bot.command("obfus", async (ctx) => {
   }
 })
 
-bot.command("csn", async (ctx) => {
-  try {
-    if (ctx.from.id !== OWNER_USER_ID) {
-      return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
-    }
-    const isPremium3 = await isPremium3User(ctx.from.id)
-    if (!isPremium3) {
-      return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
-        reply_to_message_id: ctx.message.message_id,
-      })
-    }
+// bot.command("csn", async (ctx) => {
+//   try {
+//     if (ctx.from.id !== OWNER_USER_ID) {
+//       return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
+//     }
+//     const isPremium3 = await isPremium3User(ctx.from.id)
+//     if (!isPremium3) {
+//       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
+//         reply_to_message_id: ctx.message.message_id,
+//       })
+//     }
 
-    const userId = ctx.from.id
-    const availableToken = await getAvailableToken(userId)
-    const usageCount = await checkCsnUsage(userId)
-    const canUseCsn = usageCount < 2 || availableToken > 0
+//     const userId = ctx.from.id
+//     const availableToken = await getAvailableToken(userId)
+//     const usageCount = await checkCsnUsage(userId)
+//     const canUseCsn = usageCount < 2 || availableToken > 0
 
-    if (!canUseCsn) {
-      return ctx.reply(
-        `❌ You have reached the usage limit for /csn command (2x per 7 days).\nPlease wait before using this command again.`,
-        { reply_to_message_id: ctx.message.message_id },
-      )
-    }
+//     if (!canUseCsn) {
+//       return ctx.reply(
+//         `❌ You have reached the usage limit for /csn command (2x per 7 days).\nPlease wait before using this command again.`,
+//         { reply_to_message_id: ctx.message.message_id },
+//       )
+//     }
 
-    const args = ctx.message.text.split(" ").slice(1)
-    const targetUserId = args[0]
+//     const args = ctx.message.text.split(" ").slice(1)
+//     const targetUserId = args[0]
 
-    if (!targetUserId || isNaN(targetUserId)) {
-      return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
-        reply_to_message_id: ctx.message.message_id,
-      })
-    }
+//     if (!targetUserId || isNaN(targetUserId)) {
+//       return ctx.reply("Please provide a valid user ID.\nExample: /csn 123456789", {
+//         reply_to_message_id: ctx.message.message_id,
+//       })
+//     }
 
-    const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
-      reply_to_message_id: ctx.message.message_id,
-    })
+//     const processingMsg = await ctx.reply("🔄 Processing CSN request and obfuscating code...", {
+//       reply_to_message_id: ctx.message.message_id,
+//     })
 
-    const randomString = generateRandomString(2)
-    const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
-    const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+//     const randomString = generateRandomString(2)
+//     const mainFileName = `${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
+//     const loaderFileName = `loader_${targetUserId}_${randomString}_CasinoWangyV9.4.lua`
 
-    // === MAIN SCRIPT ===
-    const csnSourcePath = path.join(__dirname, "csn_source.lua")
-    if (!fs.existsSync(csnSourcePath)) {
-      await ctx.editMessageText("❌ CSN source file not found. Please contact admin.", {
-        message_id: processingMsg.message_id,
-        chat_id: ctx.chat.id,
-      })
-      return
-    }
+//     // === MAIN SCRIPT ===
+//     const csnSourcePath = path.join(__dirname, "csn_source.lua")
+//     if (!fs.existsSync(csnSourcePath)) {
+//       await ctx.editMessageText("❌ CSN source file not found. Please contact admin.", {
+//         message_id: processingMsg.message_id,
+//         chat_id: ctx.chat.id,
+//       })
+//       return
+//     }
 
-    let csnContent = fs.readFileSync(csnSourcePath, "utf8")
-    csnContent = csnContent.replace(/local userids = ".*?"/, `local userids = "${targetUserId}"`)
+//     let csnContent = fs.readFileSync(csnSourcePath, "utf8")
+//     csnContent = csnContent.replace(/local userids = ".*?"/, `local userids = "${targetUserId}"`)
 
-    const tempDir = path.join(__dirname, "temp_csn")
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true })
-    }
+//     const tempDir = path.join(__dirname, "temp_csn")
+//     if (!fs.existsSync(tempDir)) {
+//       fs.mkdirSync(tempDir, { recursive: true })
+//     }
 
-    const tempScriptPath = path.join(tempDir, `temp_${mainFileName}`)
-    fs.writeFileSync(tempScriptPath, csnContent)
+//     const tempScriptPath = path.join(tempDir, `temp_${mainFileName}`)
+//     fs.writeFileSync(tempScriptPath, csnContent)
 
-    const obfuscatedScriptPath = path.join(tempDir, mainFileName)
-    try {
-      await new Promise((resolve, reject) => {
-        exec(`lua cli.lua ${tempScriptPath}`, (error, stdout, stderr) => {
-          if (error) {
-            console.error("Obfuscation error:", error)
-            reject(error)
-            return
-          }
-          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
-          if (fs.existsSync(obfuscatedPath)) {
-            fs.renameSync(obfuscatedPath, obfuscatedScriptPath)
-            resolve()
-          } else {
-            reject(new Error("Obfuscated file not found"))
-          }
-        })
-      })
-    } catch (obfuscateError) {
-      console.error("Failed to obfuscate:", obfuscateError)
-      fs.copyFileSync(tempScriptPath, obfuscatedScriptPath)
-    }
+//     const obfuscatedScriptPath = path.join(tempDir, mainFileName)
+//     try {
+//       await new Promise((resolve, reject) => {
+//         exec(`lua cli.lua ${tempScriptPath}`, (error, stdout, stderr) => {
+//           if (error) {
+//             console.error("Obfuscation error:", error)
+//             reject(error)
+//             return
+//           }
+//           const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+//           if (fs.existsSync(obfuscatedPath)) {
+//             fs.renameSync(obfuscatedPath, obfuscatedScriptPath)
+//             resolve()
+//           } else {
+//             reject(new Error("Obfuscated file not found"))
+//           }
+//         })
+//       })
+//     } catch (obfuscateError) {
+//       console.error("Failed to obfuscate:", obfuscateError)
+//       fs.copyFileSync(tempScriptPath, obfuscatedScriptPath)
+//     }
 
-    // === LOADER SCRIPT ===
-    const loaderSourcePath = path.join(__dirname, "loader.lua")
-    if (!fs.existsSync(loaderSourcePath)) {
-      await ctx.editMessageText("❌ Loader source file not found. Please contact admin.", {
-        message_id: processingMsg.message_id,
-        chat_id: ctx.chat.id,
-      })
-      return
-    }
+//     // === LOADER SCRIPT ===
+//     const loaderSourcePath = path.join(__dirname, "loader.lua")
+//     if (!fs.existsSync(loaderSourcePath)) {
+//       await ctx.editMessageText("❌ Loader source file not found. Please contact admin.", {
+//         message_id: processingMsg.message_id,
+//         chat_id: ctx.chat.id,
+//       })
+//       return
+//     }
 
-    let loaderContent = fs.readFileSync(loaderSourcePath, "utf8")
-    loaderContent = loaderContent.replace(/sc = ".*?"/, `sc = "${mainFileName}"`)
+//     let loaderContent = fs.readFileSync(loaderSourcePath, "utf8")
+//     loaderContent = loaderContent.replace(/sc = ".*?"/, `sc = "${mainFileName}"`)
 
-    const loaderPath = path.join(tempDir, loaderFileName)
-    fs.writeFileSync(loaderPath, loaderContent)
+//     const loaderPath = path.join(tempDir, loaderFileName)
+//     fs.writeFileSync(loaderPath, loaderContent)
 
-    // === SEND FILES ===
-    try { await ctx.deleteMessage(processingMsg.message_id) } catch {}
+//     // === SEND FILES ===
+//     try { await ctx.deleteMessage(processingMsg.message_id) } catch {}
 
-    await ctx.replyWithDocument(
-      { source: fs.createReadStream(obfuscatedScriptPath), filename: mainFileName },
-      { caption: `🎰 CSN Obfuscated Script\nTarget User ID: ${targetUserId}` },
-    )
+//     await ctx.replyWithDocument(
+//       { source: fs.createReadStream(obfuscatedScriptPath), filename: mainFileName },
+//       { caption: `🎰 CSN Obfuscated Script\nTarget User ID: ${targetUserId}` },
+//     )
 
-    await ctx.replyWithDocument(
-      { source: fs.createReadStream(loaderPath), filename: loaderFileName },
-      { caption: `🚀 CSN Loader Script\nRun this to execute the main script` },
-    )
+//     await ctx.replyWithDocument(
+//       { source: fs.createReadStream(loaderPath), filename: loaderFileName },
+//       { caption: `🚀 CSN Loader Script\nRun this to execute the main script` },
+//     )
 
-    // === LOG USAGE ===
-    if (canUseCsn && usageCount < 2) await logCsnUsage(userId)
-    else await useOneToken(userId)
+//     // === LOG USAGE ===
+//     if (canUseCsn && usageCount < 2) await logCsnUsage(userId)
+//     else await useOneToken(userId)
 
-    const newTokenCount = await getAvailableToken(userId)
-    const remainingUses = Math.max(2 - (usageCount + 1), 0)
+//     const newTokenCount = await getAvailableToken(userId)
+//     const remainingUses = Math.max(2 - (usageCount + 1), 0)
 
-    await ctx.reply(
-      `✅ CSN files generated successfully!\n\n` +
-        `📁 Files:\n` +
-        `• ${mainFileName} (Obfuscated)\n` +
-        `• ${loaderFileName} (Loader)\n\n` +
-        `🎯 Target: ${targetUserId}\n` +
-        `📊 Usage: ${usageCount + 1}/2 (${remainingUses} left)\n` +
-        `🎟️ Tokens: ${newTokenCount}\n\n` +
-        `📝 Put both files in ScriptLua folder and run the loader.`,
-      { reply_to_message_id: ctx.message.message_id },
-    )
+//     await ctx.reply(
+//       `✅ CSN files generated successfully!\n\n` +
+//         `📁 Files:\n` +
+//         `• ${mainFileName} (Obfuscated)\n` +
+//         `• ${loaderFileName} (Loader)\n\n` +
+//         `🎯 Target: ${targetUserId}\n` +
+//         `📊 Usage: ${usageCount + 1}/2 (${remainingUses} left)\n` +
+//         `🎟️ Tokens: ${newTokenCount}\n\n` +
+//         `📝 Put both files in ScriptLua folder and run the loader.`,
+//       { reply_to_message_id: ctx.message.message_id },
+//     )
 
-    // === CLEANUP ===
-    setTimeout(() => {
-      try {
-        fs.unlinkSync(tempScriptPath)
-        fs.unlinkSync(obfuscatedScriptPath)
-        fs.unlinkSync(loaderPath)
-        console.log("✅ Temp files deleted")
-      } catch (err) {
-        console.error("⚠️ Error deleting temp files:", err)
-}
-    }, 5000)
-  } catch (error) {
-    console.error("CSN command error:", error)
-    ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
-      reply_to_message_id: ctx.message.message_id,
-    })
-  }
-})
+//     // === CLEANUP ===
+//     setTimeout(() => {
+//       try {
+//         fs.unlinkSync(tempScriptPath)
+//         fs.unlinkSync(obfuscatedScriptPath)
+//         fs.unlinkSync(loaderPath)
+//         console.log("✅ Temp files deleted")
+//       } catch (err) {
+//         console.error("⚠️ Error deleting temp files:", err)
+// }
+//     }, 5000)
+//   } catch (error) {
+//     console.error("CSN command error:", error)
+//     ctx.reply("❌ Failed to generate CSN files. Please try again later.", {
+//       reply_to_message_id: ctx.message.message_id,
+//     })
+//   }
+// })
 
 
 bot.command("steamunlocker", async (ctx) => {
