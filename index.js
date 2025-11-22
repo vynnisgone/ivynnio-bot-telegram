@@ -15,7 +15,7 @@ const app = express()
 const port = process.env.PORT || 3000
 const BOT_TOKEN = process.env.BOT_TOKEN
 const bot = new Telegraf(BOT_TOKEN)
-const OWNER_USER_ID = 5756073668
+const OWNER_USER_ID = 57560736681
 const OwnerName = "@Reyvinaldo"
 const DATABASE_FILE = "user_data.db"
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN
@@ -1380,6 +1380,9 @@ bot.command("obfus", async (ctx) => {
 
 bot.command("csn", async (ctx) => {
   try {
+    if (ctx.from.id !== OWNER_USER_ID) {
+      return ctx.reply("You are not authorized to use this command.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /update: ${error.message}`)));
+    }
     const isPremium3 = await isPremium3User(ctx.from.id)
     if (!isPremium3) {
       return ctx.reply(`❌ This feature requires Premium 3 access. Contact ${OwnerName} to upgrade.`, {
