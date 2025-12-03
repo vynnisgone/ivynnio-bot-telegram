@@ -2912,10 +2912,29 @@ createTables().catch((err) => {
   process.exit(1)
 })
 
+// Tambahkan kode ini setelah bagian bot.launch()
 bot
   .launch()
-  .then(() => console.log(chalk.green("Bot started successfully!")))
-  .catch((err) => console.error(chalk.red("Error launching bot:", err.message)))
+  .then(() => {
+    console.log(chalk.green("Bot started successfully!"));
+    
+    // Kirim notifikasi ke pemilik bot bahwa bot sudah online
+    const startTime = new Date(botStartTime).toLocaleString('en-US', { 
+      timeZone: 'Asia/Jakarta' 
+    });
+    
+    bot.telegram.sendMessage(OWNER_USER_ID, 
+      `🤖 <b>Bot Status: ONLINE</b> 🤖\n\n` +
+      `⏱️ <b>Start Time:</b> ${startTime}\n` +
+      `📡 <b>Server Port:</b> ${port}\n` +
+      `👤 <b>Owner:</b> ${OwnerName}\n\n` +
+      `Bot is now ready to serve users!`,
+      { parse_mode: 'HTML' }
+    ).catch(err => {
+      console.error(chalk.red("Failed to send online notification to owner:", err.message));
+    });
+  })
+  .catch((err) => console.error(chalk.red("Error launching bot:", err.message)));
 
 app.listen(port, () => {
   console.log(chalk.green(`Server running at http://localhost:${port}`))
