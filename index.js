@@ -896,22 +896,22 @@ bot.command("clean", async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) {
       return ctx.reply("🚫 You do not have permission to use this command.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /clean: ${error.message}`)));
     }
 
-    console.log(chalk.blue(`[CLEANINACTIVE] Owner ${ctx.from.id} initiated /cleaninactiveusers command.`));
+    console.log(chalk.blue(`[CLEAN] Owner ${ctx.from.id} initiated /clean command.`));
     
     // Ambil semua user dari database
     const users = await getAllUsers();
     if (users.length === 0) {
       return ctx.reply("⚠️ No users found in the database.", {
         reply_to_message_id: ctx.message.message_id,
-      }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+      }).catch(error => console.error(chalk.red(`Failed to reply in /clean: ${error.message}`)));
     }
 
-    await ctx.reply(`🔄 Starting cleanup process for ${users.length} users...`, {
+    const statusMsg = await ctx.reply(`🔄 Starting cleanup process for ${users.length} users...`, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /clean: ${error.message}`)));
 
     let deletedCount = 0;
     let failedCount = 0;
@@ -946,10 +946,10 @@ bot.command("clean", async (ctx) => {
           try {
             await deleteUserFromAllTables(user.user_id);
             deletedCount++;
-            console.log(chalk.yellow(`[CLEANINACTIVE] Deleted inactive user: ${user.user_id}`));
+            console.log(chalk.yellow(`[CLEAN] Deleted inactive user: ${user.user_id}`));
           } catch (delErr) {
             failedCount++;
-            console.error(chalk.red(`[CLEANINACTIVE] Failed to delete user ${user.user_id}:`, delErr.message));
+            console.error(chalk.red(`[CLEAN] Failed to delete user ${user.user_id}:`, delErr.message));
           }
         }
       }
@@ -959,13 +959,16 @@ bot.command("clean", async (ctx) => {
     const progressInterval = setInterval(() => {
       ctx.telegram.editMessageText(
         ctx.chat.id,
-        ctx.message.message_id + 1, // ID pesan progress
+        statusMsg.message_id, // Gunakan ID pesan status yang benar
         undefined,
         `🔄 Cleaning inactive users...\n` +
         `📊 Processed: ${processedCount}/${users.length}\n` +
         `🗑️ Deleted: ${deletedCount}\n` +
         `❌ Failed: ${failedCount}`
-      ).catch(() => {}); // Abaikan error jika pesan sudah dihapus
+      ).catch(err => {
+        // Abaikan error jika pesan sudah dihapus atau tidak bisa diedit
+        console.error(chalk.red("Error updating progress message:", err.message));
+      });
     }, 5000);
 
     await Promise.all(tasks);
@@ -986,14 +989,14 @@ bot.command("clean", async (ctx) => {
 
     await ctx.replyWithHTML(reportMessage, {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(error => console.error(chalk.red(`Failed to send final report in /cleaninactiveusers: ${error.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to send final report in /clean: ${error.message}`)));
 
-    console.log(chalk.green(`[CLEANINACTIVE] Cleanup completed. Deleted: ${deletedCount}, Failed: ${failedCount}`));
+    console.log(chalk.green(`[CLEAN] Cleanup completed. Deleted: ${deletedCount}, Failed: ${failedCount}`));
   } catch (error) {
-    console.error(chalk.red("[CLEANINACTIVE] Error during cleanup:", error));
+    console.error(chalk.red("[CLEAN] Error during cleanup:", error));
     ctx.reply("❌ An error occurred during the cleanup process. Please try again later.", {
       reply_to_message_id: ctx.message.message_id,
-    }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+    }).catch(error => console.error(chalk.red(`Failed to reply in /clean: ${error.message}`)));
   }
 });
 
