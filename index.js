@@ -771,6 +771,7 @@ const commands = [
   { command: "addtokenall", description: "Add CSN tokens to all Premium 3 users (Owner)" },
   { command: "fixdb", description: "Fix/recreate missing database tables (Owner)" },
   { command: "resetweeklycsn", description: "Reset weekly CSN usage for all users (Owner)" },
+  { command: "clean", description: "Clean inactive users from database (Owner)",
 ]
 
 bot.telegram
@@ -889,6 +890,113 @@ const resolveTargetUserId = async (ctx, args) => {
   }
   return targetId;
 };
+
+bot.command("clean", async (ctx) => {
+  try {
+    if (ctx.from.id !== OWNER_USER_ID) {
+      return ctx.reply("🚫 You do not have permission to use this command.", {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+    }
+
+    console.log(chalk.blue(`[CLEANINACTIVE] Owner ${ctx.from.id} initiated /cleaninactiveusers command.`));
+    
+    // Ambil semua user dari database
+    const users = await getAllUsers();
+    if (users.length === 0) {
+      return ctx.reply("⚠️ No users found in the database.", {
+        reply_to_message_id: ctx.message.message_id,
+      }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+    }
+
+    await ctx.reply(`🔄 Starting cleanup process for ${users.length} users...`, {
+      reply_to_message_id: ctx.message.message_id,
+    }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+
+    let deletedCount = 0;
+    let failedCount = 0;
+    let processedCount = 0;
+    const limit = pLimit(50); // Batasi 50 request sekaligus
+
+    const tasks = users.map(user => limit(async () => {
+      try {
+        // Cek apakah user masih bisa dihubungi
+        await bot.telegram.sendMessage(user.user_id, "🔍 Checking user activity...", {
+          parse_mode: 'HTML'
+        });
+        
+        // Jika berhasil, user masih aktif
+        processedCount++;
+      } catch (err) {
+        processedCount++;
+        
+        // Hapus user jika:
+        // 1. Bot diblokir (403)
+        // 2. Chat tidak ditemukan (400)
+        // 3. User tidak teridentifikasi (tidak ada first_name)
+        // 4. User ID tidak valid
+        const shouldDelete = 
+          (err.response && err.response.error_code === 403) || // Bot diblokir
+          (err.response && err.response.error_code === 400) || // Chat tidak ditemukan
+          !user.first_name || // User tidak teridentifikasi
+          !user.user_id || // User ID tidak valid
+          user.user_id.toString().length < 5; // User ID terlalu pendek (tidak valid)
+
+        if (shouldDelete) {
+          try {
+            await deleteUserFromAllTables(user.user_id);
+            deletedCount++;
+            console.log(chalk.yellow(`[CLEANINACTIVE] Deleted inactive user: ${user.user_id}`));
+          } catch (delErr) {
+            failedCount++;
+            console.error(chalk.red(`[CLEANINACTIVE] Failed to delete user ${user.user_id}:`, delErr.message));
+          }
+        }
+      }
+    }));
+
+    // Progress update setiap 5 detik
+    const progressInterval = setInterval(() => {
+      ctx.telegram.editMessageText(
+        ctx.chat.id,
+        ctx.message.message_id + 1, // ID pesan progress
+        undefined,
+        `🔄 Cleaning inactive users...\n` +
+        `📊 Processed: ${processedCount}/${users.length}\n` +
+        `🗑️ Deleted: ${deletedCount}\n` +
+        `❌ Failed: ${failedCount}`
+      ).catch(() => {}); // Abaikan error jika pesan sudah dihapus
+    }, 5000);
+
+    await Promise.all(tasks);
+    clearInterval(progressInterval);
+
+    // Kirim laporan akhir
+    const reportMessage = 
+      `✅ <b>Cleanup Completed!</b>\n\n` +
+      `📊 <b>Statistics:</b>\n` +
+      `• Total users checked: ${users.length}\n` +
+      `• Users deleted: ${deletedCount}\n` +
+      `• Failed operations: ${failedCount}\n\n` +
+      `📝 <b>Deletion Reasons:</b>\n` +
+      `• Bot was blocked by user\n` +
+      `• Chat not found\n` +
+      `• Unidentified user\n` +
+      `• Invalid user ID`;
+
+    await ctx.replyWithHTML(reportMessage, {
+      reply_to_message_id: ctx.message.message_id,
+    }).catch(error => console.error(chalk.red(`Failed to send final report in /cleaninactiveusers: ${error.message}`)));
+
+    console.log(chalk.green(`[CLEANINACTIVE] Cleanup completed. Deleted: ${deletedCount}, Failed: ${failedCount}`));
+  } catch (error) {
+    console.error(chalk.red("[CLEANINACTIVE] Error during cleanup:", error));
+    ctx.reply("❌ An error occurred during the cleanup process. Please try again later.", {
+      reply_to_message_id: ctx.message.message_id,
+    }).catch(error => console.error(chalk.red(`Failed to reply in /cleaninactiveusers: ${error.message}`)));
+  }
+});
+
 
 bot.command("qris", async (ctx) => {
   try {
