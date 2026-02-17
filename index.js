@@ -1378,7 +1378,7 @@ bot.command("obfus", async (ctx) => {
   }
 })
 
-bot.command("csn", async (ctx) => {
+bot.command("csns", async (ctx) => {
   try {
     const isPremium3 = await isPremium3User(ctx.from.id)
     if (!isPremium3) {
@@ -1549,38 +1549,21 @@ This user attempted to access /steamunlocker.`,
 
 Unlock the <b>Steam Unlocker</b> now — 
 just message <b>${OwnerName}</b> to get started!` +
-        `━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-💎 <b>VIP Access — $30</b>
+`━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💎 <b> Premium Access — $15</b> 💎
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Add games to your library instantly
-✅ Built-in Online Fix (no manual patching!)
-✅ All DLCs unlocked
-✅ Achievement support
-✅ Cloud Save support
-✅ Free automatic updates — forever
-🔥<b>LIFETIME ACCESS</b>🔥
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-👑 <b>Premium Access — $50</b>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Add games to your library instantly
-✅ Built-in Online Fix (no manual patching!)
-✅ All DLCs unlocked
-✅ Achievement support
-✅ Free automatic updates — forever
-✅ Cloud Save support
-+✅ Invite 1 friend to use Steam Unlocker — FREE
-✅ Play online together with your invited friend
-🔥<b>LIFETIME ACCESS</b>🔥
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚀 <b>Super Premium Access — $70</b>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Add games to your library instantly
-✅ Built-in Online Fix (no manual patching!)
-✅ All DLCs unlocked
-✅ Achievement support
-✅ Free automatic updates — forever
-✅ Cloud Save support
-+✅ Invite 2 friend to use Steam Unlocker — FREE
+✅Add games to your library instantly
+✅Built-in Online Fix (no manual patching!)
+✅All DLCs unlocked
+✅Achievement support
+✅Free automatic updates — forever
+✅Cloud Save support
+✅Play games with Denuvo protection
+(100+ Deanuvo Games)
+
++✅Invite 2 friend to use Steam Unlocker — FREE 
+(get 3 id access to steamU app)
+
 ✅ Play online together with your invited friend
 🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
@@ -2255,39 +2238,21 @@ const broadcastMessages = [
   
 ❓ <b>Not a premium user yet?</b>
 Unlock the <b>Steam Unlocker</b> now — just message <b>${OwnerName}</b> to get started!` +
-`
+`━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💎 <b> Premium Access — $15</b> 💎
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-💎 <b>VIP Access — $30</b>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Add games to your library instantly
-✅ Built-in Online Fix (no manual patching!)
-✅ All DLCs unlocked
-✅ Achievement support
-✅ Cloud Save support
-✅ Free automatic updates — forever
-🔥<b>LIFETIME ACCESS</b>🔥
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-👑 <b>Premium Access — $50</b>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Add games to your library instantly
-✅ Built-in Online Fix (no manual patching!)
-✅ All DLCs unlocked
-✅ Achievement support
-✅ Free automatic updates — forever
-✅ Cloud Save support
-+✅ Invite 1 friend to use Steam Unlocker — FREE
-✅ Play online together with your invited friend
-🔥<b>LIFETIME ACCESS</b>🔥
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚀 <b>Super Premium Access — $70</b>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Add games to your library instantly
-✅ Built-in Online Fix (no manual patching!)
-✅ All DLCs unlocked
-✅ Achievement support
-✅ Free automatic updates — forever
-✅ Cloud Save support
-+✅ Invite 2 friend to use Steam Unlocker — FREE
+✅Add games to your library instantly
+✅Built-in Online Fix (no manual patching!)
+✅All DLCs unlocked
+✅Achievement support
+✅Free automatic updates — forever
+✅Cloud Save support
+✅Play games with Denuvo protection
+(100+ Deanuvo Games)
+
++✅Invite 2 friend to use Steam Unlocker — FREE 
+(get 3 id access to steamU app)
+
 ✅ Play online together with your invited friend
 🔥<b>LIFETIME ACCESS</b>🔥
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
