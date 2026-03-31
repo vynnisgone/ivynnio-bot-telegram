@@ -3,11 +3,10 @@ const sqlite3 = require("sqlite3").verbose()
 const fs = require("fs")
 const path = require("path")
 const moment = require("moment")
-const { exec } = require("child_process")
+const { exec, spawn } = require("child_process")  // FIXED: tambahkan spawn
 const axios = require("axios")
 const express = require("express")
 const pLimit = require("p-limit")
-// import pLimit from "p-limit"
 const chalk = require("chalk")
 require("dotenv").config()
 
@@ -23,6 +22,18 @@ const GITHUB_USERNAME = process.env.GITHUB_USERNAME
 const GITHUB_REPO = process.env.GITHUB_REPO
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH
 const botStartTime = Date.now()
+
+const USER_OBF_DIR = path.join(__dirname, "USER_OBF");
+const TEMP_CSN_DIR = path.join(__dirname, "temp_csn");
+
+// MINIMUM SIZE RATIO (obfuscated harus >= 1.5x source)
+const MIN_OBF_RATIO = 1.5;
+const MIN_OBF_BYTES = 500; // Minimum absolute bytes
+
+[USER_OBF_DIR, TEMP_CSN_DIR].forEach(dir => {
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+});
+
 
 let db
 try {
@@ -41,12 +52,17 @@ try {
 // Global unhandled promise rejection handler to prevent crashes
 process.on('unhandledRejection', (reason, promise) => {
   console.error(chalk.red('Unhandled Rejection at:', promise, 'reason:', reason));
-  // Optionally, send a notification to the owner if it's a critical error
-  // bot.telegram.sendMessage(OWNER_USER_ID, `Unhandled Rejection: ${reason.message || reason}`).catch(e => console.error("Failed to send unhandled rejection alert:", e));
 });
 
 const createTables = async () => {
   const tables = [
+    `CREATE TABLE IF NOT EXISTS csn_daily_generations (
+      user_id INTEGER NOT NULL,
+      target_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      count INTEGER DEFAULT 1,
+      PRIMARY KEY (user_id, target_id, date)
+    )`,
     `CREATE TABLE IF NOT EXISTS csn_tokens (
       user_id INTEGER PRIMARY KEY,
       token_count INTEGER NOT NULL DEFAULT 0
@@ -79,6 +95,7 @@ const createTables = async () => {
       timestamp INTEGER NOT NULL
     )`,
   ]
+  
   for (const table of tables) {
     await new Promise((resolve, reject) => {
       db.run(table, (err) => {
@@ -90,10 +107,10 @@ const createTables = async () => {
         }
       })
     })
+
   }
   // Add chat_id column to users table if it doesn't exist
   await new Promise((resolve, reject) => {
-    // Corrected to db.all to get an array of rows for .some()
     db.all("PRAGMA table_info(users)", (err, rows) => {
       if (err) return reject(err)
       const hasChatId = rows.some(row => row.name === "chat_id")
@@ -138,11 +155,11 @@ const useOneToken = (userId) => {
 }
 
 const saveUserToDB = (user) => {
-  const { id, first_name, last_name, username, status, message_time, chat_id } = user // Added chat_id
+  const { id, first_name, last_name, username, status, message_time, chat_id } = user
   db.run(
     `INSERT OR REPLACE INTO users (user_id, first_name, last_name, username, status_role, message_time, chat_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`, // Added chat_id placeholder
-    [id, first_name, last_name, username, status, message_time, chat_id], // Added chat_id value
+    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, first_name, last_name, username, status, message_time, chat_id],
     (err) => {
       if (err) {
         console.error(chalk.red("Error saving user:", err))
@@ -162,7 +179,6 @@ const getAllUsers = () => {
   })
 }
 
-// New function to get unique user IDs from a specific group
 const getUsersInGroup = (groupId) => {
   return new Promise((resolve, reject) => {
     db.all(`SELECT DISTINCT user_id FROM users WHERE chat_id = ? AND status_role IN ('Group Chat', 'Supergroup Chat')`, [groupId], (err, rows) => {
@@ -172,7 +188,6 @@ const getUsersInGroup = (groupId) => {
   })
 }
 
-// New function to check Premium 1 status (Obfuscation)
 const isPremium1User = (userId) => {
   return new Promise((resolve, reject) => {
     db.get("SELECT user_id FROM premium1_users WHERE user_id = ?", [userId], (err, row) => {
@@ -185,7 +200,6 @@ const isPremium1User = (userId) => {
   })
 }
 
-// Existing function, now specifically for Premium 2 (Steam Unlocker)
 const isPremium2User = (userId) => {
   return new Promise((resolve, reject) => {
     db.get("SELECT user_id FROM premium2_users WHERE user_id = ?", [userId], (err, row) => {
@@ -195,7 +209,6 @@ const isPremium2User = (userId) => {
   })
 }
 
-// New function to check Premium 3 status (CSN)
 const isPremium3User = (userId) => {
   return new Promise((resolve, reject) => {
     db.get("SELECT user_id FROM premium3_users WHERE user_id = ?", [userId], (err, row) => {
@@ -208,14 +221,14 @@ const isPremium3User = (userId) => {
 const getUserFullData = (userId) => {
   return new Promise((resolve, reject) => {
     db.get(
-      `     SELECT
+      `SELECT
        u.user_id,
        u.first_name,
        u.last_name,
        u.username,
        u.status_role,
        u.message_time,
-       u.chat_id, -- Added chat_id to selection
+       u.chat_id,
        CASE WHEN p1.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_premium1,
        CASE WHEN p2.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_premium2,
        CASE WHEN p3.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_premium3,
@@ -225,7 +238,7 @@ const getUserFullData = (userId) => {
      LEFT JOIN premium2_users p2 ON u.user_id = p2.user_id
      LEFT JOIN premium3_users p3 ON u.user_id = p3.user_id
      LEFT JOIN csn_tokens ct ON u.user_id = ct.user_id
-     WHERE u.user_id = ? `,
+     WHERE u.user_id = ?`,
       [userId],
       (err, row) => {
         if (err) reject(err)
@@ -286,7 +299,6 @@ const deleteUserFromAllTables = (userId) => {
   })
 }
 
-// Function to clear ALL database tables (formerly clearAllDatabaseTables)
 const clearAllDatabaseData = () => {
   return new Promise((resolve, reject) => {
     db.serialize(() => {
@@ -296,7 +308,7 @@ const clearAllDatabaseData = () => {
         "premium1_users",
         "premium2_users",
         "premium3_users",
-        "csn_tokens", // This table is included in full clear
+        "csn_tokens",
         "csn_usage",
         "filters",
       ]
@@ -324,7 +336,6 @@ const clearAllDatabaseData = () => {
   })
 }
 
-// New function to clear database tables EXCEPT csn_tokens
 const clearDatabaseExceptCsnTokens = () => {
   return new Promise((resolve, reject) => {
     db.serialize(() => {
@@ -364,7 +375,6 @@ const clearDatabaseExceptCsnTokens = () => {
   })
 }
 
-// New function to clear only the csn_usage table
 const clearCsnUsageTable = () => {
   return new Promise((resolve, reject) => {
     db.run("DELETE FROM csn_usage", (err) => {
@@ -379,7 +389,6 @@ const clearCsnUsageTable = () => {
   })
 }
 
-// Function to reset all CSN tokens to a specified initial value
 const resetAllCsnTokens = (initialValue = 2) => {
   return new Promise((resolve, reject) => {
     db.all("SELECT user_id FROM users", [], (err, users) => {
@@ -405,7 +414,6 @@ const resetAllCsnTokens = (initialValue = 2) => {
                 errors.push(err)
               }
               if (this.changes === 0) {
-                // If no row was updated, insert it
                 db.run(
                   "INSERT INTO csn_tokens (user_id, token_count) VALUES (?, ?)",
                   [user.user_id, initialValue],
@@ -615,13 +623,12 @@ const reportLuaCode = async (fileId, ctx, filenamed) => {
   }
 }
 
+
 const isBotKicked = async (groupId) => {
   try {
     const memberStatus = await bot.telegram.getChatMember(groupId, bot.botInfo.id)
-    // Consider 'left' and 'restricted' as well, depending on desired behavior
     return memberStatus.status === "kicked" || memberStatus.status === "left" || memberStatus.status === "restricted";
   } catch (error) {
-    // If chat not found or bot not a member, it's effectively "kicked" or not present
     if (error.response && (error.response.error_code === 400 || error.response.error_code === 403)) {
       console.log(chalk.yellow(`Bot not in chat or access denied for group ${groupId}: ${error.message}`));
       return true;
@@ -703,15 +710,320 @@ const obfuscateLuaContent = (content, fileName) => {
   })
 }
 
-const generateRandomString = (length) => {
-  let result = ""
-  const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-  const charactersLength = characters.length
-  for (let i = 0; i < length; i++) {
-    result += characters.charAt(Math.floor(Math.random() * charactersLength))
+const generateRandomString = (l) => {
+  let r = ""; const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  for (let i = 0; i < l; i++) r += c[Math.floor(Math.random() * c.length)];
+  return r;
+};
+
+const getTodayString = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+
+const getDailyGeneration = (userId, targetId) => new Promise(r => {
+  const today = getTodayString();
+  db.get("SELECT count FROM csn_daily_generations WHERE user_id=? AND target_id=? AND date=?", 
+    [userId, targetId, today], (_, row) => r(row ? row.count : 0));
+});
+
+const incrementDailyGeneration = (userId, targetId) => new Promise(r => {
+  const today = getTodayString();
+  db.run(`INSERT INTO csn_daily_generations (user_id, target_id, date, count) VALUES (?,?,?,1)
+          ON CONFLICT(user_id, target_id, date) DO UPDATE SET count=count+1`,
+    [userId, targetId, today], r);
+});
+
+const pendingCSN = new Map();
+
+const validateObfuscatedFile = (obfPath, sourcePath) => {
+  try {
+    if (!fs.existsSync(obfPath)) {
+      return { valid: false, reason: "File tidak ditemukan", ratio: 0 };
+    }
+
+    const obfStats = fs.statSync(obfPath);
+    const sourceStats = fs.statSync(sourcePath);
+    
+    const obfSize = obfStats.size;
+    const sourceSize = sourceStats.size;
+    
+    if (obfSize < MIN_OBF_BYTES) {
+      return { 
+        valid: false, 
+        reason: `File terlalu kecil (${obfSize} bytes), minimum ${MIN_OBF_BYTES} bytes`, 
+        ratio: 0 
+      };
+    }
+    
+    const ratio = obfSize / sourceSize;
+    
+    if (ratio < MIN_OBF_RATIO) {
+      return { 
+        valid: false, 
+        reason: `File kemungkinan mentahan (ratio ${ratio.toFixed(2)}x, minimum ${MIN_OBF_RATIO}x)`, 
+        ratio: ratio 
+      };
+    }
+    
+    const content = fs.readFileSync(obfPath, 'utf8').slice(0, 1000);
+    const obfMarkers = [
+      'loadstring', 'decode', 'encrypt', 'obfuscate',
+      'byte', 'char', 'string.reverse', 'string.gsub',
+      'math.random', 'os.time', 'pcall', 'xpcall'
+    ];
+    
+    const hasObfMarker = obfMarkers.some(marker => content.includes(marker));
+    
+    if (!hasObfMarker && ratio < 2.0) {
+      return { 
+        valid: false, 
+        reason: "Tidak terdeteksi pattern obfuscation", 
+        ratio: ratio 
+      };
+    }
+    
+    return { 
+      valid: true, 
+      reason: "File valid", 
+      ratio: ratio,
+      size: obfSize 
+    };
+    
+  } catch (err) {
+    return { valid: false, reason: `Error validasi: ${err.message}`, ratio: 0 };
   }
-  return result
-}
+};
+
+const runObfuscation = (inputPath) => {
+  return new Promise((resolve, reject) => {
+    const cliPath = path.join(__dirname, "cli.lua");
+    const outputFile = path.join(USER_OBF_DIR, "tempfile.lua");
+    if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
+
+    const child = spawn("lua", [cliPath, inputPath], { cwd: __dirname });
+    
+    let stdout = "";
+    let stderr = "";
+    
+    child.stdout.on('data', (data) => stdout += data);
+    child.stderr.on('data', (data) => stderr += data);
+    
+    child.on('close', (code) => {
+      if (fs.existsSync(outputFile)) {
+        resolve({ 
+          outputPath: outputFile, 
+          exitCode: code,
+          stdout,
+          stderr 
+        });
+      } else {
+        reject(new Error(`Obfuscation failed: ${stderr || stdout || "Unknown error"}`));
+      }
+    });
+  });
+};
+
+bot.command("csn", async (ctx) => {
+  const isPrem = await isPremium3User(ctx.from.id);
+  if (!isPrem) return ctx.reply("❌ Butuh Premium 3.");
+
+  const uid = ctx.from.id;
+  const token = await getAvailableToken(uid);
+  const usage = await checkCsnUsage(uid);
+
+  const args = ctx.message.text.split(" ").slice(1);
+  const targetId = args[0];
+  if (!targetId || isNaN(targetId)) return ctx.reply("Usage: /csn <target_user_id>");
+
+  const dailyCount = await getDailyGeneration(uid, targetId);
+  const isFreeRegenerate = dailyCount > 0;
+
+  const sessionId = generateRandomString(6);
+  pendingCSN.set(sessionId, { targetId, uid, isFreeRegenerate, dailyCount });
+
+  let headerMsg = `🎰 <b>CSN GENERATOR – PILIH MODE</b>\n\n`;
+  if (isFreeRegenerate) {
+    headerMsg += `♻️ <b>FREE REGENERATE HARI INI</b>\n`;
+    headerMsg += `👤 Target ID : <code>${targetId}</code> (ke-${dailyCount + 1}x)\n`;
+  } else {
+    headerMsg += `👤 Target ID : <code>${targetId}</code>\n`;
+    headerMsg += `📊 Usage     : ${usage}/2\n`;
+    headerMsg += `🎟️ Token     : ${token}\n`;
+  }
+  headerMsg += `\nPilih mode yang kamu mau:`;
+
+  try {
+    await ctx.reply(headerMsg, {
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: "📦 2 File (Script + Loader)", callback_data: `m1_${sessionId}` }],
+          [{ text: "⚡ 1 File (All-in-One)", callback_data: `m2_${sessionId}` }]
+        ]
+      }
+    });
+  } catch (err) {
+    console.error(`[CSN] Error:`, err);
+    ctx.reply(`❌ Error: ${err.message}`);
+  }
+});
+
+bot.action(/^m1_(\w{6})$/, async (ctx) => {
+  const sessionId = ctx.match[1];
+  const data = pendingCSN.get(sessionId);
+  if (!data) return ctx.answerCbQuery("❌ Session expired").catch(() => {});
+
+  pendingCSN.delete(sessionId);
+  await ctx.answerCbQuery("✅ Mode 2 File dipilih").catch(() => {});
+  await generateCSN(ctx, data.targetId, data.uid, false, data.isFreeRegenerate);
+});
+
+bot.action(/^m2_(\w{6})$/, async (ctx) => {
+  const sessionId = ctx.match[1];
+  const data = pendingCSN.get(sessionId);
+  if (!data) return ctx.answerCbQuery("❌ Session expired").catch(() => {});
+
+  pendingCSN.delete(sessionId);
+  await ctx.answerCbQuery("✅ Mode Single File dipilih").catch(() => {});
+  await generateCSN(ctx, data.targetId, data.uid, true, data.isFreeRegenerate);
+});
+
+const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = false) => {
+  const processing = await ctx.reply("🔄 Sedang membuat CSN...");
+
+  const rand = generateRandomString(2);
+  const mainName = `${targetId}_${rand}_CasinoWangyV9.4.lua`;
+  const loaderName = `loader_${targetId}_${rand}_CasinoWangyV9.4.lua`;
+
+  const sourcePath = path.join(__dirname, "csn_source.lua");
+  let content = fs.readFileSync(sourcePath, "utf8");
+  content = content.replace(/local userids = ".*?"/, `local userids = "${targetId}"`);
+
+  const tempPath = path.join(TEMP_CSN_DIR, `temp_${mainName}`);
+  fs.writeFileSync(tempPath, content);
+
+  const finalPath = path.join(TEMP_CSN_DIR, mainName);
+
+  let obfResult = null;
+  let isObfuscated = false;
+  let validationResult = null;
+  
+  try {
+    obfResult = await runObfuscation(tempPath);
+    
+    validationResult = validateObfuscatedFile(obfResult.outputPath, tempPath);
+    
+    if (validationResult.valid) {
+      fs.copyFileSync(obfResult.outputPath, finalPath);
+      isObfuscated = true;
+      console.log(`[OBF] ✅ Valid: ${validationResult.ratio.toFixed(2)}x, ${validationResult.size} bytes`);
+    } else {
+      console.error(`[OBF] ❌ Invalid: ${validationResult.reason}`);
+      
+      if (fs.existsSync(obfResult.outputPath)) fs.unlinkSync(obfResult.outputPath);
+      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+      
+      await ctx.deleteMessage(processing.message_id).catch(() => {});
+      
+      return ctx.reply(
+        `❌ <b>GAGAL MEMBUAT CSN</b>\n\n` +
+        `⚠️ <b>Alasan:</b> ${validationResult.reason}\n\n` +
+        `🔧 <b>Solusi:</b>\n` +
+        `1. Coba lagi dengan /csn ${targetId}\n` +
+        `2. Atau hubungi owner @ivynnio untuk cek cli.lua\n\n` +
+        `💡 File mentahan tidak dikirim untuk keamanan.`,
+        { parse_mode: "HTML" }
+      );
+    }
+    
+    if (fs.existsSync(obfResult.outputPath)) fs.unlinkSync(obfResult.outputPath);
+    
+  } catch (e) {
+    console.error(`[OBF] ❌ Crash:`, e.message);
+    
+    if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+    
+    await ctx.deleteMessage(processing.message_id).catch(() => {});
+    
+    return ctx.reply(
+      `❌ <b>OBFUSCATION ERROR</b>\n\n` +
+      `⚠️ cli.lua tidak berjalan dengan baik\n` +
+      `🔧 Error: ${e.message}\n\n` +
+      `Silakan hubungi owner untuk fix.`,
+      { parse_mode: "HTML" }
+    );
+  }
+
+  await ctx.deleteMessage(processing.message_id).catch(() => {});
+
+  if (isSingle) {
+    const loaderSrc = path.join(__dirname, "loader.lua");
+    let loaderConfig = "";
+    
+    if (fs.existsSync(loaderSrc)) {
+      const loaderContent = fs.readFileSync(loaderSrc, "utf8");
+      const configMatch = loaderContent.match(/(--\s*\[.*?--\s*sc\s*=\s*".*?")/s);
+      if (configMatch) {
+        loaderConfig = configMatch[1].replace(/sc\s*=\s*".*?"/, `sc = "${mainName}"`);
+      } else {
+        loaderConfig = `-- /vhelp for tutorial\n\n-- [ MAIN CONFIG ] --\nmode = "rgt"\ndelay = 100\nrealFake = true\nsc = "${mainName}"\n\n-- [ RGT MODE ] --\nrmode = "punch"\nrstate = 17\nrhand = 3\n\n-- [ GTPS MODE ] --\npstate = -13\nphand = 18\n`;
+      }
+    }
+
+    const scriptContent = fs.readFileSync(finalPath, "utf8");
+    const mergedContent = loaderConfig + "\n\n-- [ OBFUSCATED SCRIPT ] --\n\n" + scriptContent;
+    fs.writeFileSync(finalPath, mergedContent);
+
+    await ctx.replyWithDocument(
+      { source: fs.createReadStream(finalPath), filename: mainName },
+      { caption: `⚡ SINGLE FILE MODE\n🎯 Target: ${targetId}\n${isFreeRegenerate ? '♻️ Free Regenerate' : '✅ Fresh Generate'}\n📦 Size: ${validationResult.size} bytes (${validationResult.ratio.toFixed(1)}x)\n\nFile ini sudah include loader config + script obfuscated. Langsung pakai!` }
+    );
+
+  } else {
+    const loaderSrc = path.join(__dirname, "loader.lua");
+    const loaderPath = path.join(TEMP_CSN_DIR, loaderName);
+    let loaderCnt = fs.readFileSync(loaderSrc, "utf8");
+    loaderCnt = loaderCnt.replace(/sc\s*=\s*".*?"/, `sc = "${mainName}"`);
+    fs.writeFileSync(loaderPath, loaderCnt);
+
+    await ctx.replyWithDocument(
+      { source: fs.createReadStream(finalPath), filename: mainName }, 
+      { caption: `📦 SCRIPT + LOADER\n📊 Size: ${validationResult.size} bytes (${validationResult.ratio.toFixed(1)}x)` }
+    );
+    await ctx.replyWithDocument(
+      { source: fs.createReadStream(loaderPath), filename: loaderName }, 
+      { caption: `🚀 Loader – Jalankan ini dulu` }
+    );
+  }
+
+  const usage = await checkCsnUsage(uid);
+  const dailyCount = await getDailyGeneration(uid, targetId);
+  
+  if (isFreeRegenerate) {
+    await incrementDailyGeneration(uid, targetId);
+    await ctx.reply(`✅ CSN BERHASIL! (FREE REGENERATE)\nTarget: ${targetId}\nGenerate ke-${dailyCount + 1} hari ini\nTidak pakai token/usage`);
+  } else {
+    if (usage < 2) await logCsnUsage(uid);
+    else await useOneToken(uid);
+    
+    await incrementDailyGeneration(uid, targetId);
+    const newToken = await getAvailableToken(uid);
+    await ctx.reply(`✅ CSN BERHASIL!\nTarget: ${targetId}\nUsage: ${usage+1}/2\nTokens: ${newToken}\n\n💡 <b>Tips:</b> Generate lagi hari ini untuk target yang sama = GRATIS!`);
+  }
+
+  setTimeout(() => {
+    [tempPath, finalPath].forEach(f => { if (f && fs.existsSync(f)) fs.unlinkSync(f); });
+  }, 30000);
+};
+
+bot.command("csntokens", async (ctx) => ctx.reply(`🎟️ Tokens: ${await getAvailableToken(ctx.from.id)}`));
+bot.command("csnstatus", async (ctx) => {
+  const usage = await checkCsnUsage(ctx.from.id);
+  const token = await getAvailableToken(ctx.from.id);
+  ctx.reply(`📊 Status:\nWeekly: ${usage}/2\nTokens: ${token}\n\n💡 Generate ID yang sama dalam sehari = GRATIS!`);
+});
+
 
 const getBotUptime = () => {
   const currentTime = Date.now()
@@ -783,7 +1095,6 @@ bot.use(async (ctx, next) => {
   const nowUnix = Math.floor(Date.now() / 1000)
   const messageTime = ctx.message?.date || 0
   const isOwner = ctx.from?.id === OWNER_USER_ID
-  // If message is old (more than 10 seconds) and not from owner -> reject
   if (nowUnix - messageTime > 10 && !isOwner) {
     console.log(chalk.yellow(`⛔ Ignored old message from user ${ctx.from.id} (not owner)`))
     return
@@ -814,7 +1125,7 @@ bot.use(async (ctx, next) => {
             ? "Supergroup Chat"
             : "Unknown"
     const message_time = moment().format("YYYY-MM-DD HH:mm:ss")
-    const chatIdForDb = ctx.chat.id // Use ctx.chat.id for the chat_id column
+    const chatIdForDb = ctx.chat.id
     saveUserToDB({
       id: user.id,
       first_name: user.first_name || "N/A",
@@ -822,7 +1133,7 @@ bot.use(async (ctx, next) => {
       username: user.username || "N/A",
       status,
       message_time,
-      chat_id: chatIdForDb, // Pass the chat_id
+      chat_id: chatIdForDb,
     })
   } catch (error) {
     console.error(chalk.red("Middleware error:", error))
@@ -840,7 +1151,6 @@ bot.command("start", async (ctx) => {
   }
 })
 
-// Modified /bot command to remove message deletion
 bot.command("bot", async (ctx) => {
   try {
     const uptime = getBotUptime()
@@ -853,7 +1163,6 @@ bot.command("bot", async (ctx) => {
   }
 })
 
-// Helper to resolve target user ID from command arguments, username, or reply
 const resolveTargetUserId = async (ctx, args) => {
   let targetId = null;
   let targetUsername = null;
@@ -861,18 +1170,17 @@ const resolveTargetUserId = async (ctx, args) => {
     targetId = ctx.message.reply_to_message.from.id;
   } else if (args.length > 0) {
     const arg = args[0];
-    if (/^\d+$/.test(arg)) { // Check if it's a number (user ID)
+    if (/^\d+$/.test(arg)) {
       targetId = Number.parseInt(arg);
-    } else if (arg.startsWith('@')) { // Check if it's a username
-      targetUsername = arg.substring(1); // Remove '@'
-    } else { // Assume it's a username without '@'
+    } else if (arg.startsWith('@')) {
+      targetUsername = arg.substring(1);
+    } else {
       targetUsername = arg;
     }
-  } else { // No args and no reply, target is self
+  } else {
     targetId = ctx.from.id;
   }
   if (targetUsername) {
-    // Try to find user by username in DB (most recent entry)
     return new Promise((resolve, reject) => {
       db.get("SELECT user_id FROM users WHERE username = ? ORDER BY message_time DESC LIMIT 1", [targetUsername], (err, row) => {
         if (err) {
@@ -881,7 +1189,7 @@ const resolveTargetUserId = async (ctx, args) => {
         } else if (row) {
           resolve(row.user_id);
         } else {
-          resolve(null); // User not found by username
+          resolve(null);
         }
       });
     });
@@ -1087,13 +1395,12 @@ bot.command("allcommands", (ctx) => {
 bot.command("csntokens", async (ctx) => {
   try {
     const args = ctx.message.text.split(" ").slice(1)
-    let targetId = ctx.from.id // Default to self
+    let targetId = ctx.from.id
 
     if (args.length > 0) {
       if (ctx.from.id !== OWNER_USER_ID) {
         return ctx.reply("❌ You are not authorized to check other user's tokens.").catch(error => console.error(chalk.red(`Failed to reply in /csntokens: ${error.message}`)));
       }
-      // Use resolveTargetUserId for the target if provided
       const resolvedId = await resolveTargetUserId(ctx, args);
       if (!resolvedId) {
         return ctx.reply("User not found. Please provide a user ID, username, or reply to a user's message.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /csntokens: ${error.message}`)));
@@ -1167,7 +1474,7 @@ bot.command("lua", async (ctx) => {
     }
     const result = await executeLua(luaCode, ctx, filenamed)
     ctx.reply(`✅ Lua Execution Result:\n\`\`\`\n${result}\n\`\`\``, {
-      parse_mode: "Markdown", // Keep Markdown for code blocks
+      parse_mode: "Markdown",
       reply_to_message_id: ctx.message.message_id,
     }).catch(error => console.error(chalk.red(`Failed to reply in /lua: ${error.message}`)));
   } catch (error) {
@@ -1290,6 +1597,8 @@ bot.command("steamtools", async (ctx) => {
   }
 })
 
+
+
 bot.command("obfus", async (ctx) => {
   try {
     if (ctx.chat.type !== "private") {
@@ -1378,50 +1687,6 @@ bot.command("obfus", async (ctx) => {
   }
 })
 
-bot.command("csn", async (ctx) => {
-  const isPrem = await isPremium3User(ctx.from.id);
-  if (!isPrem) return ctx.reply("❌ Butuh Premium 3.");
-
-  const uid = ctx.from.id;
-  const token = await getAvailableToken(uid);
-  const usage = await checkCsnUsage(uid);
-
-  const args = ctx.message.text.split(" ").slice(1);
-  const targetId = args[0];
-  if (!targetId || isNaN(targetId)) return ctx.reply("Usage: /csn <target_user_id>");
-
-  const dailyCount = await getDailyGeneration(uid, targetId);
-  const isFreeRegenerate = dailyCount > 0;
-
-  const sessionId = generateRandomString(6);
-  pendingCSN.set(sessionId, { targetId, uid, isFreeRegenerate, dailyCount });
-
-  let headerMsg = `🎰 <b>CSN GENERATOR – PILIH MODE</b>\n\n`;
-  if (isFreeRegenerate) {
-    headerMsg += `♻️ <b>FREE REGENERATE HARI INI</b>\n`;
-    headerMsg += `👤 Target ID : <code>${targetId}</code> (ke-${dailyCount + 1}x)\n`;
-  } else {
-    headerMsg += `👤 Target ID : <code>${targetId}</code>\n`;
-    headerMsg += `📊 Usage     : ${usage}/2\n`;
-    headerMsg += `🎟️ Token     : ${token}\n`;
-  }
-  headerMsg += `\nPilih mode yang kamu mau:`;
-
-  try {
-    await ctx.reply(headerMsg, {
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: "📦 2 File (Script + Loader)", callback_data: `m1_${sessionId}` }],
-          [{ text: "⚡ 1 File (All-in-One)", callback_data: `m2_${sessionId}` }]
-        ]
-      }
-    });
-  } catch (err) {
-    console.error(`[CSN] Error:`, err);
-    ctx.reply(`❌ Error: ${err.message}`);
-  }
-});
 
 
 bot.command("steamunlocker", async (ctx) => {
