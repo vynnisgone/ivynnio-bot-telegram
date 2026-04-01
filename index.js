@@ -754,43 +754,12 @@ const validateObfuscatedFile = (obfPath, sourcePath) => {
     return { valid: false, reason: `Error validasi: ${err.message}`, ratio: 0 };
   }
 };
-
-const runObfuscation = (inputPath) => {
-  return new Promise((resolve, reject) => {
-    const cliPath = path.join(__dirname, "cli.lua");
-    const outputFile = path.join(USER_OBF_DIR, "tempfile.lua");
-    if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
-
-    const child = spawn("lua", [cliPath, inputPath], { cwd: __dirname });
-    
-    let stdout = "";
-    let stderr = "";
-    
-    child.stdout.on('data', (data) => stdout += data);
-    child.stderr.on('data', (data) => stderr += data);
-    
-    child.on('close', (code) => {
-      if (fs.existsSync(outputFile)) {
-        resolve({ 
-          outputPath: outputFile, 
-          exitCode: code,
-          stdout,
-          stderr 
-        });
-      } else {
-        reject(new Error(`Obfuscation failed: ${stderr || stdout || "Unknown error"}`));
-      }
-    });
-  });
-};
-
 const obfuscateLuaContent = (content, fileName) => {
   return new Promise((resolve, reject) => {
     try {
       const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
       fs.writeFileSync(tempInputPath, content)
-      // Gunakan lua5.2 secara eksplisit
-      exec(`lua5.2 cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
+      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
         console.log("stdout:", stdout)
         console.log("stderr:", stderr)
         if (err || stderr) {
@@ -826,6 +795,36 @@ const obfuscateLuaContent = (content, fileName) => {
     }
   })
 }
+const runObfuscation = (inputPath) => {
+  return new Promise((resolve, reject) => {
+    const cliPath = path.join(__dirname, "cli.lua");
+    const outputFile = path.join(USER_OBF_DIR, "tempfile.lua");
+    if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
+
+    const child = spawn("lua", [cliPath, inputPath], { cwd: __dirname });
+    
+    let stdout = "";
+    let stderr = "";
+    
+    child.stdout.on('data', (data) => stdout += data);
+    child.stderr.on('data', (data) => stderr += data);
+    
+    child.on('close', (code) => {
+      if (fs.existsSync(outputFile)) {
+        resolve({ 
+          outputPath: outputFile, 
+          exitCode: code,
+          stdout,
+          stderr 
+        });
+      } else {
+        reject(new Error(`Obfuscation failed: ${stderr || stdout || "Unknown error"}`));
+      }
+    });
+  });
+};
+
+
 
 bot.command("csn", async (ctx) => {
   const isPrem = await isPremium3User(ctx.from.id);
@@ -892,83 +891,6 @@ bot.action(/^m2_(\w{6})$/, async (ctx) => {
   await generateCSN(ctx, data.targetId, data.uid, true, data.isFreeRegenerate);
 });
 
-const runObfuscation = (inputPath) => {
-  return new Promise((resolve, reject) => {
-    const outputPath = path.join(__dirname, "USER_OBF", "tempfile.lua");
-    
-    // Pastikan direktori USER_OBF ada
-    if (!fs.existsSync(path.join(__dirname, "USER_OBF"))) {
-      fs.mkdirSync(path.join(__dirname, "USER_OBF"));
-    }
-    
-    // Gunakan lua5.2 secara eksplisit
-    exec(`lua5.2 cli.lua "${inputPath}"`, (error, stdout, stderr) => {
-      if (error) {
-        reject(new Error(`Obfuscation failed: ${stderr || error.message}`));
-      } else if (stderr) {
-        reject(new Error(`Obfuscation stderr: ${stderr}`));
-      } else {
-        resolve({ outputPath, stdout });
-      }
-    });
-  });
-};
-
-const validateObfuscatedFile = (obfuscatedPath, originalPath) => {
-  try {
-    if (!fs.existsSync(obfuscatedPath)) {
-      return { valid: false, reason: "File hasil obfuscation tidak ditemukan" };
-    }
-    
-    const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8");
-    const originalContent = fs.readFileSync(originalPath, "utf8");
-    
-    // Cek apakah file hasil obfuscation kosong
-    if (obfuscatedContent.trim().length === 0) {
-      return { valid: false, reason: "File hasil obfuscation kosong" };
-    }
-    
-    // Cek ukuran file
-    const obfuscatedSize = obfuscatedContent.length;
-    const originalSize = originalContent.length;
-    const ratio = obfuscatedSize / originalSize;
-    
-    // Validasi minimal ukuran dan ratio
-    if (obfuscatedSize < 100) {
-      return { valid: false, reason: "File hasil obfuscation terlalu kecil (< 100 bytes)" };
-    }
-    
-    if (ratio < 1.2) {
-      return { valid: false, reason: `Rasio obfuscation terlalu rendah (${ratio.toFixed(2)}x)` };
-    }
-    
-    // Cek syntax dasar Lua 5.2
-    const luaKeywords = ['function', 'local', 'if', 'then', 'else', 'end', 'return', 'do', 'while', 'for'];
-    let hasValidLuaSyntax = false;
-    
-    for (const keyword of luaKeywords) {
-      if (obfuscatedContent.includes(keyword)) {
-        hasValidLuaSyntax = true;
-        break;
-      }
-    }
-    
-    if (!hasValidLuaSyntax) {
-      return { valid: false, reason: "File tidak mengandung syntax Lua yang valid" };
-    }
-    
-    return { 
-      valid: true, 
-      ratio: ratio,
-      size: obfuscatedSize,
-      originalSize: originalSize
-    };
-    
-  } catch (error) {
-    return { valid: false, reason: `Error validasi: ${error.message}` };
-  }
-};
-
 const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = false) => {
   const processing = await ctx.reply("🔄 Sedang membuat CSN...");
 
@@ -1010,10 +932,8 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
         `❌ <b>GAGAL MEMBUAT CSN</b>\n\n` +
         `⚠️ <b>Alasan:</b> ${validationResult.reason}\n\n` +
         `🔧 <b>Solusi:</b>\n` +
-        `1. Pastikan Lua 5.2 terinstall dengan benar\n` +
-        `2. Cek apakah cli.lua kompatibel dengan Lua 5.2\n` +
-        `3. Coba lagi dengan /csn ${targetId}\n` +
-        `4. Atau hubungi owner @ivynnio\n\n` +
+        `1. Coba lagi dengan /csn ${targetId}\n` +
+        `2. Atau hubungi owner @ivynnio untuk cek cli.lua\n\n` +
         `💡 File mentahan tidak dikirim untuk keamanan.`,
         { parse_mode: "HTML" }
       );
@@ -1030,11 +950,8 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
     
     return ctx.reply(
       `❌ <b>OBFUSCATION ERROR</b>\n\n` +
-      `⚠️ Lua 5.2 tidak berjalan dengan baik\n` +
+      `⚠️ cli.lua tidak berjalan dengan baik\n` +
       `🔧 Error: ${e.message}\n\n` +
-      `📌 Pastikan Lua 5.2 terinstall:\n` +
-      `• Jalankan: lua5.2 -v\n` +
-      `• Install dengan: apt install lua5.2\n\n` +
       `Silakan hubungi owner untuk fix.`,
       { parse_mode: "HTML" }
     );
@@ -1062,7 +979,7 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
 
     await ctx.replyWithDocument(
       { source: fs.createReadStream(finalPath), filename: mainName },
-      { caption: `⚡ SINGLE FILE MODE\n🎯 Target: ${targetId}\n${isFreeRegenerate ? '♻️ Free Regenerate' : '✅ Fresh Generate'}\n📦 Size: ${validationResult.size} bytes (${validationResult.ratio.toFixed(1)}x)\n🔧 Lua Version: 5.2\n\nFile ini sudah include loader config + script obfuscated. Langsung pakai!` }
+      { caption: `⚡ SINGLE FILE MODE\n🎯 Target: ${targetId}\n${isFreeRegenerate ? '♻️ Free Regenerate' : '✅ Fresh Generate'}\n📦 Size: ${validationResult.size} bytes (${validationResult.ratio.toFixed(1)}x)\n\nFile ini sudah include loader config + script obfuscated. Langsung pakai!` }
     );
 
   } else {
@@ -1074,11 +991,11 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
 
     await ctx.replyWithDocument(
       { source: fs.createReadStream(finalPath), filename: mainName }, 
-      { caption: `📦 SCRIPT + LOADER\n📊 Size: ${validationResult.size} bytes (${validationResult.ratio.toFixed(1)}x)\n🔧 Lua Version: 5.2` }
+      { caption: `📦 SCRIPT + LOADER\n📊 Size: ${validationResult.size} bytes (${validationResult.ratio.toFixed(1)}x)` }
     );
     await ctx.replyWithDocument(
       { source: fs.createReadStream(loaderPath), filename: loaderName }, 
-      { caption: `🚀 Loader – Jalankan ini dulu (Lua 5.2)` }
+      { caption: `🚀 Loader – Jalankan ini dulu` }
     );
   }
 
@@ -1087,21 +1004,20 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
   
   if (isFreeRegenerate) {
     await incrementDailyGeneration(uid, targetId);
-    await ctx.reply(`✅ CSN BERHASIL! (FREE REGENERATE)\nTarget: ${targetId}\nGenerate ke-${dailyCount + 1} hari ini\nTidak pakai token/usage\n🔧 Generated with Lua 5.2`);
+    await ctx.reply(`✅ CSN BERHASIL! (FREE REGENERATE)\nTarget: ${targetId}\nGenerate ke-${dailyCount + 1} hari ini\nTidak pakai token/usage`);
   } else {
     if (usage < 2) await logCsnUsage(uid);
     else await useOneToken(uid);
     
     await incrementDailyGeneration(uid, targetId);
     const newToken = await getAvailableToken(uid);
-    await ctx.reply(`✅ CSN BERHASIL!\nTarget: ${targetId}\nUsage: ${usage+1}/2\nTokens: ${newToken}\n🔧 Generated with Lua 5.2\n\n💡 <b>Tips:</b> Generate lagi hari ini untuk target yang sama = GRATIS!`);
+    await ctx.reply(`✅ CSN BERHASIL!\nTarget: ${targetId}\nUsage: ${usage+1}/2\nTokens: ${newToken}\n\n💡 <b>Tips:</b> Generate lagi hari ini untuk target yang sama = GRATIS!`);
   }
 
   setTimeout(() => {
     [tempPath, finalPath].forEach(f => { if (f && fs.existsSync(f)) fs.unlinkSync(f); });
   }, 30000);
 };
-
 
 bot.command("csntokens", async (ctx) => ctx.reply(`🎟️ Tokens: ${await getAvailableToken(ctx.from.id)}`));
 bot.command("csnstatus", async (ctx) => {
