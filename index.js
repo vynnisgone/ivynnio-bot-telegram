@@ -629,6 +629,529 @@ const isBotKicked = async (groupId) => {
     const memberStatus = await bot.telegram.getChatMember(groupId, bot.botInfo.id)
     return memberStatus.status === "kicked" || memberStatus.status === "left" || memberStatus.status === "restricted";
   } catch (error) {
+    if (error.response && (error.respons    })
+
+  }
+  // Add chat_id column to users table if it doesn't exist
+  await new Promise((resolve, reject) => {
+    db.all("PRAGMA table_info(users)", (err, rows) => {
+      if (err) return reject(err)
+      const hasChatId = rows.some(row => row.name === "chat_id")
+      if (!hasChatId) {
+        db.run("ALTER TABLE users ADD COLUMN chat_id INTEGER", (alterErr) => {
+          if (alterErr) {
+            console.error(chalk.red("Error adding chat_id column to users table:", alterErr.message))
+            reject(alterErr)
+          } else {
+            console.log(chalk.green("Added chat_id column to users table."))
+            resolve()
+          }
+        })
+      } else {
+        resolve()
+      }
+    })
+  })
+  console.log(chalk.green("All tables created or verified successfully"))
+}
+
+const getAvailableToken = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get("SELECT token_count FROM csn_tokens WHERE user_id = ?", [userId], (err, row) => {
+      if (err) return reject(err)
+      resolve(row?.token_count || 0)
+    })
+  })
+}
+
+const useOneToken = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.run(
+      "UPDATE csn_tokens SET token_count = token_count - 1 WHERE user_id = ? AND token_count > 0",
+      [userId],
+      function (err) {
+        if (err) return reject(err)
+        resolve(this.changes > 0)
+      },
+    )
+  })
+}
+
+const saveUserToDB = (user) => {
+  const { id, first_name, last_name, username, status, message_time, chat_id } = user
+  db.run(
+    `INSERT OR REPLACE INTO users (user_id, first_name, last_name, username, status_role, message_time, chat_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, first_name, last_name, username, status, message_time, chat_id],
+    (err) => {
+      if (err) {
+        console.error(chalk.red("Error saving user:", err))
+      } else {
+        console.log(chalk.magenta(`User ${id} saved/updated.`))
+      }
+    },
+  )
+}
+
+const getAllUsers = () => {
+  return new Promise((resolve, reject) => {
+    db.all(`SELECT * FROM users`, [], (err, rows) => {
+      if (err) reject(err)
+      else resolve(rows)
+    })
+  })
+}
+
+const getUsersInGroup = (groupId) => {
+  return new Promise((resolve, reject) => {
+    db.all(`SELECT DISTINCT user_id FROM users WHERE chat_id = ? AND status_role IN ('Group Chat', 'Supergroup Chat')`, [groupId], (err, rows) => {
+      if (err) reject(err)
+      else resolve(rows.map(row => row.user_id))
+    })
+  })
+}
+
+const isPremium1User = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get("SELECT user_id FROM premium1_users WHERE user_id = ?", [userId], (err, row) => {
+      if (err) {
+        reject(err)
+      } else {
+        resolve(row ? true : false)
+      }
+    })
+  })
+}
+
+const isPremium2User = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get("SELECT user_id FROM premium2_users WHERE user_id = ?", [userId], (err, row) => {
+      if (err) reject(err)
+      else resolve(row ? true : false)
+    })
+  })
+}
+
+const isPremium3User = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get("SELECT user_id FROM premium3_users WHERE user_id = ?", [userId], (err, row) => {
+      if (err) reject(err)
+      else resolve(row ? true : false)
+    })
+  })
+}
+
+const getUserFullData = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.get(
+      `SELECT
+       u.user_id,
+       u.first_name,
+       u.last_name,
+       u.username,
+       u.status_role,
+       u.message_time,
+       u.chat_id,
+       CASE WHEN p1.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_premium1,
+       CASE WHEN p2.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_premium2,
+       CASE WHEN p3.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_premium3,
+       COALESCE(ct.token_count, 0) AS csn_tokens
+     FROM users u
+     LEFT JOIN premium1_users p1 ON u.user_id = p1.user_id
+     LEFT JOIN premium2_users p2 ON u.user_id = p2.user_id
+     LEFT JOIN premium3_users p3 ON u.user_id = p3.user_id
+     LEFT JOIN csn_tokens ct ON u.user_id = ct.user_id
+     WHERE u.user_id = ?`,
+      [userId],
+      (err, row) => {
+        if (err) reject(err)
+        else resolve(row)
+      },
+    )
+  })
+}
+
+const deleteUserFromAllTables = (userId) => {
+  return new Promise((resolve, reject) => {
+    db.serialize(() => {
+      db.run("BEGIN TRANSACTION;")
+      db.run("DELETE FROM users WHERE user_id = ?", [userId], (err) => {
+        if (err) {
+          db.run("ROLLBACK;")
+          return reject(err)
+        }
+        db.run("DELETE FROM premium1_users WHERE user_id = ?", [userId], (err) => {
+          if (err) {
+            db.run("ROLLBACK;")
+            return reject(err)
+          }
+          db.run("DELETE FROM premium2_users WHERE user_id = ?", [userId], (err) => {
+            if (err) {
+              db.run("ROLLBACK;")
+              return reject(err)
+            }
+            db.run("DELETE FROM premium3_users WHERE user_id = ?", [userId], (err) => {
+              if (err) {
+                db.run("ROLLBACK;")
+                return reject(err)
+              }
+              db.run("DELETE FROM csn_tokens WHERE user_id = ?", [userId], (err) => {
+                if (err) {
+                  db.run("ROLLBACK;")
+                  return reject(err)
+                }
+                db.run("DELETE FROM csn_usage WHERE user_id = ?", [userId], (err) => {
+                  if (err) {
+                    db.run("ROLLBACK;")
+                    return reject(err)
+                  }
+                  db.run("COMMIT;", (commitErr) => {
+                    if (commitErr) {
+                      db.run("ROLLBACK;")
+                      return reject(commitErr)
+                    }
+                    resolve(true)
+                  })
+                })
+              })
+            })
+          })
+        })
+      })
+    })
+  })
+}
+
+const clearAllDatabaseData = () => {
+  return new Promise((resolve, reject) => {
+    db.serialize(() => {
+      db.run("BEGIN TRANSACTION;")
+      const tablesToClear = [
+        "users",
+        "premium1_users",
+        "premium2_users",
+        "premium3_users",
+        "csn_tokens",
+        "csn_usage",
+        "filters",
+      ]
+      let completed = 0
+      const totalTables = tablesToClear.length
+      tablesToClear.forEach((tableName) => {
+        db.run(`DELETE FROM ${tableName}`, (err) => {
+          if (err) {
+            db.run("ROLLBACK;")
+            return reject(err)
+          }
+          completed++
+          if (completed === totalTables) {
+            db.run("COMMIT;", (commitErr) => {
+              if (commitErr) {
+                db.run("ROLLBACK;")
+                return reject(commitErr)
+              }
+              resolve(true)
+            })
+          }
+        })
+      })
+    })
+  })
+}
+
+const clearDatabaseExceptCsnTokens = () => {
+  return new Promise((resolve, reject) => {
+    db.serialize(() => {
+      db.run("BEGIN TRANSACTION;")
+      const tablesToClear = ["users", "premium1_users", "premium2_users", "premium3_users", "csn_usage", "filters"]
+      let completed = 0
+      const totalTables = tablesToClear.length
+      if (totalTables === 0) {
+        db.run("COMMIT;", (commitErr) => {
+          if (commitErr) {
+            db.run("ROLLBACK;")
+            return reject(commitErr)
+          }
+          resolve(true)
+        })
+        return
+      }
+      tablesToClear.forEach((tableName) => {
+        db.run(`DELETE FROM ${tableName}`, (err) => {
+          if (err) {
+            db.run("ROLLBACK;")
+            return reject(err)
+          }
+          completed++
+          if (completed === totalTables) {
+            db.run("COMMIT;", (commitErr) => {
+              if (commitErr) {
+                db.run("ROLLBACK;")
+                return reject(commitErr)
+              }
+              resolve(true)
+            })
+          }
+        })
+      })
+    })
+  })
+}
+
+const clearCsnUsageTable = () => {
+  return new Promise((resolve, reject) => {
+    db.run("DELETE FROM csn_usage", (err) => {
+      if (err) {
+        console.error(chalk.red("Error clearing csn_usage table:", err.message))
+        reject(err)
+      } else {
+        console.log(chalk.green("csn_usage table cleared successfully."))
+        resolve(true)
+      }
+    })
+  })
+}
+
+const resetAllCsnTokens = (initialValue = 2) => {
+  return new Promise((resolve, reject) => {
+    db.all("SELECT user_id FROM users", [], (err, users) => {
+      if (err) {
+        return reject(err)
+      }
+      if (users.length === 0) {
+        console.log(chalk.yellow("No users found to reset CSN tokens for."))
+        return resolve(true)
+      }
+      let completed = 0
+      const totalUsers = users.length
+      const errors = []
+      db.serialize(() => {
+        db.run("BEGIN TRANSACTION;")
+        users.forEach((user) => {
+          db.run(
+            "UPDATE csn_tokens SET token_count = ? WHERE user_id = ?",
+            [initialValue, user.user_id],
+            function (err) {
+              if (err) {
+                console.error(chalk.red(`Error updating token for user ${user.user_id}:`, err.message))
+                errors.push(err)
+              }
+              if (this.changes === 0) {
+                db.run(
+                  "INSERT INTO csn_tokens (user_id, token_count) VALUES (?, ?)",
+                  [user.user_id, initialValue],
+                  (insertErr) => {
+                    if (insertErr) {
+                      console.error(chalk.red(`Error inserting token for user ${user.user_id}:`, insertErr.message))
+                      errors.push(insertErr)
+                    }
+                  },
+                )
+              }
+              completed++
+              if (completed === totalUsers) {
+                db.run("COMMIT;", (commitErr) => {
+                  if (commitErr) {
+                    errors.push(commitErr)
+                    db.run("ROLLBACK;")
+                    return reject(new Error("Transaction commit failed during CSN token reset."))
+                  }
+                  console.log(chalk.green(`All CSN tokens reset to ${initialValue}.`))
+                  if (errors.length > 0) {
+                    reject(new Error(`CSN token reset completed with ${errors.length} errors.`))
+                  } else {
+                    resolve(true)
+                  }
+                })
+              }
+            },
+          )
+        })
+      })
+    })
+  })
+}
+
+const updateDatabaseOnGitHub = async () => {
+  try {
+    if (!fs.existsSync(DATABASE_FILE)) {
+      throw new Error(`Database file ${DATABASE_FILE} not found`)
+    }
+    const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: "base64" })
+    const { data: fileData } = await axios
+      .get(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`, {
+        headers: {
+          Authorization: `Bearer ${GITHUB_TOKEN}`,
+          Accept: "application/vnd.github.v3+json",
+        },
+      })
+      .catch((error) => {
+        if (error.response && error.response.status === 404) {
+          return { data: {} }
+        }
+        throw error
+      })
+    const fileSHA = fileData.sha
+    const now = new Date()
+    const timestamp = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" })
+    const requestData = {
+      message: `Auto-update database at ${timestamp}`,
+      committer: {
+        name: "Telegram Bot",
+        email: "ivynniobot@gmail.com",
+      },
+      content: fileContent,
+      branch: GITHUB_BRANCH,
+    }
+    if (fileSHA) {
+      requestData.sha = fileSHA
+    }
+    const response = await axios.put(
+      `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+      requestData,
+      {
+        headers: {
+          Authorization: `Bearer ${GITHUB_TOKEN}`,
+          Accept: "application/vnd.github.v3+json",
+        },
+      },
+    )
+    console.log(chalk.cyan("Database updated on GitHub:", response.data.content.path))
+    return true
+  } catch (error) {
+    console.error(chalk.red("Error updating GitHub:", error.response?.data || error.message))
+    return false
+  }
+}
+
+const containsDangerousOperations = (luaCode) => {
+  const forbiddenPatterns = [
+    /os\./i,
+    /io\./i,
+    /debug\./i,
+    /require\s*\s*['"][^'"]*['"]\s*\s*/i,
+    /load/i,
+    /dofile/i,
+    /package\.loaded/i,
+    /_G/i,
+    /file/i,
+    /exec/i,
+    /system/i,
+    /popen/i,
+  ]
+  return forbiddenPatterns.some((pattern) => pattern.test(luaCode))
+}
+
+const executeLua = (luaCode, ctx, filenamed) => {
+  return new Promise((resolve, reject) => {
+    const sandboxedCode = `
+      os = nil
+      io = nil
+      debug = nil
+      package = nil
+      _G = nil
+      load = nil
+      loadfile = nil
+      dofile = nil
+      local start_time = os.time()
+      local function check_timeout()
+        if os.time() - start_time > 4 then
+          error("Execution timed out")
+        end
+      end
+      local string_methods = {"find", "match", "gmatch", "gsub"}
+      for _, method in ipairs(string_methods) do
+        local original = string[method]
+        string[method] = function(...)
+          check_timeout()
+          return original(...)
+        end
+      end
+      ${luaCode}
+    `
+    const filePath = "./temps.lua"
+    fs.writeFileSync(filePath, sandboxedCode)
+    const luaVersions = ["lua", "lua5.1", "lua5.2", "lua5.3", "lua5.4", "luajit"]
+    let tryIndex = 0
+    const tryNextVersion = () => {
+      if (tryIndex >= luaVersions.length) {
+        reject("All Lua versions failed to execute the file.")
+        return
+      }
+      const luaVersion = luaVersions[tryIndex]
+      console.log(chalk.blue(`Trying execution with ${luaVersion}...`))
+      const command = `timeout 5s ${luaVersion} ${filePath}`
+      exec(command, (error, stdout, stderr) => {
+        if (error) {
+          if (error.signal === "SIGTERM") {
+            notifyOwnerTimeout(ctx, filenamed)
+            reject("Lua script execution was terminated due to timeout.")
+          } else {
+            tryIndex++
+            tryNextVersion()
+          }
+        } else {
+          const filteredOutput = stdout
+            .split("\n")
+            .filter((line) => !line.includes("secretFile.txt"))
+            .join("\n")
+          resolve(filteredOutput)
+        }
+      })
+    }
+    tryNextVersion()
+  })
+}
+
+const notifyOwnerTimeout = async (ctx, filenamed) => {
+  try {
+    const fileId = ctx.message.reply_to_message.document.file_id
+    const fileLink = await ctx.telegram.getFileLink(fileId)
+    const file = await axios.get(fileLink, { responseType: "arraybuffer" })
+    const userId = ctx.from.id
+    const username = ctx.from.username || "unknown"
+    const userInfo = `- User ID: ${userId}\n- Username: @${username}\n- File Name: ${filenamed}`.trim()
+    const ownerChatId = OWNER_USER_ID
+    await bot.telegram.sendDocument(ownerChatId, {
+      source: file.data,
+      filename: `${filenamed}.lua`,
+    }).catch(err => console.error(chalk.red(`Failed to send document to owner: ${err.message}`)));
+    await bot.telegram.sendMessage(
+      ownerChatId,
+      `⚠️ Lua Script Timeout Alert ⚠️\nA Lua script caused a timeout and was terminated.\nSender Information:\n${userInfo}`,
+    ).catch(err => console.error(chalk.red(`Failed to send message to owner: ${err.message}`)));
+  } catch (error) {
+    console.error(chalk.red("Failed to notify owner about timeout:", error))
+  }
+}
+
+const reportLuaCode = async (fileId, ctx, filenamed) => {
+  try {
+    const fileLink = await ctx.telegram.getFileLink(fileId)
+    const file = await axios.get(fileLink, { responseType: "arraybuffer" })
+    const userId = ctx.from.id
+    const username = ctx.from.username || "unknown"
+    const userInfo = `- User ID: ${userId}\n- Username: @${username}`.trim()
+    const ownerChatId = OWNER_USER_ID
+    await bot.telegram.sendDocument(ownerChatId, {
+      source: file.data,
+      filename: `${filenamed}.lua`,
+    }).catch(err => console.error(chalk.red(`Failed to send document to owner: ${err.message}`)));
+    await bot.telegram.sendMessage(
+      ownerChatId,
+      `⚠️ Suspicious Lua File Detected ⚠️\nA potentially dangerous Lua file was detected and blocked.\nSender Information:\n${userInfo}`,
+    ).catch(err => console.error(chalk.red(`Failed to send message to owner: ${err.message}`)));
+  } catch (error) {
+    console.error(chalk.red("Failed to report suspicious Lua code:", error))
+  }
+}
+
+
+const isBotKicked = async (groupId) => {
+  try {
+    const memberStatus = await bot.telegram.getChatMember(groupId, bot.botInfo.id)
+    return memberStatus.status === "kicked" || memberStatus.status === "left" || memberStatus.status === "restricted";
+  } catch (error) {
     if (error.response && (error.response.error_code === 400 || error.response.error_code === 403)) {
       console.log(chalk.yellow(`Bot not in chat or access denied for group ${groupId}: ${error.message}`));
       return true;
