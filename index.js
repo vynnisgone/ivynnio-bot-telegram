@@ -462,38 +462,61 @@ const resetAllCsnTokens = (initialValue = 2) => {
 
 const updateDatabaseOnGitHub = async () => {
   try {
+    // Check file exists
     if (!fs.existsSync(DATABASE_FILE)) {
-      throw new Error(`Database file ${DATABASE_FILE} not found`)
+      throw new Error(`Database file ${DATABASE_FILE} not found at ${path.resolve(DATABASE_FILE)}`);
     }
-    const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: "base64" })
-    const { data: fileData } = await axios
-      .get(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`, {
-        headers: {
-          Authorization: `Bearer ${GITHUB_TOKEN}`,
-          Accept: "application/vnd.github.v3+json",
-        },
-      })
-      .catch((error) => {
-        if (error.response && error.response.status === 404) {
-          return { data: {} }
+
+    const fileContent = fs.readFileSync(DATABASE_FILE, { encoding: "base64" });
+    const fileSize = fs.statSync(DATABASE_FILE).size;
+    
+    console.log(chalk.blue(`[GITHUB] Uploading ${fileSize} bytes to ${GITHUB_USERNAME}/${GITHUB_REPO}/${DATABASE_FILE}`));
+
+    // Cek file sudah ada di GitHub atau belum
+    let fileSHA = null;
+    try {
+      const { data: fileData } = await axios.get(
+        `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+        {
+          headers: {
+            Authorization: `Bearer ${GITHUB_TOKEN}`,
+            Accept: "application/vnd.github.v3+json",
+            "User-Agent": "IvynnioBot"
+          },
+          timeout: 10000
         }
-        throw error
-      })
-    const fileSHA = fileData.sha
-    const now = new Date()
-    const timestamp = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" })
+      );
+      fileSHA = fileData.sha;
+      console.log(chalk.yellow(`[GITHUB] File exists, SHA: ${fileSHA}`));
+    } catch (error) {
+      if (error.response?.status === 404) {
+        console.log(chalk.yellow("[GITHUB] File doesn't exist, will create new"));
+      } else {
+        console.error(chalk.red("[GITHUB] Error checking file:", error.response?.data || error.message));
+        throw error;
+      }
+    }
+
+    // Prepare request
+    const now = new Date();
+    const timestamp = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" });
+    
     const requestData = {
       message: `Auto-update database at ${timestamp}`,
-      committer: {
-        name: "Telegram Bot",
-        email: "ivynniobot@gmail.com",
-      },
       content: fileContent,
       branch: GITHUB_BRANCH,
-    }
+      committer: {
+        name: "Telegram Bot",
+        email: "bot@ivynnio.com"
+      }
+    };
+
+    // Add SHA kalau file sudah ada (update)
     if (fileSHA) {
-      requestData.sha = fileSHA
+      requestData.sha = fileSHA;
     }
+
+    // Upload ke GitHub
     const response = await axios.put(
       `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
       requestData,
@@ -501,16 +524,45 @@ const updateDatabaseOnGitHub = async () => {
         headers: {
           Authorization: `Bearer ${GITHUB_TOKEN}`,
           Accept: "application/vnd.github.v3+json",
+          "Content-Type": "application/json",
+          "User-Agent": "IvynnioBot"
         },
-      },
-    )
-    console.log(chalk.cyan("Database updated on GitHub:", response.data.content.path))
-    return true
+        timeout: 30000
+      }
+    );
+
+    console.log(chalk.green(`[GITHUB] Success: ${response.data.content.path}`));
+    console.log(chalk.green(`[GITHUB] Commit: ${response.data.commit.sha.substring(0, 7)}`));
+    
+    return true;
+    
   } catch (error) {
-    console.error(chalk.red("Error updating GitHub:", error.response?.data || error.message))
-    return false
+    console.error(chalk.red("[GITHUB] Update failed:"));
+    
+    if (error.response) {
+      // GitHub API error
+      console.error(chalk.red(`  Status: ${error.response.status}`));
+      console.error(chalk.red(`  Message: ${JSON.stringify(error.response.data, null, 2)}`));
+      
+      // Common errors
+      if (error.response.status === 401) {
+        console.error(chalk.red("  → Token invalid atau expired"));
+      } else if (error.response.status === 403) {
+        console.error(chalk.red("  → Rate limit atau token tidak punya permission"));
+      } else if (error.response.status === 404) {
+        console.error(chalk.red("  → Repo tidak ditemukan atau private tanpa access"));
+      } else if (error.response.status === 422) {
+        console.error(chalk.red("  → Validation failed (mungkin branch tidak exist)"));
+      }
+    } else if (error.request) {
+      console.error(chalk.red("  → Network error, tidak ada response"));
+    } else {
+      console.error(chalk.red(`  → Error: ${error.message}`));
+    }
+    
+    return false;
   }
-}
+};
 
 const containsDangerousOperations = (luaCode) => {
   const forbiddenPatterns = [
@@ -888,6 +940,39 @@ const runObfuscation = (inputPath) => {
         child.on('error', reject);
     });
 };
+
+bot.command('testgithub', async (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) return;
+    
+    await ctx.reply("Testing GitHub API...");
+    
+    try {
+        // Test 1: Get repo info
+        const repo = await axios.get(
+            `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}`,
+            {
+                headers: { 
+                    Authorization: `Bearer ${GITHUB_TOKEN}`,
+                    Accept: "application/vnd.github.v3+json"
+                }
+            }
+        );
+        
+        await ctx.reply(`✅ Repo found: ${repo.data.full_name}\nPrivate: ${repo.data.private}`);
+        
+        // Test 2: Try update
+        const success = await updateDatabaseOnGitHub();
+        
+        if (success) {
+            await ctx.reply("✅ Update test SUCCESS");
+        } else {
+            await ctx.reply("❌ Update test FAILED - check logs");
+        }
+        
+    } catch (error) {
+        await ctx.reply(`❌ Error: ${error.response?.status} - ${JSON.stringify(error.response?.data || error.message).substring(0, 500)}`);
+    }
+});
 
 bot.command('debuggithub', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) return;
