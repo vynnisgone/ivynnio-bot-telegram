@@ -23,8 +23,19 @@ const GITHUB_REPO = process.env.GITHUB_REPO
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH
 const botStartTime = Date.now()
 
+const BASE_DIR = '/app';
+const CLI_PATH = path.join(BASE_DIR, 'cli.lua');
+const TEMP_DIR = path.join(BASE_DIR, 'temp_csn');
+
+
 const USER_OBF_DIR = path.join(__dirname, "USER_OBF");
 const TEMP_CSN_DIR = path.join(__dirname, "temp_csn");
+
+[TEMP_DIR, USER_OBF_DIR].forEach(dir => {
+    if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+    }
+});
 
 // MINIMUM SIZE RATIO (obfuscated harus >= 1.5x source)
 const MIN_OBF_RATIO = 1.5;
@@ -668,7 +679,47 @@ const logCsnUsage = (userId) => {
   })
 }
 
-
+const obfuscateLuaContent = (content, fileName) => {
+  return new Promise((resolve, reject) => {
+    try {
+      const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
+      fs.writeFileSync(tempInputPath, content)
+      exec(`lua cli.lua --preset Medium ${tempInputPath}`, (err, stdout, stderr) => {
+        console.log("stdout:", stdout)
+        console.log("stderr:", stderr)
+        if (err || stderr) {
+          console.error(chalk.red("Error during CSN obfuscation:", err || stderr))
+          resolve(content)
+        } else {
+          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+          if (fs.existsSync(obfuscatedPath)) {
+            const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8")
+            try {
+              fs.unlinkSync(tempInputPath)
+              fs.unlinkSync(obfuscatedPath)
+            } catch (cleanupErr) {
+              console.error(chalk.yellow("Error cleaning up obfuscation files:", cleanupErr))
+            }
+            resolve(obfuscatedContent)
+          } else {
+            console.error(chalk.yellow("Obfuscated file not found, using original content"))
+            resolve(content)
+          }
+        }
+        try {
+          if (fs.existsSync(tempInputPath)) {
+            fs.unlinkSync(tempInputPath)
+          }
+        } catch (cleanupErr) {
+          console.error(chalk.yellow("Error cleaning up input file:", cleanupErr))
+        }
+      })
+    } catch (error) {
+      console.error(chalk.red("Error in obfuscation process:", error))
+      resolve(content)
+    }
+  })
+}
 
 const generateRandomString = (l) => {
   let r = ""; const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -754,77 +805,107 @@ const validateObfuscatedFile = (obfPath, sourcePath) => {
     return { valid: false, reason: `Error validasi: ${err.message}`, ratio: 0 };
   }
 };
-const obfuscateLuaContent = (content, fileName) => {
-  return new Promise((resolve, reject) => {
-    try {
-      const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
-      fs.writeFileSync(tempInputPath, content)
-      exec(`lua cli.lua ${tempInputPath}`, (err, stdout, stderr) => {
-        console.log("stdout:", stdout)
-        console.log("stderr:", stderr)
-        if (err || stderr) {
-          console.error(chalk.red("Error during CSN obfuscation:", err || stderr))
-          resolve(content)
-        } else {
-          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
-          if (fs.existsSync(obfuscatedPath)) {
-            const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8")
-            try {
-              fs.unlinkSync(tempInputPath)
-              fs.unlinkSync(obfuscatedPath)
-            } catch (cleanupErr) {
-              console.error(chalk.yellow("Error cleaning up obfuscation files:", cleanupErr))
-            }
-            resolve(obfuscatedContent)
-          } else {
-            console.error(chalk.yellow("Obfuscated file not found, using original content"))
-            resolve(content)
-          }
-        }
-        try {
-          if (fs.existsSync(tempInputPath)) {
-            fs.unlinkSync(tempInputPath)
-          }
-        } catch (cleanupErr) {
-          console.error(chalk.yellow("Error cleaning up input file:", cleanupErr))
-        }
-      })
-    } catch (error) {
-      console.error(chalk.red("Error in obfuscation process:", error))
-      resolve(content)
-    }
-  })
-}
-const runObfuscation = (inputPath) => {
-  return new Promise((resolve, reject) => {
-    const cliPath = path.join(__dirname, "cli.lua");
-    const outputFile = path.join(USER_OBF_DIR, "tempfile.lua");
-    if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
 
-    const child = spawn("lua", [cliPath, inputPath], { cwd: __dirname });
+// const runObfuscation = (inputPath) => {
+//   return new Promise((resolve, reject) => {
+//     const cliPath = path.join(__dirname, "cli.lua");
+//     const outputFile = path.join(USER_OBF_DIR, "tempfile.lua");
+//     if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
+
+//     const child = spawn("lua", [cliPath, inputPath], { cwd: __dirname });
     
-    let stdout = "";
-    let stderr = "";
+//     let stdout = "";
+//     let stderr = "";
     
-    child.stdout.on('data', (data) => stdout += data);
-    child.stderr.on('data', (data) => stderr += data);
+//     child.stdout.on('data', (data) => stdout += data);
+//     child.stderr.on('data', (data) => stderr += data);
     
-    child.on('close', (code) => {
-      if (fs.existsSync(outputFile)) {
-        resolve({ 
-          outputPath: outputFile, 
-          exitCode: code,
-          stdout,
-          stderr 
+//     child.on('close', (code) => {
+//       if (fs.existsSync(outputFile)) {
+//         resolve({ 
+//           outputPath: outputFile, 
+//           exitCode: code,
+//           stdout,
+//           stderr 
+//         });
+//       } else {
+//         reject(new Error(`Obfuscation failed: ${stderr || stdout || "Unknown error"}`));
+//       }
+//     });
+//   });
+// };
+
+const runObfuscation = (inputPath) => {
+    return new Promise((resolve, reject) => {
+        const outputFile = path.join(USER_OBF_DIR, 'tempfile.lua');
+        
+        // Delete old output
+        if (fs.existsSync(outputFile)) {
+            fs.unlinkSync(outputFile);
+        }
+
+        // Spawn lua5.1 (exact sama Termux)
+        const child = spawn('lua5.1', [CLI_PATH, inputPath], {
+            cwd: BASE_DIR,
+            env: {
+                ...process.env,
+                LUA_PATH: `${BASE_DIR}/?.lua;;`,
+                HOME: '/tmp'
+            },
+            timeout: 60000
         });
-      } else {
-        reject(new Error(`Obfuscation failed: ${stderr || stdout || "Unknown error"}`));
-      }
+        
+        let stdout = '';
+        let stderr = '';
+        
+        child.stdout.on('data', (data) => {
+            stdout += data.toString();
+            console.log(`[LUA] ${data}`);
+        });
+        
+        child.stderr.on('data', (data) => {
+            stderr += data.toString();
+            console.error(`[LUA-ERR] ${data}`);
+        });
+        
+        child.on('close', (code) => {
+            console.log(`[LUA] Exit: ${code}`);
+            
+            if (fs.existsSync(outputFile)) {
+                const stats = fs.statSync(outputFile);
+                resolve({
+                    outputPath: outputFile,
+                    exitCode: code,
+                    stdout,
+                    stderr,
+                    size: stats.size
+                });
+            } else {
+                reject(new Error(`No output. Code: ${code}, stderr: ${stderr}`));
+            }
+        });
+        
+        child.on('error', reject);
     });
-  });
 };
 
-
+bot.command('checklua', async (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) return;
+    
+    const { execSync } = require('child_process');
+    let info = {};
+    
+    try {
+        info.lua_version = execSync('lua5.1 -v 2>&1').toString().trim();
+    } catch(e) { info.lua_error = e.message; }
+    
+    info.cli_exists = fs.existsSync(CLI_PATH);
+    info.cli_size = info.cli_exists ? fs.statSync(CLI_PATH).size : 0;
+    info.csn_exists = fs.existsSync(path.join(BASE_DIR, 'csn_source.lua'));
+    info.loader_exists = fs.existsSync(path.join(BASE_DIR, 'loader.lua'));
+    
+    ctx.reply(`<pre>${JSON.stringify(info, null, 2)}</pre>`, { parse_mode: 'HTML' });
+});
 
 bot.command("csn", async (ctx) => {
   const isPrem = await isPremium3User(ctx.from.id);
