@@ -889,6 +889,21 @@ const runObfuscation = (inputPath) => {
     });
 };
 
+bot.command('debuggithub', async (ctx) => {
+    if (ctx.from.id !== OWNER_USER_ID) return;
+    
+    const debug = {
+        token_exists: !!process.env.GITHUB_TOKEN,
+        token_prefix: process.env.GITHUB_TOKEN?.substring(0, 10) + '...',
+        username: process.env.GITHUB_USERNAME,
+        repo: process.env.GITHUB_REPO,
+        branch: process.env.GITHUB_BRANCH,
+        db_exists: fs.existsSync(DATABASE_FILE)
+    };
+    
+    ctx.reply(`<pre>${JSON.stringify(debug, null, 2)}</pre>`, { parse_mode: 'HTML' });
+});
+
 bot.command('checklua', async (ctx) => {
     if (ctx.from.id !== OWNER_USER_ID) return;
     
