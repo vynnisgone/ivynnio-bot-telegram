@@ -51,8 +51,7 @@ phand = 18 -- 18 only for gtps
 
 
 
-
-path = "/sdcard/Android/data/launcher.powerkuy.growlauncher/files/ScriptLua/"..sc
+path = "/sdcard/Android/media/launcher.powerkuy.growlauncher/ScriptLua/"..sc
 
 local function stopScript()
     if _G._CASINO_WANGY_RUNNING then
