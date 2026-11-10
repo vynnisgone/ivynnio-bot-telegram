@@ -432,6 +432,36 @@ bot.command("edit", async (ctx) => {
   }
 });
 
+bot.command("checkgithub", async (ctx) => {
+  if (ctx.from.id !== OWNER_USER_ID) return;
+
+  try {
+    const res = await axios.get(
+      `https://api.github.com/repos/\( {GITHUB_USERNAME}/ \){GITHUB_REPO}`,
+      {
+        headers: {
+          Authorization: `Bearer ${GITHUB_TOKEN}`,
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "IvynnioBot",
+        },
+      }
+    );
+
+    await ctx.reply(
+      `✅ Repo ditemukan\n` +
+      `Nama: ${res.data.full_name}\n` +
+      `Private: ${res.data.private}\n` +
+      `Default branch: ${res.data.default_branch}`
+    );
+  } catch (err) {
+    await ctx.reply(
+      `❌ Gagal akses repo\n` +
+      `Status: ${err.response?.status}\n` +
+      `Message: ${err.response?.data?.message || err.message}`
+    );
+  }
+});
+
 bot.command("undoedit", async (ctx) => {
   if (ctx.from.id !== OWNER_USER_ID) return ctx.reply("❌ Owner only.");
 
