@@ -599,218 +599,141 @@ bot.command("edit", async (ctx) => {
         return ctx.reply(`❌ File terlalu besar (max ${MAX_FILE_SIZE / 1024} KB).`);
 
       const proc = await ctx.reply(`🔄 Update ${botName}...`);
-      const link = await ctx.telegram.getFileLinkTelegraf(token);
-    const me = await testBot.telegram.getMe();
-
-    const botName = await getNextBotName();
-    const fileName = `bots/${botName}.js`;
-
-    const processing = await ctx.reply(`🔄 Membuat ${botName}...`);
-
-    await upsertGithubFile(fileName, getBotTemplate(token, botName), `Add ${botName} via /addbot`);
-    await addDeployedBot(botName, token, fileName);
-
-    await ctx.deleteMessage(processing.message_id).catch(() => {});
-    await ctx.reply(
-      `✅ <b>${botName}</b> berhasil dibuat!\n\n` +
-        `🤖 Username: @${me.username}\n` +
-        `📁 File: <code>${fileName}</code>\n` +
-        `🆔 ID: <code>${me.id}</code>\n\n` +
-        `Railway akan redeploy otomatis.`,
-      { parse_mode: "HTML" }
-    );
-  } catch (err) {
-    console.error("[ADDBOT]", err.response?.data || err.message);
-    await ctx.reply(`❌ Gagal: ${err.response?.data?.message || err.message}`);
-  }
-});
-
-bot.command("listbot", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) return ctx.reply("❌ Owner only.");
-
-  try {
-    await syncBotsFromGithub();
-  } catch (err) {
-    console.error("[SYNC]", err.message);
-  }
-
-  const bots = await dbAll("SELECT * FROM deployed_bots ORDER BY id ASC");
-  if (bots.length === 0) return ctx.reply("Belum ada bot yang di-deploy.");
-
-  let msg = `📋 <b>Deployed Bots</b> (${bots.length})\n\n`;
-  bots.forEach((b, i) => {
-    msg += `${i + 1}. <b>${b.bot_name}</b>\n`;
-    msg += `   📁 <code>${b.file_name}</code>\n`;
-    msg += `   🕒 ${b.last_updated}\n\n`;
-  });
-  await ctx.reply(msg, { parse_mode: "HTML" });
-});
-
-bot.command("delbot", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) return ctx.reply("❌ Owner only.");
-
-  const botName = ctx.message.text.split(/\s+/)[1]?.toLowerCase();
-  if (!botName || !botName.startsWith("bot")) {
-    return ctx.reply("Usage: /delbot bot1");
-  }
-
-  try {
-    const botData = await resolveBot(botName);
-    if (!botData) return ctx.reply(`❌ ${botName} tidak ditemukan.`);
-
-    const mainFile = await getGithubFile(botData.file_name);
-    if (mainFile) {
-      await deleteGithubFile(botData.file_name, mainFile.sha, `Delete ${botName}`);
-    }
-
-    const prevFile = await getGithubFile(`bots/${botName}.prev.js`);
-    if (prevFile) {
-      await deleteGithubFile(`bots/${botName}.prev.js`, prevFile.sha, `Delete backup ${botName}`);
-    }
-
-    await dbRun("DELETE FROM deployed_bots WHERE bot_name = ?", [botName]);
-    await ctx.reply(`✅ ${botName} berhasil dihapus.`);
-  } catch (err) {
-    console.error("[DELBOT]", err.response?.data || err.message);
-    await ctx.reply(`❌ Gagal: ${err.message}`);
-  }
-});
-
-bot.command("edit", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) return ctx.reply("❌ Owner only.");
-
-  const botName = ctx.message.text.split(/\s+/)[1]?.toLowerCase();
-  if (!botName || !botName.startsWith("bot")) {
-    return ctx.reply("Usage:\n/edit bot1 → ambil source\n/edit bot1 + reply file.js → update");
-  }
-
-  try {
-    const botData = await resolveBot(botName);
-    if (!botData) return ctx.reply(`❌ ${botName} tidak ditemukan.`);
-
-    // Mode update: reply ke file .js dengan /edit botN
-    if (ctx.message.reply_to_message?.document) {
-      const doc = ctx.message.reply_to_message.document;
-      if (!doc.file_name?.endsWith(".js")) {
-        return ctx.reply("❌ Harus file .js");
-      }
-
-      const processing = await ctx.reply(`🔄 Updating ${botName}...`);
-      const fileLink = await ctx.telegram.getFileLink(doc.file_id);
-      const { data: newContent } = await axios.get(fileLink.href, {
+      const link = await ctx.telegram.getFileLink(doc.file_id);
+      const { data: content } = await axios.get(link.href, {
         responseType: "text",
         timeout: 30000,
       });
 
-      const current = await getGithubFile(botData.file_name);
+      const current = await getGithubFile(data.file_name);
       if (current) {
         await upsertGithubFile(`bots/${botName}.prev.js`, current.content, `Backup ${botName}`);
       }
-
-      await putGithubFile(botData.file_name, newContent, `Update ${botName}`, current?.sha || null);
+      await putGithubFile(data.file_name, content, `Update ${botName}`, current?.sha || null);
       await updateBotTimestamp(botName);
 
-      await ctx.deleteMessage(processing.message_id).catch(() => {});
-      return ctx.reply(`✅ ${botName} berhasil di-update!\nGunakan /undoedit ${botName} untuk mundur.`);
+      await ctx.deleteMessage(proc.message_id).catch(() => {});
+      return ctx.reply(
+        `✅ ${botName} di-update.\nRollback: /undoedit ${botName}`
+      );
     }
 
-    // Mode ambil source
-    const file = await getGithubFile(botData.file_name);
-    if (!file) return ctx.reply("❌ File tidak ditemukan di GitHub.");
+    const file = await getGithubFile(data.file_name);
+    if (!file) return ctx.reply("❌ File tidak ada di GitHub.");
 
     await ctx.replyWithDocument(
       { source: Buffer.from(file.content, "utf8"), filename: `${botName}.js` },
-      { caption: `📄 Source ${botName}\nLast update: ${botData.last_updated}` }
+      { caption: `📄 ${botName}\nUpdate: ${data.last_updated}` }
     );
-  } catch (err) {
-    console.error("[EDIT]", err.response?.data || err.message);
-    await ctx.reply(`❌ Gagal: ${err.response?.data?.message || err.message}`);
+  } catch (e) {
+    log.err("EDIT", e.response?.data?.message || e.message);
+    await ctx.reply(`❌ Gagal: ${e.response?.data?.message || e.message}`);
   }
 });
 
 bot.command("undoedit", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) return ctx.reply("❌ Owner only.");
-
+  if (!ownerOnly(ctx)) return;
   const botName = ctx.message.text.split(/\s+/)[1]?.toLowerCase();
-  if (!botName || !botName.startsWith("bot")) {
-    return ctx.reply("Usage: /undoedit bot1");
-  }
+  if (!botName || !botName.startsWith("bot")) return ctx.reply("Usage: /undoedit bot1");
 
   try {
-    const botData = await resolveBot(botName);
-    if (!botData) return ctx.reply(`❌ ${botName} tidak ditemukan.`);
+    const data = await resolveBot(botName);
+    if (!data) return ctx.reply(`❌ ${botName} tidak ditemukan.`);
 
     const prev = await getGithubFile(`bots/${botName}.prev.js`);
-    if (!prev) return ctx.reply(`❌ Tidak ada backup untuk ${botName}.`);
+    if (!prev) return ctx.reply(`❌ Tidak ada backup.`);
 
-    const current = await getGithubFile(botData.file_name);
-    await putGithubFile(botData.file_name, prev.content, `Undo ${botName}`, current?.sha || null);
+    const current = await getGithubFile(data.file_name);
+    await putGithubFile(data.file_name, prev.content, `Undo ${botName}`, current?.sha || null);
     await deleteGithubFile(`bots/${botName}.prev.js`, prev.sha, `Remove backup ${botName}`);
     await updateBotTimestamp(botName);
 
-    await ctx.reply(`✅ ${botName} berhasil di-undo.`);
-  } catch (err) {
-    await ctx.reply(`❌ Gagal undo: ${err.response?.data?.message || err.message}`);
+    await ctx.reply(`✅ ${botName} di-undo.`);
+  } catch (e) {
+    await ctx.reply(`❌ Gagal undo: ${e.response?.data?.message || e.message}`);
   }
 });
 
 bot.command("changetoken", async (ctx) => {
-  if (ctx.from.id !== OWNER_USER_ID) return ctx.reply("❌ Owner only.");
-
+  if (!ownerOnly(ctx)) return;
   ctx.deleteMessage().catch(() => {});
 
   const args = ctx.message.text.split(/\s+/).slice(1);
   const botName = args[0]?.toLowerCase();
   const newToken = args[1];
-
-  if (!botName || !newToken || !botName.startsWith("bot")) {
-    return ctx.reply("Usage: /changetoken bot1 <TOKEN_BARU>");
-  }
-  if (!/^\d+:[\w-]{30,}$/.test(newToken)) {
+  if (!botName || !newToken || !botName.startsWith("bot"))
+    return ctx.reply("Usage: /changetoken bot1 <TOKEN>");
+  if (!/^\d+:[\w-]{30,}$/.test(newToken))
     return ctx.reply("❌ Format token tidak valid.");
-  }
 
   try {
-    const botData = await resolveBot(botName);
-    if (!botData) return ctx.reply(`❌ ${botName} tidak ditemukan.`);
+    const data = await resolveBot(botName);
+    if (!data) return ctx.reply(`❌ ${botName} tidak ditemukan.`);
 
     const testBot = new Telegraf(newToken);
     const me = await testBot.telegram.getMe();
 
-    const file = await getGithubFile(botData.file_name);
-    if (!file) return ctx.reply("❌ File tidak ditemukan di GitHub.");
+    const file = await getGithubFile(data.file_name);
+    if (!file) return ctx.reply("❌ File tidak ada di GitHub.");
 
-    const tokenRegex = /(token:\s*")([^"]+)(")/;
-    if (!tokenRegex.test(file.content)) {
-      return ctx.reply("❌ Format CONFIG.token tidak ditemukan.");
-    }
-    const content = file.content.replace(tokenRegex, (m, a, b, c) => a + newToken + c);
+    const re = /(token:\s*")([^"]+)(")/;
+    if (!re.test(file.content)) return ctx.reply("❌ Format CONFIG.token tidak ditemukan.");
+    const content = file.content.replace(re, (m, a, b, c) => a + newToken + c);
 
-    await upsertGithubFile(`bots/${botName}.prev.js`, file.content, `Backup changetoken ${botName}`);
-    await putGithubFile(botData.file_name, content, `Change token ${botName}`, file.sha);
+    await upsertGithubFile(`bots/${botName}.prev.js`, file.content, `Backup token ${botName}`);
+    await putGithubFile(data.file_name, content, `Change token ${botName}`, file.sha);
     await updateBotTimestamp(botName);
     await dbRun("UPDATE deployed_bots SET token = ? WHERE bot_name = ?", [newToken, botName]);
 
-    await ctx.reply(`✅ Token ${botName} berhasil diganti!\nBot: @${me.username}`);
-  } catch (err) {
-    console.error("[CHANGETOKEN]", err.response?.data || err.message);
-    await ctx.reply(`❌ Gagal: ${err.response?.data?.message || err.message}`);
+    await ctx.reply(`✅ Token ${botName} diganti.\nBot: @${me.username}`);
+  } catch (e) {
+    log.err("CHANGETOKEN", e.response?.data?.message || e.message);
+    await ctx.reply(`❌ Gagal: ${e.response?.data?.message || e.message}`);
   }
 });
 
+bot.command("reload", async (ctx) => {
+  if (!ownerOnly(ctx)) return;
+  const t = Date.now();
+  try {
+    const count = await pullBotsToDisk();
+    await stopAllChildren();
+    loadChildBots();
+    await ctx.reply(
+      `✅ Reload ${Date.now() - t}ms\n📁 ${count} file dari GitHub\n🟢 ${activeChildBots.size} aktif`
+    );
+  } catch (e) {
+    log.err("RELOAD", e.message);
+    await ctx.reply(`❌ Reload gagal: ${e.message}`);
+  }
+});
+
+bot.command("backup", async (ctx) => {
+  if (!ownerOnly(ctx)) return;
+  if (!fs.existsSync(DATABASE_FILE)) return ctx.reply("❌ DB tidak ditemukan.");
+  const data = fs.readFileSync(DATABASE_FILE);
+  await ctx.replyWithDocument(
+    { source: data, filename: `backup_${moment().format("YYYYMMDD_HHmmss")}.db` },
+    { caption: "🗄️ Database backup" }
+  );
+});
+
 bot.catch((err, ctx) => {
-  console.error(chalk.red(`[MAIN] error on update ${ctx?.update?.update_id}: ${err.message}`));
+  log.err("MAIN", `update ${ctx?.update?.update_id}: ${err.message}`);
 });
 
 // ==================== EXPRESS ====================
-app.get("/", (req, res) => {
-  res.send("Ivynnio Multi-Bot Manager is running.");
-});
-
+app.get("/", (req, res) => res.send("Ivynnio Multi-Bot Manager is running."));
+app.get("/health", (req, res) =>
+  res.json({ status: "ok", uptime: process.uptime(), bots: activeChildBots.size })
+);
 app.get("/status", (req, res) => {
+  const mem = process.memoryUsage();
   res.json({
     status: "online",
     uptime: Math.floor((Date.now() - botStartTime) / 1000),
+    memory: { rss: mem.rss, heap: mem.heapUsed },
+    running: activeChildBots.size,
   });
 });
 
@@ -820,27 +743,37 @@ async function start() {
     await createTables();
 
     try {
-      const count = await syncBotsFromGithub();
-      console.log(chalk.green(`[SYNC] ${count} bot dari GitHub dimuat ke database.`));
-    } catch (err) {
-      console.error(chalk.yellow(`[SYNC] Gagal sync dari GitHub: ${err.message}`));
+      const n = await syncBotsFromGithub();
+      log.ok("SYNC", `${n} bot dari GitHub`);
+    } catch (e) {
+      log.warn("SYNC", e.message);
+    }
+
+    try {
+      const n = await pullBotsToDisk();
+      log.ok("PULL", `${n} file di disk`);
+    } catch (e) {
+      log.warn("PULL", e.message);
     }
 
     loadChildBots();
-
     await bot.launch();
-    console.log(chalk.green("Main bot started successfully!"));
+    log.ok("MAIN", "Bot started");
 
-    app.listen(port, () => {
-      console.log(chalk.green(`Server running at http://localhost:${port}`));
-    });
-  } catch (err) {
-    console.error(chalk.red(`Failed to start: ${err.message}`));
+    app.listen(PORT, () => log.ok("HTTP", `http://localhost:${PORT}`));
+  } catch (e) {
+    log.err("START", e.message);
     process.exit(1);
   }
 }
 
 start();
 
-process.once("SIGINT", () => bot.stop("SIGINT"));
-process.once("SIGTERM", () => bot.stop("SIGTERM"));
+process.once("SIGINT", async () => {
+  await stopAllChildren();
+  bot.stop("SIGINT");
+});
+process.once("SIGTERM", async () => {
+  await stopAllChildren();
+  bot.stop("SIGTERM");
+});
