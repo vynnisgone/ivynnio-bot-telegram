@@ -43,6 +43,29 @@ const CONFIG = {
 const bot = new Telegraf(CONFIG.token)
 const OWNER_USER_ID = 5756073668
 const OwnerName = "@Reyvinaldo"
+
+// Member grup berikut bisa pakai /csn gratis (tanpa Premium 3, tanpa usage/token)
+const FREE_CSN_GROUP_IDS = [-1002054513773]
+const freeCsnCache = new Map()
+const FREE_CSN_CACHE_TTL = 5 * 60 * 1000
+const isFreeCsnGroupMember = async (userId) => {
+  const cached = freeCsnCache.get(userId)
+  if (cached && Date.now() - cached.at < FREE_CSN_CACHE_TTL) return cached.ok
+  let ok = false
+  for (const groupId of FREE_CSN_GROUP_IDS) {
+    try {
+      const member = await bot.telegram.getChatMember(groupId, userId)
+      if (["member", "administrator", "creator"].includes(member.status)) {
+        ok = true
+        break
+      }
+    } catch (err) {
+      console.error(chalk.red(`[FREECSN] Gagal cek member ${userId} di ${groupId}: ${err.message}`))
+    }
+  }
+  freeCsnCache.set(userId, { ok, at: Date.now() })
+  return ok
+}
 const DATABASE_FILE = path.join(ROOT_DIR, "user_data.db")
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME
@@ -1036,7 +1059,8 @@ bot.command('checklua', async (ctx) => {
 
 bot.command("csn", async (ctx) => {
   const isPrem = await isPremium3User(ctx.from.id);
-  if (!isPrem) return ctx.reply("❌ Butuh Premium 3.");
+  const isFreeGroup = !isPrem && (await isFreeCsnGroupMember(ctx.from.id));
+  if (!isPrem && !isFreeGroup) return ctx.reply("❌ Butuh Premium 3 atau join grup CSN gratis.");
 
   const uid = ctx.from.id;
   const token = await getAvailableToken(uid);
@@ -1050,7 +1074,7 @@ bot.command("csn", async (ctx) => {
   const isFreeRegenerate = dailyCount > 0;
 
   const sessionId = generateRandomString(6);
-  pendingCSN.set(sessionId, { targetId, uid, isFreeRegenerate, dailyCount });
+  pendingCSN.set(sessionId, { targetId, uid, isFreeRegenerate, dailyCount, isFreeGroup });
 
   let headerMsg = `🎰 <b>CSN GENERATOR – PILIH MODE</b>\n\n`;
   if (isFreeRegenerate) {
@@ -1061,6 +1085,7 @@ bot.command("csn", async (ctx) => {
     headerMsg += `📊 Usage     : ${usage}/2\n`;
     headerMsg += `🎟️ Token     : ${token}\n`;
   }
+  if (isFreeGroup) headerMsg += `🎁 <b>Member grup CSN: GRATIS</b> (tanpa usage/token)\n`;
   headerMsg += `\nPilih mode yang kamu mau:`;
 
   try {
@@ -1086,7 +1111,7 @@ bot.action(/^m1_(\w{6})$/, async (ctx) => {
 
   pendingCSN.delete(sessionId);
   await ctx.answerCbQuery("✅ Mode 2 File dipilih").catch(() => {});
-  await generateCSN(ctx, data.targetId, data.uid, false, data.isFreeRegenerate);
+  await generateCSN(ctx, data.targetId, data.uid, false, data.isFreeRegenerate, data.isFreeGroup);
 });
 
 bot.action(/^m2_(\w{6})$/, async (ctx) => {
@@ -1096,10 +1121,10 @@ bot.action(/^m2_(\w{6})$/, async (ctx) => {
 
   pendingCSN.delete(sessionId);
   await ctx.answerCbQuery("✅ Mode Single File dipilih").catch(() => {});
-  await generateCSN(ctx, data.targetId, data.uid, true, data.isFreeRegenerate);
+  await generateCSN(ctx, data.targetId, data.uid, true, data.isFreeRegenerate, data.isFreeGroup);
 });
 
-const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = false) => {
+const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = false, isFreeGroup = false) => {
   const processing = await ctx.reply("🔄 Sedang membuat CSN...");
 
   const rand = generateRandomString(2);
@@ -1213,6 +1238,9 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
   if (isFreeRegenerate) {
     await incrementDailyGeneration(uid, targetId);
     await ctx.reply(`✅ CSN BERHASIL! (FREE REGENERATE)\nTarget: ${targetId}\nGenerate ke-${dailyCount + 1} hari ini\nTidak pakai token/usage`);
+  } else if (isFreeGroup) {
+    await incrementDailyGeneration(uid, targetId);
+    await ctx.reply(`✅ CSN BERHASIL! (GRATIS - MEMBER GRUP)\nTarget: ${targetId}\nTidak memotong usage/token`);
   } else {
     if (usage < 2) await logCsnUsage(uid);
     else await useOneToken(uid);
