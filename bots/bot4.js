@@ -13,7 +13,7 @@ const OpenAI = require("openai");
 const CONFIG = {
     token: "9052141036:AAFJU6T6W4GkQSyqlA5W3GB8eUCjz1jefQo",
     botName: "WormGPT_v52_Cruel",
-    groqKey: "a_gsk_iSABwf6PtJMZLgGiGwATWGdyb3FYcmPEaUFkQIOPFrTMSaaN3dVT",
+    groqKey: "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",
     geminiKey: "AQ.Ab8RN6JGBDYT42KX9Qe5YH78gx804Nl5zZQpHvp8oEsFsy5Rrg",
     abyssTriggers: ["tes", "Tes", "TES"],
 };
