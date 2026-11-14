@@ -4,17 +4,13 @@ const { Telegraf } = require("telegraf");
 const OpenAI = require("openai");
 // ---------- Config ----------
 const CONFIG = {
-  token: "9052141036:AAFJU6T6W4GkQSyqlA5W3GB8eUCjz1jefQo",
-  botName: "SecAssistant",
-  groqKey: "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",
-  geminiKey: "AQ.Ab8RN6JGBDYT42KX9Qe5YH78gx804Nl5zZQpHvp8oEsFsy5Rrg",
-  abyssTriggers: ["tes", "Tes", "TES"],
+    token: "9052141036:AAFJU6T6W4GkQSyqlA5W3GB8eUCjz1jefQo",
+    botName: "WormGPT_v52_Cruel",
+    groqKey: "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",
+    geminiKey: "AQ.Ab8RN6JGBDYT42KX9Qe5YH78gx804Nl5zZQpHvp8oEsFsy5Rrg",
+    abyssTriggers: ["tes", "Tes", "TES"],
 };
 
-if (!CONFIG.token || !CONFIG.groqKey || !CONFIG.geminiKey) {
-  console.error("Missing env vars. Cek .env (BOT_TOKEN, GROQ_KEY, GEMINI_KEY).");
-  process.exit(1);
-}
 
 const bot = new Telegraf(CONFIG.token);
 
