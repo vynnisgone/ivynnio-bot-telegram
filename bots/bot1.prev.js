@@ -1103,8 +1103,8 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
   const processing = await ctx.reply("🔄 Sedang membuat CSN...");
 
   const rand = generateRandomString(2);
-  const mainName = `${targetId}_${rand}_CasinoWangyV9.4.lua`;
-  const loaderName = `loader_${targetId}_${rand}_CasinoWangyV9.4.lua`;
+  const mainName = `${targetId}_${rand}_CasinoWangy_v10.lua`;
+  const loaderName = `loader_${targetId}_${rand}_CasinoWangy_v10.lua`;
 
   const sourcePath = resolveAsset("csn_source.lua");
   let content = fs.readFileSync(sourcePath, "utf8");
@@ -1177,7 +1177,7 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
       if (configMatch) {
         loaderConfig = configMatch[1].replace(/sc\s*=\s*".*?"/, `sc = "${mainName}"`);
       } else {
-        loaderConfig = `-- /vhelp for tutorial\n\n-- [ MAIN CONFIG ] --\nmode = "rgt"\ndelay = 100\nrealFake = true\nsc = "${mainName}"\n\n-- [ RGT MODE ] --\nrmode = "punch"\nrstate = 17\nrhand = 3\n\n-- [ GTPS MODE ] --\npstate = -13\nphand = 18\n`;
+        loaderConfig = `-- Tinggal run\n`;
       }
     }
 
