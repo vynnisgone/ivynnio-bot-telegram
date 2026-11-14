@@ -8,32 +8,55 @@ const axios = require("axios")
 const express = require("express")
 const pLimit = require("p-limit")
 const chalk = require("chalk")
-require("dotenv").config()
+// Root project = parent dari folder bots/ (file ini berada di bots/bot1.js)
+// Bot ada di bots/, tapi semua path diperlakukan seolah berada di root repo.
+// Bisa dioverride dengan env BOT_ROOT jika struktur berbeda.
+const ROOT_DIR = process.env.BOT_ROOT
+  ? path.resolve(process.env.BOT_ROOT)
+  : path.resolve(__dirname, "..")
+require("dotenv").config({ path: path.join(ROOT_DIR, ".env") })
+
+// Cari aset (cli.lua, loader.lua, csn_source.lua, qris.png, SteamU.exe) di beberapa folder
+const ASSET_SEARCH_DIRS = [
+  ROOT_DIR,
+  path.join(ROOT_DIR, "bots"),
+  path.join(ROOT_DIR, "ivynnioSrc"),
+  path.join(ROOT_DIR, "USER_SRC"),
+]
+const resolveAsset = (name) => {
+  for (const dir of ASSET_SEARCH_DIRS) {
+    const p = path.join(dir, name)
+    if (fs.existsSync(p)) return p
+  }
+  console.warn(`[ASSET] ${name} tidak ditemukan di folder mana pun, dicari di: ${ASSET_SEARCH_DIRS.join(", ")}`)
+  return path.join(ROOT_DIR, name)
+}
 
 const app = express()
 const port = process.env.PORT || 3000
+// --- EDITABLE CONFIG (dari bot1) ---
 const CONFIG = {
   token: "6952160141:AAGfqQyGAiYxj29Mas9Gl7RI42Eh7rHEfw0",
   botName: "bot1"
 };
-const BOT_TOKEN = bot
+// --- END EDITABLE CONFIG ---
 const bot = new Telegraf(CONFIG.token)
 const OWNER_USER_ID = 5756073668
 const OwnerName = "@Reyvinaldo"
-const DATABASE_FILE = "user_data.db"
+const DATABASE_FILE = path.join(ROOT_DIR, "user_data.db")
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME
 const GITHUB_REPO = process.env.GITHUB_REPO
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH
 const botStartTime = Date.now()
 
-const BASE_DIR = '/app';
-const CLI_PATH = path.join(BASE_DIR, 'cli.lua');
+const BASE_DIR = ROOT_DIR;
+const CLI_PATH = resolveAsset('cli.lua');
 const TEMP_DIR = path.join(BASE_DIR, 'temp_csn');
 
 
-const USER_OBF_DIR = path.join(__dirname, "USER_OBF");
-const TEMP_CSN_DIR = path.join(__dirname, "temp_csn");
+const USER_OBF_DIR = path.join(ROOT_DIR, "USER_OBF");
+const TEMP_CSN_DIR = path.join(ROOT_DIR, "temp_csn");
 
 [TEMP_DIR, USER_OBF_DIR].forEach(dir => {
     if (!fs.existsSync(dir)) {
@@ -480,7 +503,7 @@ const updateDatabaseOnGitHub = async () => {
     let fileSHA = null;
     try {
       const { data: fileData } = await axios.get(
-        `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+        `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${path.basename(DATABASE_FILE)}`,
         {
           headers: {
             Authorization: `Bearer ${GITHUB_TOKEN}`,
@@ -522,7 +545,7 @@ const updateDatabaseOnGitHub = async () => {
 
     // Upload ke GitHub
     const response = await axios.put(
-      `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${DATABASE_FILE}`,
+      `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/contents/${path.basename(DATABASE_FILE)}`,
       requestData,
       {
         headers: {
@@ -613,7 +636,7 @@ const executeLua = (luaCode, ctx, filenamed) => {
       end
       ${luaCode}
     `
-    const filePath = "./temps.lua"
+    const filePath = path.join(ROOT_DIR, "temps.lua")
     fs.writeFileSync(filePath, sandboxedCode)
     const luaVersions = ["lua", "lua5.1", "lua5.2", "lua5.3", "lua5.4", "luajit"]
     let tryIndex = 0
@@ -738,16 +761,16 @@ const logCsnUsage = (userId) => {
 const obfuscateLuaContent = (content, fileName) => {
   return new Promise((resolve, reject) => {
     try {
-      const tempInputPath = path.join(__dirname, "temp_csn_input.lua")
+      const tempInputPath = path.join(ROOT_DIR, "temp_csn_input.lua")
       fs.writeFileSync(tempInputPath, content)
-      exec(`lua cli.lua --preset Medium ${tempInputPath}`, (err, stdout, stderr) => {
+      exec(`lua ${resolveAsset("cli.lua")} --preset Medium ${tempInputPath}`, (err, stdout, stderr) => {
         console.log("stdout:", stdout)
         console.log("stderr:", stderr)
         if (err || stderr) {
           console.error(chalk.red("Error during CSN obfuscation:", err || stderr))
           resolve(content)
         } else {
-          const obfuscatedPath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+          const obfuscatedPath = path.join(ROOT_DIR, "USER_OBF", "tempfile.lua")
           if (fs.existsSync(obfuscatedPath)) {
             const obfuscatedContent = fs.readFileSync(obfuscatedPath, "utf8")
             try {
@@ -864,11 +887,11 @@ const validateObfuscatedFile = (obfPath, sourcePath) => {
 
 // const runObfuscation = (inputPath) => {
 //   return new Promise((resolve, reject) => {
-//     const cliPath = path.join(__dirname, "cli.lua");
+//     const cliPath = resolveAsset("cli.lua");
 //     const outputFile = path.join(USER_OBF_DIR, "tempfile.lua");
 //     if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
 
-//     const child = spawn("lua", [cliPath, inputPath], { cwd: __dirname });
+//     const child = spawn("lua", [cliPath, inputPath], { cwd: ROOT_DIR });
     
 //     let stdout = "";
 //     let stderr = "";
@@ -1083,7 +1106,7 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
   const mainName = `${targetId}_${rand}_CasinoWangyV9.4.lua`;
   const loaderName = `loader_${targetId}_${rand}_CasinoWangyV9.4.lua`;
 
-  const sourcePath = path.join(__dirname, "csn_source.lua");
+  const sourcePath = resolveAsset("csn_source.lua");
   let content = fs.readFileSync(sourcePath, "utf8");
   content = content.replace(/local userids = ".*?"/, `local userids = "${targetId}"`);
 
@@ -1145,7 +1168,7 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
   await ctx.deleteMessage(processing.message_id).catch(() => {});
 
   if (isSingle) {
-    const loaderSrc = path.join(__dirname, "loader.lua");
+    const loaderSrc = resolveAsset("loader.lua");
     let loaderConfig = "";
     
     if (fs.existsSync(loaderSrc)) {
@@ -1168,7 +1191,7 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
     );
 
   } else {
-    const loaderSrc = path.join(__dirname, "loader.lua");
+    const loaderSrc = resolveAsset("loader.lua");
     const loaderPath = path.join(TEMP_CSN_DIR, loaderName);
     let loaderCnt = fs.readFileSync(loaderSrc, "utf8");
     loaderCnt = loaderCnt.replace(/sc\s*=\s*".*?"/, `sc = "${mainName}"`);
@@ -1204,7 +1227,6 @@ const generateCSN = async (ctx, targetId, uid, isSingle, isFreeRegenerate = fals
   }, 30000);
 };
 
-bot.command("csntokens", async (ctx) => ctx.reply(`🎟️ Tokens: ${await getAvailableToken(ctx.from.id)}`));
 bot.command("csnstatus", async (ctx) => {
   const usage = await checkCsnUsage(ctx.from.id);
   const token = await getAvailableToken(ctx.from.id);
@@ -1386,7 +1408,7 @@ const resolveTargetUserId = async (ctx, args) => {
 
 bot.command("qris", async (ctx) => {
   try {
-    const qrisPath = path.join(__dirname, "qris.png");
+    const qrisPath = resolveAsset("qris.png");
     if (!fs.existsSync(qrisPath)) {
       return ctx.reply("❌ QRIS image not found. Please contact the owner.");
     }
@@ -1822,11 +1844,11 @@ bot.command("obfus", async (ctx) => {
       const userInfo = row ? `User ID: ${row.user_id}\n${row.message_time}` : "User not found in database"
       try {
         const fileLink = await ctx.telegram.getFileLink(fileId)
-        const tempFilePath = path.join(__dirname, "tempfile.lua")
+        const tempFilePath = path.join(ROOT_DIR, "tempfile.lua")
         const response = await axios({ url: fileLink, responseType: "arraybuffer" })
         fs.writeFileSync(tempFilePath, response.data)
         const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.]/g, "_")
-        exec(`lua cli.lua ${tempFilePath}`, async (err, stdout, stderr) => {
+        exec(`lua ${resolveAsset("cli.lua")} ${tempFilePath}`, async (err, stdout, stderr) => {
           if (err || stderr) {
             console.error(chalk.red("Error during obfuscation:", err || stderr))
             return ctx.reply(
@@ -1834,7 +1856,7 @@ bot.command("obfus", async (ctx) => {
               { reply_to_message_id: ctx.message.message_id },
             ).catch(error => console.error(chalk.red(`Failed to reply in /obfus: ${error.message}`)));
           }
-          const obfuscatedFilePath = path.join(__dirname, "USER_OBF", "tempfile.lua")
+          const obfuscatedFilePath = path.join(ROOT_DIR, "USER_OBF", "tempfile.lua")
           if (!fs.existsSync(obfuscatedFilePath)) {
             return ctx.reply("Obfuscation failed: Output file not found.", {
               reply_to_message_id: ctx.message.message_id,
@@ -1930,7 +1952,7 @@ just message <b>${OwnerName}</b> to get started!` +
     }
     // Send file to premium user
     await ctx.replyWithDocument(
-      { source: "SteamU.exe" },
+      { source: resolveAsset("SteamU.exe") },
       { caption: "🔑 Here is your <b>Steam Unlocker Tools</b>", parse_mode: "HTML" }
     ).catch(error => console.error(chalk.red(`Failed to send document in /steamunlocker: ${error.message}`)));
     console.log(chalk.green(`File SteamU.exe successfully sent to premium user ${userId}.`));
@@ -2093,14 +2115,14 @@ bot.command("send", async (ctx) => {
     if (users.length === 0) {
       return ctx.reply("No data available.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     }
-    const dbFilePath = path.join(__dirname, DATABASE_FILE)
+    const dbFilePath = DATABASE_FILE
     if (!fs.existsSync(dbFilePath)) {
       return ctx.reply("Database file does not exist.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     }
     await ctx.reply("Preparing database file for sending...", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
     await bot.telegram.sendDocument(OWNER_USER_ID, {
       source: fs.createReadStream(dbFilePath),
-      filename: "user_data.db",
+      filename: path.basename(DATABASE_FILE),
     }).catch(error => console.error(chalk.red(`Failed to send document to owner: ${error.message}`)));
     console.log(chalk.green("Database sent successfully."))
     await ctx.reply("Database file sent successfully.", { reply_to_message_id: ctx.message.message_id }).catch(error => console.error(chalk.red(`Failed to reply in /send: ${error.message}`)));
@@ -3202,29 +3224,36 @@ app.get("/status", (req, res) => {
   })
 })
 
-process.on("SIGINT", async () => {
-  console.log(chalk.yellow("Received SIGINT. Closing bot and database..."))
-  await bot.stop()
+const shutdown = async (signal) => {
+  console.log(chalk.yellow(`Received ${signal}. Closing bot and database...`))
+  try { await bot.stop(signal) } catch (e) { /* bot belum launch */ }
   db.close()
   process.exit(0)
-})
-
-process.on("SIGTERM", async () => {
-  console.log(chalk.yellow("Received SIGTERM. Closing bot and database..."))
-  await bot.stop()
-  db.close()
-  process.exit(0)
-})
+}
+process.once("SIGINT", () => shutdown("SIGINT"))
+process.once("SIGTERM", () => shutdown("SIGTERM"))
 
 createTables().catch((err) => {
   console.error(chalk.red("Failed to create tables:", err))
   process.exit(1)
 })
 
+bot.catch((err) => {
+  console.error(`[${CONFIG.botName}] error:`, err.message)
+})
+
+bot.command("ping", (ctx) => {
+  ctx.reply("pong 🏓")
+})
+
+bot.command("info", (ctx) => {
+  ctx.reply(`Bot: ${CONFIG.botName}\nStatus: Online`)
+})
+
 bot
   .launch()
-  .then(() => console.log(chalk.green("Bot started successfully!")))
-  .catch((err) => console.error(chalk.red("Error launching bot:", err.message)))
+  .then(() => console.log(chalk.green(`[${CONFIG.botName}] started successfully`)))
+  .catch((err) => console.error(chalk.red(`[${CONFIG.botName}] failed: ${err.message}`)))
 
 app.listen(port, () => {
   console.log(chalk.green(`Server running at http://localhost:${port}`))
