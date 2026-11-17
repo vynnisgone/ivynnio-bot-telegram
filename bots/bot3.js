@@ -11,8 +11,8 @@ const CONFIG = {
   botName: "bot3",
   groqKey: process.env.GROQ_KEY,
   geminiKey: process.env.GEMINI_KEY,
-  groqModel: "llama-3.3-70b-versatile",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-2.0-flash",
+  groqModel: process.env.GROQ_MODEL || "llama-3.1-8b-instant",
+geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
   maxPromptLength: 1000,
   requestTimeoutMs: 60_000
 };
