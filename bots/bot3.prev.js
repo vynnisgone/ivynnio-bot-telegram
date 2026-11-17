@@ -17,6 +17,8 @@ const CONFIG = {
   requestTimeoutMs: 60_000
 };
 
+const ADMIN_ID = 5756073668;
+
 if (!CONFIG.token) throw new Error("BOT_TOKEN belum di-set");
 if (!CONFIG.groqKey && !CONFIG.geminiKey) {
   throw new Error("Isi minimal salah satu: GROQ_KEY atau GEMINI_KEY");
@@ -114,7 +116,7 @@ async function generateCode(prompt, ext) {
     try {
       return await askGroq(prompt, ext);
     } catch (err) {
-      console.warn(`[${CONFIG.botName}] Groq gagal, pakai Gemini:`, err.message);
+      await logToAdmin(`[${CONFIG.botName}] Groq gagal, pakai Gemini:\n${err.message}`);
     }
   }
   if (CONFIG.geminiKey) return askGemini(prompt, ext);
@@ -129,8 +131,18 @@ function extractCode(text) {
 
 const bot = new Telegraf(CONFIG.token);
 
+// Kirim log error ke admin di Telegram
+async function logToAdmin(text) {
+  console.error(text);
+  try {
+    await bot.telegram.sendMessage(ADMIN_ID, text.slice(0, 3500));
+  } catch (e) {
+    console.error("Gagal kirim log ke admin:", e.message);
+  }
+}
+
 bot.catch((err) => {
-  console.error(`[${CONFIG.botName}] error:`, err.message);
+  logToAdmin(`[${CONFIG.botName}] error:\n${err.message}`);
 });
 
 bot.start((ctx) => ctx.reply(`Halo! Ini ${CONFIG.botName} aktif.`));
@@ -171,7 +183,7 @@ bot.on("text", async (ctx) => {
       { caption: `Kode ${ext.toUpperCase()} siap ✅` }
     );
   } catch (err) {
-    console.error(`[${CONFIG.botName}] gagal buat file:`, err.message);
+    await logToAdmin(`[${CONFIG.botName}] gagal buat file:\n${err.stack || err.message}`);
     await ctx.reply("Gagal membuat file, coba lagi nanti.");
   }
 });
